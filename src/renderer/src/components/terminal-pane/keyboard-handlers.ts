@@ -2,7 +2,7 @@
  * precedence in one ordered handler so shell input, pane commands, search, and
  * split actions do not race across separate window listeners. */
 import { useEffect } from 'react'
-import type { IDisposable } from '@xterm/xterm'
+import type { IDisposable, Terminal } from '@xterm/xterm'
 import type { ManagedPane, PaneManager } from '@/lib/pane-manager/pane-manager'
 import type { PtyTransport } from './pty-transport'
 import { safeFind } from '../terminal-search-safe-find'
@@ -217,6 +217,7 @@ type KeyboardHandlersDeps = {
   toggleExpandPane: (paneId: number) => void
   setSearchOpen: React.Dispatch<React.SetStateAction<boolean>>
   onSearchSelectedText: (text: string) => void
+  onJumpTurn: (terminal: Terminal, direction: 'previous' | 'next') => void
   onRequestClosePane: (paneId: number) => void
   onClearPaneScrollback: (pane: ManagedPane) => void
   onSetTitle: (paneId: number) => void
@@ -252,6 +253,7 @@ export function useTerminalKeyboardShortcuts({
   toggleExpandPane,
   setSearchOpen,
   onSearchSelectedText,
+  onJumpTurn,
   onRequestClosePane,
   onClearPaneScrollback,
   onSetTitle,
@@ -667,6 +669,16 @@ export function useTerminalKeyboardShortcuts({
         return
       }
 
+      if (action.type === 'jumpTurn') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        const pane = manager.getActivePane() ?? manager.getPanes()[0]
+        if (pane) {
+          onJumpTurn(pane.terminal, action.direction)
+        }
+        return
+      }
+
       // Cmd+K clears active pane screen + scrollback.
       if (action.type === 'clearActivePane') {
         e.preventDefault()
@@ -977,6 +989,7 @@ export function useTerminalKeyboardShortcuts({
     toggleExpandPane,
     setSearchOpen,
     onSearchSelectedText,
+    onJumpTurn,
     onRequestClosePane,
     onClearPaneScrollback,
     onSetTitle,

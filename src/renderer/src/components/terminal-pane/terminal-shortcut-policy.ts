@@ -54,6 +54,7 @@ const PUNCTUATION_CODE_MAP: Record<string, string> = {
 export type TerminalShortcutAction =
   | { type: 'copySelection' }
   | { type: 'toggleSearch' }
+  | { type: 'jumpTurn'; direction: 'previous' | 'next' }
   | { type: 'clearActivePane' }
   | { type: 'focusPane'; direction: 'next' | 'previous' }
   | { type: 'equalizePaneSizes' }
@@ -125,6 +126,14 @@ export function resolveTerminalShortcutAction(
 
     if (keybindingMatchesAction('terminal.search', event, platform, keybindings)) {
       return { type: 'toggleSearch' }
+    }
+
+    if (keybindingMatchesAction('terminal.jumpPreviousTurn', event, platform, keybindings)) {
+      return { type: 'jumpTurn', direction: 'previous' }
+    }
+
+    if (keybindingMatchesAction('terminal.jumpNextTurn', event, platform, keybindings)) {
+      return { type: 'jumpTurn', direction: 'next' }
     }
 
     if (keybindingMatchesAction('terminal.clear', event, platform, keybindings)) {

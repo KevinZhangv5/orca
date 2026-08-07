@@ -85,6 +85,7 @@ function createHarness(): {
     toggleExpandPane: vi.fn(),
     setSearchOpen: vi.fn(),
     onSearchSelectedText: vi.fn(),
+    onJumpTurn: vi.fn(),
     onRequestClosePane: vi.fn(),
     onClearPaneScrollback: vi.fn(),
     onSetTitle: vi.fn(),

@@ -88,6 +88,7 @@ describe('terminal keyboard effect registration stability', () => {
       expandedPaneIdRef: { current: null },
       setSearchOpen: vi.fn(),
       onSearchSelectedText: vi.fn(),
+      onJumpTurn: vi.fn(),
       onRequestClosePane: vi.fn(),
       onClearPaneScrollback: vi.fn(),
       onSetTitle: vi.fn(),
