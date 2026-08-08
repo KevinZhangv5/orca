@@ -80,6 +80,22 @@ export function resolveTurnJumpTarget(
   return null
 }
 
+/** The mark the viewport is currently sitting inside — the last one at or above
+ *  currentLine — or null when the viewport is still above every mark. */
+export function resolveActiveTurnMark(
+  marks: readonly TerminalTurnMark[],
+  currentLine: number,
+  kinds: readonly TurnMarkKind[]
+): TerminalTurnMark | null {
+  let active: TerminalTurnMark | null = null
+  for (const mark of marks) {
+    if (kinds.includes(mark.kind) && mark.line <= currentLine) {
+      active = mark
+    }
+  }
+  return active
+}
+
 /** 1-based position among marks of the same kind, for a "3 / 12" readout. */
 export function resolveTurnOrdinal(
   marks: readonly TerminalTurnMark[],

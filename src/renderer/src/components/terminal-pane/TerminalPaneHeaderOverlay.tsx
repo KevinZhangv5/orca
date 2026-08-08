@@ -6,6 +6,7 @@ import {
   SquareTerminal,
   X
 } from 'lucide-react'
+import type { Terminal } from '@xterm/xterm'
 import type { ManagedPane, PaneManager } from '@/lib/pane-manager/pane-manager'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -14,6 +15,7 @@ import { WORKSPACE_FILE_PATH_MIME, WORKSPACE_FILE_PATHS_MIME } from '@/lib/works
 import { isImeCompositionKeyDown } from '@/lib/ime-composition-keyboard-event'
 import type { PtyTransport } from './pty-transport'
 import { handleInternalTerminalFileDrop } from './terminal-drop-handler'
+import { TerminalTurnOutline } from './TerminalTurnOutline'
 
 export type PaneTitleOverlayRect = {
   left: number
@@ -52,6 +54,9 @@ type TerminalPaneHeaderOverlayProps = {
   onToggleNativeChat?: () => void
   canContinueAgentSessionInNewSession?: boolean
   onContinueAgentSessionInNewSession?: (pane: ManagedPane) => void
+  /** This pane runs a recognizable agent, so its turns are worth outlining. */
+  canShowTurnOutline?: boolean
+  onSelectTurnLine?: (terminal: Terminal, line: number) => void
   onSplitPane: (pane: ManagedPane, direction: 'vertical' | 'horizontal') => void
   onBeginPaneDrag: (paneId: number, handle: HTMLElement, event: PointerEvent) => void
   onActivatePaneTitleInteraction: (paneId: number) => void
@@ -90,6 +95,8 @@ export default function TerminalPaneHeaderOverlay({
   onToggleNativeChat,
   canContinueAgentSessionInNewSession,
   onContinueAgentSessionInNewSession,
+  canShowTurnOutline,
+  onSelectTurnLine,
   onSplitPane,
   onBeginPaneDrag,
   onActivatePaneTitleInteraction,
@@ -244,6 +251,12 @@ export default function TerminalPaneHeaderOverlay({
                   </button>
                 ) : null}
                 <div className="pane-title-actions ml-auto flex shrink-0 items-center gap-0">
+                  {canShowTurnOutline && isActivePane ? (
+                    <TerminalTurnOutline
+                      terminal={pane.terminal}
+                      onSelectLine={(line) => onSelectTurnLine?.(pane.terminal, line)}
+                    />
+                  ) : null}
                   {canContinueAgentSessionInNewSession && isActivePane ? (
                     <Tooltip>
                       <TooltipTrigger asChild>

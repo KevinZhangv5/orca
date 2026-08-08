@@ -15010,6 +15010,10 @@
       "sent": "Session context sent to {{agent}} in a new session.",
       "deliveryFailed": "The new {{agent}} session started, but its context could not be sent.",
       "launchFailed": "Could not start a new {{agent}} session."
+    },
+    "terminalTurnOutline": {
+      "label": "Conversation outline",
+      "empty": "No conversation turns yet"
     }
   },
   "dashboardPopout": {

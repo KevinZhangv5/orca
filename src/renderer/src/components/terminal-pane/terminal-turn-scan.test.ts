@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Terminal } from '@xterm/xterm'
 import {
   classifyTurnMarkLine,
+  resolveActiveTurnMark,
   resolveTurnJumpTarget,
   resolveTurnOrdinal,
   scanTerminalTurnMarks,
@@ -103,6 +104,29 @@ describe('resolveTurnJumpTarget', () => {
     expect(resolveTurnJumpTarget(marks, 7, 'previous', ['user'])).toEqual(mark(2, 'user', 'a'))
     expect(resolveTurnJumpTarget(marks, 2, 'next', ['agent'])).toEqual(mark(5, 'agent', 'b'))
     expect(resolveTurnJumpTarget(marks, 6, 'next', ['agent'])).toBeNull()
+  })
+})
+
+describe('resolveActiveTurnMark', () => {
+  const marks = [mark(2, 'user', 'a'), mark(5, 'agent', 'b'), mark(9, 'user', 'c')]
+
+  it('resolves the mark under the viewport and the one above it', () => {
+    expect(resolveActiveTurnMark(marks, 9, ['user'])).toEqual(mark(9, 'user', 'c'))
+    expect(resolveActiveTurnMark(marks, 7, ['user'])).toEqual(mark(2, 'user', 'a'))
+  })
+
+  it('returns null above the first matching mark', () => {
+    expect(resolveActiveTurnMark(marks, 1, ['user'])).toBeNull()
+    expect(resolveActiveTurnMark([], 4, ['user'])).toBeNull()
+  })
+
+  it('honours the kind filter', () => {
+    expect(resolveActiveTurnMark(marks, 7, ['agent'])).toEqual(mark(5, 'agent', 'b'))
+    expect(resolveActiveTurnMark(marks, 4, ['agent'])).toBeNull()
+  })
+
+  it('keeps scanning past marks of other kinds', () => {
+    expect(resolveActiveTurnMark(marks, 12, ['user'])).toEqual(mark(9, 'user', 'c'))
   })
 })
 
