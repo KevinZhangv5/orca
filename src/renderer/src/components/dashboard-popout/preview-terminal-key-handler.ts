@@ -163,6 +163,7 @@ export function installPreviewTerminalKeyHandler(args: {
       case 'copySelection':
       case 'equalizePaneSizes':
       case 'focusPane':
+      case 'jumpTurn':
       case 'setTitle':
       case 'splitActivePane':
       case 'toggleExpandActivePane':

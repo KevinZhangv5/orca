@@ -60,6 +60,8 @@ import {
 } from './expand-collapse'
 import { useTerminalKeyboardShortcuts, type SearchState } from './keyboard-handlers'
 import type { MacOptionAsAlt } from './terminal-shortcut-policy'
+import { useTerminalTurnJump } from './use-terminal-turn-jump'
+import { TerminalTurnJumpIndicator } from './TerminalTurnJumpIndicator'
 import { useEffectiveMacOptionAsAlt } from '@/lib/keyboard-layout/use-effective-mac-option-as-alt'
 import { useTerminalFontZoom } from './useTerminalFontZoom'
 import CloseTerminalDialog, { type CloseTerminalDialogCopyKind } from './CloseTerminalDialog'
@@ -1649,6 +1651,8 @@ function TerminalPane(
 
   useTerminalFontZoom({ isActive, containerRef, managerRef, paneFontSizesRef, settingsRef })
 
+  const { indicator: turnJumpIndicator, jump: jumpTurn } = useTerminalTurnJump()
+
   useTerminalKeyboardShortcuts({
     tabId,
     worktreeId,
@@ -1667,6 +1671,7 @@ function TerminalPane(
     toggleExpandPane,
     setSearchOpen,
     onSearchSelectedText: handleSearchSelectedText,
+    onJumpTurn: jumpTurn,
     onRequestClosePane: handleRequestClosePane,
     onClearPaneScrollback: clearPaneScrollback,
     onSetTitle: handleStartRename,
@@ -2937,6 +2942,11 @@ function TerminalPane(
             searchAddon={activePane.searchAddon ?? null}
             searchStateRef={searchStateRef}
           />,
+          activePane.container
+        )}
+      {activePane?.container &&
+        createPortal(
+          <TerminalTurnJumpIndicator indicator={turnJumpIndicator} />,
           activePane.container
         )}
       <SessionRestoredBannerPortals

@@ -2946,6 +2946,10 @@
             "retryingBody": "Orca will retry for up to one minute. This terminal will resume if the connection returns.",
             "disconnectedBody": "Automatic retries stopped. Reconnect to resume this terminal session.",
             "reconnectButton": "Reconnect"
+          },
+          "TerminalTurnJumpIndicator": {
+            "4009efeddd": "Jumped to previous prompt",
+            "0b6d4a2548": "Jumped to next prompt"
           }
         }
       },

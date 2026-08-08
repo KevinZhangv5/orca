@@ -104,6 +104,8 @@ export type KeybindingActionId =
   | 'terminal.copySelection'
   | 'terminal.paste'
   | 'terminal.search'
+  | 'terminal.jumpPreviousTurn'
+  | 'terminal.jumpNextTurn'
   | 'terminal.clear'
   | 'terminal.focusNextPane'
   | 'terminal.focusPreviousPane'
@@ -981,6 +983,22 @@ export const KEYBINDING_DEFINITIONS: readonly KeybindingDefinition[] = [
     scope: 'terminal',
     searchKeywords: ['shortcut', 'terminal', 'search', 'find'],
     defaultBindings: platformBindings(['Mod+F'])
+  },
+  {
+    id: 'terminal.jumpPreviousTurn',
+    title: 'Jump to previous prompt',
+    group: 'Terminal Panes',
+    scope: 'terminal',
+    searchKeywords: ['shortcut', 'terminal', 'jump', 'prompt', 'turn', 'previous'],
+    defaultBindings: platformBindings(['Mod+Alt+ArrowUp'])
+  },
+  {
+    id: 'terminal.jumpNextTurn',
+    title: 'Jump to next prompt',
+    group: 'Terminal Panes',
+    scope: 'terminal',
+    searchKeywords: ['shortcut', 'terminal', 'jump', 'prompt', 'turn', 'next'],
+    defaultBindings: platformBindings(['Mod+Alt+ArrowDown'])
   },
   {
     id: 'terminal.clear',
