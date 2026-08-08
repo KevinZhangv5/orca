@@ -1,11 +1,12 @@
 import type { GitExec } from './git-handler-ops'
+import { expandTilde } from './context'
 import {
   encodeGitCheckIgnorePaths,
   GIT_CHECK_IGNORE_STDIN_ARGS,
   GIT_CHECK_IGNORE_TIMEOUT_MS,
-  parseGitCheckIgnorePaths,
   splitGitCheckIgnorePathsByStdinBytes
 } from '../shared/git-check-ignore-stdio'
+import { collectIgnoredPathsForChunk } from '../shared/git-check-ignore-symlink-pathspec'
 
 export async function checkIgnoredPathsOp(
   git: GitExec,
@@ -17,19 +18,19 @@ export async function checkIgnoredPathsOp(
     : []
   const ignored: string[] = []
   for (const chunk of splitGitCheckIgnorePathsByStdinBytes(paths)) {
-    try {
-      const { stdout } = await git([...GIT_CHECK_IGNORE_STDIN_ARGS], worktreePath, {
-        stdin: encodeGitCheckIgnorePaths(chunk),
-        timeout: GIT_CHECK_IGNORE_TIMEOUT_MS
-      })
-      ignored.push(...parseGitCheckIgnorePaths(stdout))
-    } catch (error) {
-      const gitError = error as Error & { code?: number | string; stdout?: string }
-      if (gitError.code !== 1) {
-        throw error
-      }
-      ignored.push(...parseGitCheckIgnorePaths(gitError.stdout ?? ''))
-    }
+    ignored.push(
+      ...(await collectIgnoredPathsForChunk(
+        expandTilde(worktreePath),
+        chunk,
+        async (chunkPaths) => {
+          const { stdout } = await git([...GIT_CHECK_IGNORE_STDIN_ARGS], worktreePath, {
+            stdin: encodeGitCheckIgnorePaths(chunkPaths),
+            timeout: GIT_CHECK_IGNORE_TIMEOUT_MS
+          })
+          return stdout
+        }
+      ))
+    )
   }
   return ignored
 }

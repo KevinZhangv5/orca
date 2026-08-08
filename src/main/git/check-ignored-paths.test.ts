@@ -1,3 +1,6 @@
+import { mkdtemp, mkdir, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkIgnoredPaths } from './check-ignored-paths'
 import { gitExecFileAsync } from './runner'
@@ -48,6 +51,28 @@ describe('checkIgnoredPaths', () => {
     gitExecFileAsyncMock.mockRejectedValue(Object.assign(new Error('no matches'), { code: 1 }))
 
     await expect(checkIgnoredPaths('/repo', ['src/index.ts'])).resolves.toEqual([])
+  })
+
+  it('keeps ignore state for siblings when a symlinked directory is expanded', async () => {
+    const repo = await mkdtemp(join(tmpdir(), 'orca-check-ignore-main-'))
+    await mkdir(join(repo, 'target'))
+    await symlink(join(repo, 'target'), join(repo, 'link-inside'))
+    await writeFile(join(repo, 'target', 'inner.md'), 'inner')
+    gitExecFileAsyncMock
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Command failed'), {
+          code: 128,
+          stdout: '',
+          stderr: "fatal: pathspec 'link-inside/inner.md' is beyond a symbolic link\n"
+        })
+      )
+      .mockResolvedValueOnce({ stdout: 'dist/bundle.js\0', stderr: '' })
+
+    await expect(
+      checkIgnoredPaths(repo, ['dist/bundle.js', 'link-inside/inner.md', 'src/index.ts'])
+    ).resolves.toEqual(['dist/bundle.js'])
+
+    expect(gitExecFileAsyncMock.mock.calls[1]?.[1].stdin).toBe('dist/bundle.js\0src/index.ts\0')
   })
 
   it('skips the subprocess for an empty path list', async () => {

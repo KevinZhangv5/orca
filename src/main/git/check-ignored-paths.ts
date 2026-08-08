@@ -5,31 +5,23 @@ import {
   encodeGitCheckIgnorePaths,
   GIT_CHECK_IGNORE_STDIN_ARGS,
   GIT_CHECK_IGNORE_TIMEOUT_MS,
-  parseGitCheckIgnorePaths,
   splitGitCheckIgnorePathsByStdinBytes
 } from '../../shared/git-check-ignore-stdio'
-
-type GitExecError = Error & { stdout?: string; code?: number | string }
+import { collectIgnoredPathsForChunk } from '../../shared/git-check-ignore-symlink-pathspec'
 
 async function runCheckIgnoredPaths(
   worktreePath: string,
   relativePaths: string[],
   options: GitRuntimeOptions
 ): Promise<string[]> {
-  try {
+  return collectIgnoredPathsForChunk(worktreePath, relativePaths, async (paths) => {
     const { stdout } = await gitExecFileAsync([...GIT_CHECK_IGNORE_STDIN_ARGS], {
       ...gitOptionsForWorktree(worktreePath, options),
-      stdin: encodeGitCheckIgnorePaths(relativePaths),
+      stdin: encodeGitCheckIgnorePaths(paths),
       timeout: GIT_CHECK_IGNORE_TIMEOUT_MS
     })
-    return parseGitCheckIgnorePaths(stdout)
-  } catch (error) {
-    const gitError = error as GitExecError
-    if (gitError.code === 1) {
-      return parseGitCheckIgnorePaths(gitError.stdout ?? '')
-    }
-    throw error
-  }
+    return stdout
+  })
 }
 
 export async function checkIgnoredPaths(
