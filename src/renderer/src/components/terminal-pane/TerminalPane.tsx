@@ -1657,7 +1657,11 @@ function TerminalPane(
 
   useTerminalFontZoom({ isActive, containerRef, managerRef, paneFontSizesRef, settingsRef })
 
-  const { indicator: turnJumpIndicator, jump: jumpTurn } = useTerminalTurnJump()
+  const {
+    indicator: turnJumpIndicator,
+    jump: jumpTurn,
+    goToLine: goToTurnLine
+  } = useTerminalTurnJump()
 
   useTerminalKeyboardShortcuts({
     tabId,
@@ -2829,6 +2833,10 @@ function TerminalPane(
   // Each toggle gates on its own leaf (header=active, menu=opened-over), so mixed splits show it only where chat can render.
   const activePaneCanToggleChat = canToggleChatForLeaf(activePane?.leafId ?? null)
   const contextMenuCanToggleChat = canToggleChatForLeaf(contextMenuLeafId)
+  // Why: the outline reads scrollback, so a live agent is its only requirement —
+  // it must not inherit the native-chat experiment gate the chat toggle carries.
+  const activePaneHasAgent =
+    activePane?.leafId != null && tabAgentTypeByLeaf[activePane.leafId] != null
   return (
     <>
       <div
@@ -3088,6 +3096,8 @@ function TerminalPane(
         onContinueAgentSessionInNewSession={(pane) =>
           contextMenu.runForPane(pane.id, contextMenu.onContinueAgentSessionInNewSession)
         }
+        canShowTurnOutline={activePaneHasAgent}
+        onSelectTurnLine={goToTurnLine}
         onSplitPane={splitTerminalPaneFromHeader}
         onBeginPaneDrag={beginPaneDragFromHeader}
         onActivatePaneTitleInteraction={activatePaneTitleInteraction}

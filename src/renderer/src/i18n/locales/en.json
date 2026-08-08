@@ -15211,6 +15211,10 @@
         "pinned": "Default for {{types}}",
         "remove": "Remove {{app}}"
       }
+    },
+    "terminalTurnOutline": {
+      "label": "Conversation outline",
+      "empty": "No conversation turns yet"
     }
   },
   "dashboardPopout": {

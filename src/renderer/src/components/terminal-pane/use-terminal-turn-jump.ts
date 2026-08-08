@@ -4,6 +4,7 @@ import {
   resolveTurnJumpTarget,
   resolveTurnOrdinal,
   scanTerminalTurnMarks,
+  type TerminalTurnMark,
   type TurnMarkKind
 } from './terminal-turn-scan'
 
@@ -29,6 +30,8 @@ export type TerminalTurnJumpIndicator = {
 export function useTerminalTurnJump(): {
   indicator: TerminalTurnJumpIndicator | null
   jump: (terminal: Terminal, direction: 'previous' | 'next') => void
+  /** Lands on an already-known buffer line, for pickers such as the outline. */
+  goToLine: (terminal: Terminal, line: number) => void
 } {
   const [indicator, setIndicator] = useState<TerminalTurnJumpIndicator | null>(null)
   const nonceRef = useRef(0)
@@ -43,18 +46,13 @@ export function useTerminalTurnJump(): {
 
   useEffect(() => clearHideTimer, [clearHideTimer])
 
-  const jump = useCallback(
-    (terminal: Terminal, direction: 'previous' | 'next'): void => {
-      const marks = scanTerminalTurnMarks(terminal)
-      const target = resolveTurnJumpTarget(
-        marks,
-        terminal.buffer.active.viewportY,
-        direction,
-        TURN_JUMP_KINDS
-      )
-      if (!target) {
-        return
-      }
+  const land = useCallback(
+    (
+      terminal: Terminal,
+      marks: readonly TerminalTurnMark[],
+      target: TerminalTurnMark,
+      direction: 'previous' | 'next'
+    ): void => {
       terminal.scrollToLine(target.line)
       const { ordinal, total } = resolveTurnOrdinal(marks, target)
       nonceRef.current += 1
@@ -75,5 +73,34 @@ export function useTerminalTurnJump(): {
     [clearHideTimer]
   )
 
-  return { indicator, jump }
+  const jump = useCallback(
+    (terminal: Terminal, direction: 'previous' | 'next'): void => {
+      const marks = scanTerminalTurnMarks(terminal)
+      const target = resolveTurnJumpTarget(
+        marks,
+        terminal.buffer.active.viewportY,
+        direction,
+        TURN_JUMP_KINDS
+      )
+      if (!target) {
+        return
+      }
+      land(terminal, marks, target, direction)
+    },
+    [land]
+  )
+
+  const goToLine = useCallback(
+    (terminal: Terminal, line: number): void => {
+      const marks = scanTerminalTurnMarks(terminal)
+      const target = marks.find((mark) => mark.line === line)
+      if (!target) {
+        return
+      }
+      land(terminal, marks, target, line < terminal.buffer.active.viewportY ? 'previous' : 'next')
+    },
+    [land]
+  )
+
+  return { indicator, jump, goToLine }
 }
