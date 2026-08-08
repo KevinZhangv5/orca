@@ -63,3 +63,18 @@ Source-control and review changes must consider GitLab and other supported git p
 ## GitHub CLI Usage
 
 Be mindful of the user's `gh` CLI API rate limit — batch requests where possible and avoid unnecessary calls. All code, commands, and scripts must be compatible with macOS, Linux, and Windows.
+
+## Local macOS Builds (this fork)
+
+`pnpm build:mac` emits x64 + arm64 DMGs and both zips. Only the **arm64 DMG** is wanted here — the x64 slice is never installed, and the zips exist solely to feed the updater, which a local build does not use. Use the arm64-only script instead:
+
+```bash
+pnpm run build:mac:arm64                 # full build → dist/orca-macos-arm64.dmg
+pnpm run build:mac:arm64 --package-only  # repackage without redoing build:desktop et al.
+```
+
+It runs [`config/scripts/build-mac-arm64-local.mjs`](./config/scripts/build-mac-arm64-local.mjs), which deletes previous DMGs from `dist/` first (each is ~760 MB and electron-builder never evicts older ones), runs the desktop/computer/notification-status/electron-runtime steps, then packages `--mac dmg --arm64` with the local version identity.
+
+Leave the build **unsigned**. The local Apple Development certificate is expired and `forceCodeSigning` is off outside release builds, so electron-builder skipping the signature is the expected outcome — never wire in a personal signing identity or an ad-hoc signature to silence that warning. Clear quarantine after installing instead: `xattr -dr com.apple.quarantine /Applications/Orca.app`.
+
+Never hand-edit the version in `package.json`; `getLocalBuildIdentity()` stamps `<version>-local.<timestamp>.<commit>` into the packaged app only, which keeps `git merge origin/main` conflict-free.
