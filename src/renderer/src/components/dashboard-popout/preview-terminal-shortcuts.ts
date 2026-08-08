@@ -19,8 +19,9 @@ export type PreviewShortcutContext = {
   keybindings: KeybindingOverrides | undefined
   /** Host-input facts relayed with the card; null falls back to client-OS routing. */
   terminalInput: DashboardCardTerminalInput | null
-  /** Live kitty-protocol flags mirrored from this pty's output. */
-  kittyKeyboardActive: () => boolean
+  /** Live kitty-protocol flags mirrored from this pty's output. Callers that only
+   *  need "is the protocol on" read `> 0`; the Backslash IME seam reads the bits. */
+  kittyKeyboardFlags: () => number
   /** The user's setting; terminal-first yields the tab.close alias to the shell. */
   terminalShortcutPolicy: TerminalShortcutPolicy | null | undefined
 }
@@ -46,7 +47,7 @@ export function resolvePreviewShortcutAction(
     context.keybindings,
     // Why: PSReadLine on a local ConPTY binds Ctrl+←/→ itself; \eb/\ef would print stray b/f.
     () => context.terminalInput?.localWindowsConpty === true,
-    context.kittyKeyboardActive,
+    () => context.kittyKeyboardFlags() > 0,
     getLayoutBaseCharacterForCode,
     () => context.terminalInput?.windowsShiftEnterEncoding ?? 'alt-enter',
     // Why: byte protocols follow the pty's host, which differs from the client OS on remote runtimes.

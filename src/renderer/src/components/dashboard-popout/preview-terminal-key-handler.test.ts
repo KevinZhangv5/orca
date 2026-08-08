@@ -23,7 +23,7 @@ describe('preview terminal IME action ownership', () => {
     })
   })
 
-  function install(kittyKeyboardActive = false): void {
+  function install(kittyKeyboardFlags = 0): void {
     const terminal = {
       attachCustomKeyEventHandler: (next: (event: KeyboardEvent) => boolean) => {
         handler = next
@@ -39,7 +39,7 @@ describe('preview terminal IME action ownership', () => {
         macOptionAsAlt: 'false',
         keybindings: undefined,
         terminalInput: null,
-        kittyKeyboardActive: () => kittyKeyboardActive,
+        kittyKeyboardFlags: () => kittyKeyboardFlags,
         terminalShortcutPolicy: 'orca-first'
       })
     })
@@ -99,9 +99,16 @@ describe('preview terminal IME action ownership', () => {
     expect(handler?.(new KeyboardEvent('keydown', { code: 'Backslash', key: '\\' }))).toBe(false)
   })
 
-  it('keeps physical Backslash in xterm while kitty reporting is active', () => {
+  it('still leaves Backslash to the input method under the flags TUIs push', () => {
     shortcutPlatform.value = 'darwin'
-    install(true)
+    install(0b11)
+
+    expect(handler?.(new KeyboardEvent('keydown', { code: 'Backslash', key: '\\' }))).toBe(false)
+  })
+
+  it('keeps physical Backslash in xterm once kitty asks for all keys', () => {
+    shortcutPlatform.value = 'darwin'
+    install(0b1001)
 
     expect(handler?.(new KeyboardEvent('keydown', { code: 'Backslash', key: '\\' }))).toBe(true)
   })

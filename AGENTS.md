@@ -32,6 +32,10 @@ Orca targets macOS, Linux, and Windows. Keep all platform-dependent behavior beh
 - **Windows setup scripts**: the setup/issue-command runner is a `.cmd` batch file unless the script starts with a `#!` line — never derive that from the user's terminal-shell preference, and never launch a `.cmd` runner with a bare `cmd.exe /c` from a Git Bash pane (MSYS rewrites the `/c`). See [`docs/reference/windows-setup-shell.md`](./docs/reference/windows-setup-shell.md).
 - **Linux native modules**: keep the glibc floor at Ubuntu 20.04 / glibc 2.31. A module compiled from source on a newer runner can reference symbol versions absent on the floor and crash the app on startup. See [`docs/reference/linux-glibc-compatibility.md`](./docs/reference/linux-glibc-compatibility.md); packaging fails if a bundled native binary needs newer glibc.
 
+## macOS CJK Input Methods (fork-local patch)
+
+`shouldBypassXtermForMacNativeText` in `src/renderer/src/components/terminal-pane/xterm-bypass-policy.ts` carries a patch this fork maintains and upstream does not have, so it will keep meeting `git merge origin/main`. Upstream's IME regression corpus is Apple's own input methods only; with a third-party IME (Sogou) xterm claims every unmodified ASCII-punctuation keydown before macOS can hand it to the input method, and 、，。？ all reach the PTY as their Latin key. Read the block comment at the top of that file and [`docs/reference/macos-ime-punctuation.md`](./docs/reference/macos-ime-punctuation.md) — including the conflict-resolution table — before changing or merging that function.
+
 ## SSH Use Case
 
 All changes must consider the SSH use case. Don't assume local-only execution.

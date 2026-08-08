@@ -24,7 +24,7 @@ function contextFor(
     optionKeyLocation: 0,
     keybindings: undefined,
     terminalInput: LOCAL_MAC,
-    kittyKeyboardActive: () => overrides.kitty === true,
+    kittyKeyboardFlags: () => (overrides.kitty === true ? 1 : 0),
     terminalShortcutPolicy: 'orca-first',
     ...overrides
   }
@@ -122,7 +122,7 @@ describe('resolvePreviewShortcutAction', () => {
     expect(
       resolvePreviewShortcutAction(keydown({ key: 'Enter', ctrlKey: true }), {
         ...conpty,
-        kittyKeyboardActive: () => true
+        kittyKeyboardFlags: () => 1
       })
     ).toEqual({ type: 'sendInput', data: '\x1b[13;5u' })
     expect(resolvePreviewShortcutAction(keydown({ key: 'Enter', ctrlKey: true }), conpty)).toEqual({

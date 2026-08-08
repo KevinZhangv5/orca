@@ -91,6 +91,7 @@ import {
   shouldSuppressTerminalModifierKeyboardEvent,
   TERMINAL_INTERRUPT_INPUT
 } from './xterm-bypass-policy'
+import { releaseXtermKeyDownOwnership } from './xterm-ime-keydown-ownership'
 import type { PaneCwdMap } from './resolve-split-cwd'
 import { installMouseHideWhileTyping } from './mouse-hide-while-typing'
 import type { EffectiveMacOptionAsAlt } from '@/lib/keyboard-layout/detect-option-as-alt'
@@ -962,6 +963,11 @@ export function useTerminalPaneLifecycle({
             hasSelection: pane.terminal.hasSelection(),
             kittyKeyboardFlags: paneKittyKeyboardModesRef.current.get(pane.id)?.flags ?? 0
           })
+          if (shouldBypass) {
+            // Why: xterm marks the keydown seen before asking us, and that mark makes it
+            // refuse the input method's commit. See xterm-ime-keydown-ownership.ts.
+            releaseXtermKeyDownOwnership(pane.terminal)
+          }
           return !shouldBypass
         })
 

@@ -11,6 +11,7 @@ import {
 } from './preview-terminal-shortcuts'
 import { isImeOwnedKeyboardEvent } from '@/lib/ime-composition-keyboard-event'
 import { shouldBypassXtermForMacNativeText } from '@/components/terminal-pane/xterm-bypass-policy'
+import { releaseXtermKeyDownOwnership } from '@/components/terminal-pane/xterm-ime-keydown-ownership'
 import { isLatinShortcutKey } from '@/lib/ime-latin-shortcut-key'
 
 /**
@@ -64,9 +65,12 @@ export function installPreviewTerminalKeyHandler(args: {
       shouldBypassXtermForMacNativeText(
         event,
         platform === 'darwin',
-        args.getShortcutContext().kittyKeyboardActive()
+        args.getShortcutContext().kittyKeyboardFlags()
       )
     ) {
+      // Why: xterm marks the keydown seen before asking us, and that mark makes it
+      // refuse the input method's commit. See xterm-ime-keydown-ownership.ts.
+      releaseXtermKeyDownOwnership(terminal)
       return false
     }
     if (event.type !== 'keydown') {

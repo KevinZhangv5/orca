@@ -11,6 +11,56 @@ import { keybindingMatchesInput } from '../../../../shared/keybindings'
 // that should bubble to the browser / host (clipboard, native menu). Returning
 // `false` makes xterm bail *before* the kitty encoder runs, so the browser's
 // copy pipeline and the OS-level keybinding both fire normally.
+//
+// ─────────────────────────────────────────────────────────────────────────────
+// FORK-LOCAL PATCH — macOS third-party CJK input methods (Sogou et al.)
+// Read this before resolving a merge conflict in `shouldBypassXtermForMacNativeText`.
+// Longer writeup, including the recorded event traces: docs/reference/macos-ime-punctuation.md
+//
+// Symptom this fork fixes: with Sogou Pinyin active, every Chinese punctuation
+// mark came out as its Latin key instead — 、 as `/` or `\`, ，as `,`, ？as `?`.
+// Broken in both a plain shell and inside Claude Code. Reported against the
+// build that merged upstream `main` at 17b3dff3c4.
+//
+// Root cause is in xterm, not here. `evaluateKeyboardEvent` claims EVERY
+// single-character key at `keyCode >= 48` that carries no Ctrl/Alt/Meta — Shift
+// does not exempt it. It calls `triggerDataEvent(ev.key)` with the Latin
+// character and preventDefaults the keydown, so macOS never hands the keystroke
+// to the input method and no text event is produced at all. Recorded
+// first-party on `com.sogou.inputmethod.pinyin`: pressing 、 yields a bare
+// keydown/keyup pair — `{key:'/', code:'Slash', keyCode:191, isComposing:false}`
+// — with no keypress, no beforeinput, no compositionstart, and a literal `/` at
+// the PTY. Letters are unaffected because an IME routes those through a real
+// composition (keyCode 229), which xterm does yield.
+//
+// Why upstream did not catch it: #13128 ("return IME composition ownership to
+// xterm") deleted Orca's own composition layer, which had been absorbing this.
+// That refactor was driven by Korean and Japanese defects (#12164 glyph
+// doubling, #12179 / #11878 / #12151 the Windows MS-Korean Shift family, #11919
+// the WSL shifted-jamo newline) and its macOS regression corpus is Apple
+// Pinyin, Cangjie, 2-Set Korean, and Vietnamese — recorded against Apple's own
+// input methods. No third-party Chinese IME is covered. Upstream shipped a
+// single `event.code === 'Backslash'` special case ("preserve native macOS
+// input-method punctuation") because Apple Pinyin puts 、 on Backslash; Sogou
+// puts it on Slash, so that case never fires for these users. It was also gated
+// on "kitty is active at all", which broke it again under any TUI that pushes
+// flags — and under a shell left holding stale flags after one exited.
+//
+// Our fix generalizes both axes: match the CHARACTER CLASS (ASCII punctuation)
+// rather than one physical key, allow Shift, and narrow the kitty gate to the
+// one flag bit that actually asks for printable keys as escape codes.
+//
+// Resolving a conflict here:
+//   - Upstream widening its own special case (more `code` values, a Sogou
+//     branch, an input-source probe) does not supersede this. Keep the class
+//     test; it is strictly broader and needs no per-IME table.
+//   - Upstream fixing it in xterm's `evaluateKeyboardEvent` instead (via
+//     config/patches/xterm-src) DOES supersede this. Verify with the trace in
+//     the doc, then delete `isAsciiPunctuationText` and its tests.
+//   - Do not re-add a `shiftKey` early return. Shift+/ is ？, Shift+\ is ｜,
+//     Shift+- is the 破折号 — all rewritten, all reached only past that guard.
+//   - Do not extend the class to letters or digits. See isAsciiPunctuationText.
+// ─────────────────────────────────────────────────────────────────────────────
 
 export type XtermBypassEvent = {
   type: string
@@ -37,6 +87,11 @@ export type XtermBypassOptions = {
 export const TERMINAL_INTERRUPT_INPUT = '\x03'
 const TERMINAL_MODIFIER_KEYS = new Set(['Alt', 'AltGraph', 'Control', 'Meta', 'Shift'])
 
+/** kitty progressive-enhancement bit 0b1000 — "report all keys as escape codes".
+ *  Only at this level does the application ask for printable keys as CSI-u
+ *  instead of text; flags 1/2/4 still receive plain characters. */
+const KITTY_REPORT_ALL_KEYS = 0b1000
+
 function isSingleNonAsciiPrintableText(key: string): boolean {
   const chars = Array.from(key)
   if (chars.length !== 1) {
@@ -46,24 +101,52 @@ function isSingleNonAsciiPrintableText(key: string): boolean {
   return codePoint !== undefined && codePoint >= 0x80
 }
 
+/**
+ * ASCII punctuation — the character class a CJK input method rewrites without
+ * ever opening a composition.
+ *
+ * Why this class and not a physical-key list: which key carries which mark is
+ * per-IME (Sogou puts 、 on Slash, Apple Pinyin on Backslash) and Shift folds
+ * more in (Shift+/ → ？, Shift+\ → ｜). The one thing they share is that the
+ * keydown still reports the *Latin* character, so `key` reads as plain ASCII
+ * punctuation and nothing in the event marks it as IME-owned.
+ *
+ * Letters and digits are deliberately excluded: an IME takes those through a
+ * composition (keyCode 229), which xterm already yields, and routing them the
+ * long way round would add a keypress hop to every keystroke of ordinary
+ * typing — the hot path the terminal latency budget is written against.
+ */
+function isAsciiPunctuationText(key: string): boolean {
+  if (key.length !== 1) {
+    return false
+  }
+  const codePoint = key.codePointAt(0)
+  if (codePoint === undefined || codePoint < 0x21 || codePoint > 0x7e) {
+    return false
+  }
+  return !/[0-9A-Za-z]/.test(key)
+}
+
 export function shouldBypassXtermForMacNativeText(
   event: XtermBypassEvent,
   isMac: boolean,
-  kittyKeyboardActive = false
+  kittyKeyboardFlags = 0
 ): boolean {
   if (
     !isMac ||
     !isXtermHandledKeyEvent(event.type) ||
     event.metaKey ||
     event.ctrlKey ||
-    event.altKey ||
-    event.shiftKey
+    event.altKey
   ) {
     return false
   }
   // Why: macOS key bindings can replace layout text only after keydown; leave keypress/input to Chromium.
+  // The punctuation half is the fork-local IME patch — see the block at the top of this file before
+  // changing it, and docs/reference/macos-ime-punctuation.md for the recorded traces.
   return (
-    isSingleNonAsciiPrintableText(event.key) || (!kittyKeyboardActive && event.code === 'Backslash')
+    isSingleNonAsciiPrintableText(event.key) ||
+    ((kittyKeyboardFlags & KITTY_REPORT_ALL_KEYS) === 0 && isAsciiPunctuationText(event.key))
   )
 }
 
@@ -142,7 +225,7 @@ export function shouldBypassXtermKeyboardEvent(
   }
 
   const { isMac, hasSelection } = options
-  if (shouldBypassXtermForMacNativeText(event, isMac, (options.kittyKeyboardFlags ?? 0) !== 0)) {
+  if (shouldBypassXtermForMacNativeText(event, isMac, options.kittyKeyboardFlags ?? 0)) {
     return true
   }
   const platformModifierHeld = isMac
