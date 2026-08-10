@@ -4,14 +4,37 @@ import {
   parseUnmergedEntries,
   resolveMergeTarget
 } from './merge-conflict-brief.mjs'
-import { defaultBranchName, localBuildScript, parseCliArgs } from './merge-upstream.mjs'
+import {
+  buildClaudeArgs,
+  defaultBranchName,
+  localBuildScript,
+  parseCliArgs
+} from './merge-upstream.mjs'
 
 describe('parseCliArgs', () => {
-  it('defaults to origin/main with the opus resolver', () => {
+  it('defaults to an unattended origin/main merge on opus', () => {
     const options = parseCliArgs([])
-    expect(options).toMatchObject({ target: undefined, remote: 'origin', model: 'opus' })
+    expect(options).toMatchObject({
+      target: undefined,
+      remote: 'origin',
+      model: 'opus',
+      interactive: false,
+      permissionMode: 'acceptEdits',
+      maxRounds: 2,
+      install: true
+    })
     expect(options.fetch).toBe(true)
     expect(options.autoCommit).toBeUndefined()
+  })
+
+  it('reads the unattended knobs', () => {
+    expect(parseCliArgs(['--max-rounds=4', '--timeout=5', '--no-install'])).toMatchObject({
+      maxRounds: 4,
+      timeoutMinutes: 5,
+      install: false
+    })
+    expect(() => parseCliArgs(['--max-rounds=0'])).toThrow(/正数/)
+    expect(() => parseCliArgs(['--timeout=abc'])).toThrow(/正数/)
   })
 
   it('reads the target and the value options', () => {
@@ -45,6 +68,34 @@ describe('parseCliArgs', () => {
       branch: 'merge/x',
       build: true
     })
+  })
+})
+
+describe('buildClaudeArgs', () => {
+  it('runs headless with a narrowed toolset and keeps the prompt last', () => {
+    const args = buildClaudeArgs(parseCliArgs([]), '/repo/.git/brief.md')
+
+    // Prompt first: the variadic tool flags eat every non-flag token that follows them.
+    expect(args[0]).toContain('/repo/.git/brief.md')
+    expect(args.slice(1, 6)).toEqual([
+      '--model',
+      'opus',
+      '--permission-mode',
+      'acceptEdits',
+      '--print'
+    ])
+    const allowedAt = args.indexOf('--allowedTools')
+    expect(args[allowedAt + 1]).toContain('Bash(git add:*)')
+    expect(args[allowedAt + 2]).toBe('--disallowedTools')
+    expect(args.at(-1)).toContain('Bash(git commit:*)')
+  })
+
+  it('drops the headless flags under --interactive', () => {
+    const args = buildClaudeArgs(parseCliArgs(['--interactive', '--model=sonnet']), '/brief.md')
+
+    expect(args).not.toContain('--print')
+    expect(args).not.toContain('--allowedTools')
+    expect(args).toEqual([args[0], '--model', 'sonnet', '--permission-mode', 'acceptEdits'])
   })
 })
 
@@ -136,6 +187,18 @@ describe('buildConflictBrief', () => {
     expect(brief).toContain('src/a.ts')
     expect(brief).toContain('不要** `git commit`')
     expect(brief).not.toContain('xterm-bypass-policy')
+    expect(brief).not.toContain('无人值守')
+  })
+
+  it('tells an unattended run to finish on its own and flags a retry round', () => {
+    const conflicts = [{ code: 'UU', path: 'src/a.ts', label: '双方都修改 (both modified)' }]
+    const first = buildConflictBrief({ ...context, conflicts, unattended: true })
+    expect(first).toContain('无人值守')
+    expect(first).toContain('需人工复查')
+    expect(first).not.toContain('第 2 轮')
+
+    const retry = buildConflictBrief({ ...context, conflicts, unattended: true, round: 2 })
+    expect(retry).toContain('第 2 轮')
   })
 
   it('adds the fork-specific rules only for the files that actually conflict', () => {

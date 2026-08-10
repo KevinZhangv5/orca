@@ -18,6 +18,41 @@ import {
 const TAG = '[merge]'
 const BRIEF_FILE = 'orca-merge-conflict-brief.md'
 
+/** Everything the resolver needs and nothing that can finish or undo the merge:
+ *  no commit, no merge --abort, no reset/stash/push. Denied calls fail fast in
+ *  headless mode rather than hanging on a prompt nobody can answer. */
+const RESOLVER_ALLOWED_TOOLS = [
+  'Read',
+  'Glob',
+  'Grep',
+  'Edit',
+  'Write',
+  'TodoWrite',
+  'Bash(git status:*)',
+  'Bash(git diff:*)',
+  'Bash(git log:*)',
+  'Bash(git show:*)',
+  'Bash(git ls-files:*)',
+  'Bash(git ls-tree:*)',
+  'Bash(git merge-base:*)',
+  'Bash(git add:*)',
+  'Bash(git rm:*)',
+  'Bash(git checkout --ours:*)',
+  'Bash(git checkout --theirs:*)',
+  'Bash(rg:*)',
+  'Bash(fd:*)',
+  'Bash(pnpm exec vitest run:*)'
+]
+const RESOLVER_DENIED_TOOLS = [
+  'Bash(git commit:*)',
+  'Bash(git merge:*)',
+  'Bash(git reset:*)',
+  'Bash(git stash:*)',
+  'Bash(git push:*)',
+  'Bash(git rebase:*)',
+  'Bash(git cherry-pick:*)'
+]
+
 const USAGE = `用法: node config/scripts/merge-upstream.mjs [目标] [选项]
 
 目标:
@@ -26,19 +61,33 @@ const USAGE = `用法: node config/scripts/merge-upstream.mjs [目标] [选项]
   1.4.178 / v1.4.178  合并同名 tag（自动补 v 前缀）
   <任意 ref>          tag → 远程分支 → 原样解析，按此顺序匹配
 
+默认无人值守：冲突交给 claude -p（headless）解决，解决完自动提交，全程不需要人盯着。
+
 选项:
   --branch[=<name>]        合并前先建新分支，省略名字时用 merge/<目标>
   --remote=<name>          远程名，默认 origin
   --no-fetch               跳过 git fetch
   --allow-dirty            工作区有未提交改动时也继续
   --model=<name>           解决冲突用的模型，默认 opus
-  --permission-mode=<mode> 透传给 claude，例如 acceptEdits
+  --max-rounds=<n>         无人值守时最多跑几轮 Claude，默认 2
+  --timeout=<分钟>         单轮 Claude 的超时，默认 30
+  --interactive            改用 Claude Code TUI 人工解决，提交前会询问
+  --permission-mode=<mode> 覆盖权限模式，默认 acceptEdits
   --no-claude              有冲突时只打印清单，不启动 Claude
-  --commit / --no-commit   冲突解决后是否自动提交（默认在终端里询问）
+  --commit / --no-commit   是否提交（无人值守默认提交，--interactive 默认询问）
+  --no-install             合并后即使 lockfile 变了也不跑 pnpm install
   --build                  合并提交后构建本机平台安装包
   --continue               对已经存在的合并冲突直接进入解决流程
   --abort                  git merge --abort 放弃当前合并
   -h, --help               显示本帮助`
+
+function positiveNumber(arg, raw) {
+  const value = Number(raw)
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error(`${arg} 需要一个正数`)
+  }
+  return value
+}
 
 export function parseCliArgs(argv) {
   const options = {
@@ -49,9 +98,13 @@ export function parseCliArgs(argv) {
     fetch: true,
     allowDirty: false,
     model: 'opus',
-    permissionMode: undefined,
+    maxRounds: 2,
+    timeoutMinutes: 30,
+    interactive: false,
+    permissionMode: 'acceptEdits',
     useClaude: true,
     autoCommit: undefined,
+    install: true,
     build: false,
     continueMerge: false,
     abort: false,
@@ -66,6 +119,10 @@ export function parseCliArgs(argv) {
       options.allowDirty = true
     } else if (arg === '--no-claude') {
       options.useClaude = false
+    } else if (arg === '--interactive') {
+      options.interactive = true
+    } else if (arg === '--no-install') {
+      options.install = false
     } else if (arg === '--commit') {
       options.autoCommit = true
     } else if (arg === '--no-commit') {
@@ -85,6 +142,10 @@ export function parseCliArgs(argv) {
       options.remote = arg.slice('--remote='.length)
     } else if (arg.startsWith('--model=')) {
       options.model = arg.slice('--model='.length)
+    } else if (arg.startsWith('--max-rounds=')) {
+      options.maxRounds = positiveNumber(arg, arg.slice('--max-rounds='.length))
+    } else if (arg.startsWith('--timeout=')) {
+      options.timeoutMinutes = positiveNumber(arg, arg.slice('--timeout='.length))
     } else if (arg.startsWith('--permission-mode=')) {
       options.permissionMode = arg.slice('--permission-mode='.length)
     } else if (arg.startsWith('-')) {
@@ -156,16 +217,44 @@ async function confirm(question) {
   }
 }
 
-function spawnClaude(args) {
-  const spawnOptions = { cwd: repoRoot, stdio: 'inherit' }
+function spawnClaude(args, { timeoutMs, interactive }) {
+  const spawnOptions = {
+    cwd: repoRoot,
+    // Why: --print waits ~3s on stdin before giving up, and an unattended run has nothing to send.
+    stdio: interactive ? 'inherit' : ['ignore', 'inherit', 'inherit'],
+    timeout: timeoutMs,
+    killSignal: 'SIGTERM'
+  }
   if (process.platform !== 'win32') {
     return spawnSync('claude', args, spawnOptions)
   }
-  // Node needs a shell to run claude.cmd; quote so paths with spaces survive cmd parsing.
+  // Node needs a shell to run claude.cmd; quote anything cmd would otherwise reparse
+  // — the tool allowlist entries carry (), * and :.
   const quoted = args.map((arg) =>
-    /[\s"^&|<>%]/.test(arg) ? `"${arg.replaceAll('"', '""')}"` : arg
+    /^[\w./:=-]+$/.test(arg) ? arg : `"${arg.replaceAll('"', '""')}"`
   )
   return spawnSync('claude', quoted, { ...spawnOptions, shell: true })
+}
+
+/** claude args for one resolution round: headless by default, TUI under --interactive.
+ *  The prompt goes FIRST — --allowedTools/--disallowedTools are variadic and swallow
+ *  every following non-flag token, which silently turned the prompt into deny rules. */
+export function buildClaudeArgs(options, briefPath) {
+  const args = [`请阅读 ${briefPath} 并按其中的说明解决当前仓库的 git 合并冲突。`, '--model']
+  args.push(options.model)
+  if (options.permissionMode) {
+    args.push('--permission-mode', options.permissionMode)
+  }
+  if (!options.interactive) {
+    args.push(
+      '--print',
+      '--allowedTools',
+      RESOLVER_ALLOWED_TOOLS.join(','),
+      '--disallowedTools',
+      RESOLVER_DENIED_TOOLS.join(',')
+    )
+  }
+  return args
 }
 
 function reportConflicts(conflicts) {
@@ -175,9 +264,9 @@ function reportConflicts(conflicts) {
   }
 }
 
-/** Runs Claude until the tree is conflict-free or the user gives up. Returns true when clean. */
+/** Runs Claude until the tree is conflict-free or the rounds run out. Returns true when clean. */
 async function resolveConflicts(options, briefPath, briefContext) {
-  for (;;) {
+  for (let round = 1; ; round += 1) {
     const conflicts = unmergedEntries()
     if (conflicts.length === 0) {
       return true
@@ -189,31 +278,42 @@ async function resolveConflicts(options, briefPath, briefContext) {
       return false
     }
 
-    writeFileSync(briefPath, buildConflictBrief({ ...briefContext, conflicts }), 'utf8')
+    writeFileSync(
+      briefPath,
+      buildConflictBrief({ ...briefContext, conflicts, unattended: !options.interactive, round }),
+      'utf8'
+    )
     log(`已写入冲突说明 ${briefPath}`)
-    log(`启动 Claude Code（--model ${options.model}）解决冲突…`)
+    const mode = options.interactive
+      ? '交互式 TUI'
+      : `无人值守，第 ${round}/${options.maxRounds} 轮`
+    log(`启动 Claude Code（--model ${options.model}，${mode}）解决冲突…`)
 
-    const claudeArgs = ['--model', options.model]
-    if (options.permissionMode) {
-      claudeArgs.push('--permission-mode', options.permissionMode)
-    }
-    claudeArgs.push(`请阅读 ${briefPath} 并按其中的说明解决当前仓库的 git 合并冲突。`)
-
-    const result = spawnClaude(claudeArgs)
+    const result = spawnClaude(buildClaudeArgs(options, briefPath), {
+      interactive: options.interactive,
+      timeoutMs: options.interactive ? undefined : options.timeoutMinutes * 60_000
+    })
     if (result.error) {
       const hint = result.error.code === 'ENOENT' ? '（PATH 里找不到 claude）' : ''
       throw new Error(`启动 Claude Code 失败${hint}：${result.error.message}`)
+    }
+    if (result.signal) {
+      log(`Claude 被 ${result.signal} 结束（可能是 --timeout=${options.timeoutMinutes} 分钟超时）`)
     }
 
     if (unmergedEntries().length === 0) {
       return true
     }
-    if (!process.stdin.isTTY) {
-      log('仍有未解决的冲突，合并状态已保留。')
-      return false
+    if (options.interactive) {
+      if (!process.stdin.isTTY || !(await confirm('仍有文件未解决，再启动一次 Claude 吗？'))) {
+        log('已保留合并状态：解决后 `git commit --no-edit`，或 `--abort` 放弃。')
+        return false
+      }
+      continue
     }
-    if (!(await confirm('仍有文件未解决，再启动一次 Claude 吗？'))) {
-      log('已保留合并状态：解决后 `git commit --no-edit`，或 `--abort` 放弃。')
+    if (round >= options.maxRounds) {
+      log(`跑满 ${options.maxRounds} 轮仍有冲突，合并状态已保留。`)
+      log('接着人工处理：--continue 再跑一轮，--interactive 转人工，或 --abort 放弃。')
       return false
     }
   }
@@ -239,10 +339,16 @@ async function finishMerge(options, gitDir) {
     log(`合并已提交：${shortLog('HEAD')}`)
     return 0
   }
-  const hasMarkers = warnLeftoverMarkers()
+  if (warnLeftoverMarkers()) {
+    log('拒绝提交：先清掉冲突标记，再 `git add` 并 `git commit --no-edit`。')
+    return 1
+  }
   let shouldCommit = options.autoCommit
   if (shouldCommit === undefined) {
-    shouldCommit = process.stdin.isTTY && !hasMarkers ? await confirm('提交这次合并？') : false
+    // Unattended runs commit on their own; the TUI path still asks whoever is watching.
+    shouldCommit = options.interactive
+      ? process.stdin.isTTY && (await confirm('提交这次合并？'))
+      : true
   }
   if (!shouldCommit) {
     log('未提交。检查无误后运行 `git commit --no-edit`。')
@@ -256,15 +362,44 @@ async function finishMerge(options, gitDir) {
   return 0
 }
 
+function runPnpm(args) {
+  const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+  const result = spawnSync(pnpm, args, { cwd: repoRoot, stdio: 'inherit' })
+  if (result.error) {
+    throw new Error(`启动 pnpm ${args.join(' ')} 失败：${result.error.message}`)
+  }
+  return result.status ?? 1
+}
+
 function runLocalBuild() {
   const script = localBuildScript()
   log(`构建本机安装包：pnpm run ${script}`)
-  const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
-  const build = spawnSync(pnpm, ['run', script], { cwd: repoRoot, stdio: 'inherit' })
-  if (build.error) {
-    throw new Error(`启动构建失败：${build.error.message}`)
+  return runPnpm(['run', script])
+}
+
+/** Why: a merged lockfile/patch leaves node_modules on the pre-merge versions, and the
+ *  xterm patch tests fail against it — an unattended run must not hand that over. */
+function installIfDependenciesChanged(options) {
+  if (!options.install) {
+    return 0
   }
-  return build.status ?? 1
+  const base =
+    tryGit(['rev-parse', '--verify', '--quiet', 'ORIG_HEAD']).status === 0 ? 'ORIG_HEAD' : 'HEAD^1'
+  const changed = tryGit([
+    'diff',
+    '--name-only',
+    base,
+    'HEAD',
+    '--',
+    'pnpm-lock.yaml',
+    'package.json',
+    'config/patches'
+  ])
+  if (!(changed.stdout ?? '').trim()) {
+    return 0
+  }
+  log('合并动到了 lockfile/依赖补丁：pnpm install')
+  return runPnpm(['install'])
 }
 
 function createBranch(options, targetLabel) {
@@ -382,6 +517,10 @@ async function main() {
     }
   }
 
+  const installed = installIfDependenciesChanged(options)
+  if (installed !== 0) {
+    return installed
+  }
   return options.build ? runLocalBuild() : 0
 }
 

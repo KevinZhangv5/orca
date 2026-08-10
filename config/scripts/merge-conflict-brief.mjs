@@ -94,7 +94,15 @@ export function resolveMergeTarget(spec, { remote = 'origin', refExists }) {
   )
 }
 
-export function buildConflictBrief({ repoRoot, branch, target, targetCommit, conflicts }) {
+export function buildConflictBrief({
+  repoRoot,
+  branch,
+  target,
+  targetCommit,
+  conflicts,
+  unattended = false,
+  round = 1
+}) {
   const conflictPaths = new Set(conflicts.map((conflict) => conflict.path))
   const special = FORK_PATCH_GUIDANCE.filter((entry) => conflictPaths.has(entry.path))
 
@@ -110,12 +118,34 @@ export function buildConflictBrief({ repoRoot, branch, target, targetCommit, con
     '## 冲突清单',
     '',
     ...conflicts.map((conflict) => `- \`${conflict.path}\` — ${conflict.label}`),
-    '',
+    ''
+  ]
+
+  if (unattended) {
+    lines.push(
+      '## 运行方式',
+      '',
+      '你在**无人值守**模式下运行：没有人会回答问题、批准操作或补做收尾。把冲突一次性解决到底，',
+      '不要停下来确认，也不要只描述方案而不动手。工具权限已经收窄到读文件、改文件、以及',
+      '`git add` / `git rm` / `git checkout --ours|--theirs` 这几条只读或用于登记解决结果的命令；',
+      '越权的命令会被直接拒绝，不要浪费轮次去试。',
+      ''
+    )
+    if (round > 1) {
+      lines.push(
+        `这是第 ${round} 轮：上一轮结束后上面这些文件仍处于未解决状态。换一条思路，先用`,
+        '`git diff` 看清它们当前的实际内容，再把剩下的收掉。',
+        ''
+      )
+    }
+  }
+
+  lines.push(
     '## 动手前',
     '',
     '1. 读仓库根目录的 `AGENTS.md`，特别是 Considerations 一节（跨平台、SSH、远程 wire 兼容、Git 版本兼容）。',
     '2. 逐个文件先看清两边各自想做什么，再决定怎么合，不要凭冲突块的形状硬选一边。'
-  ]
+  )
 
   if (special.length > 0) {
     lines.push('', '## 本 fork 的特例（命中了以下文件）', '')
@@ -132,13 +162,15 @@ export function buildConflictBrief({ repoRoot, branch, target, targetCommit, con
     '- 只改冲突文件，不要顺手重构或格式化其他文件。',
     '- 不允许留下任何 `<<<<<<<`、`=======`、`>>>>>>>` 标记。',
     '- 一边删除、另一边修改的文件（deleted by us/them）要先判断上游是不是把它搬到了别处或整块重写，再决定删还是留；决定删就 `git rm`，决定留就补齐上游的改动。',
-    '- 解决完一个文件就 `git add` 一个。',
+    '- 解决完一个文件就 `git add` 一个；清单上的每个文件都要处理掉，一个不留。',
     '- **不要** `git commit`，也 **不要** `git merge --abort` —— 提交和放弃都由调用脚本处理。',
     '',
     '## 完成后',
     '',
     '- 用中文列一份清单：每个文件采用了什么方案、丢弃了什么、有没有需要人工复查的地方。',
-    '- 如果某个冲突你没有把握，宁可停下来说明，也不要猜一个看起来能编译的版本。'
+    unattended
+      ? '- 没把握的地方照样要给出一个自洽的解决并 `git add`，但必须在清单里显著标注「需人工复查」并说明疑点 —— 留着不解决会让整个合并停在半路。'
+      : '- 如果某个冲突你没有把握，宁可停下来说明，也不要猜一个看起来能编译的版本。'
   )
 
   return `${lines.join('\n')}\n`
