@@ -179,6 +179,7 @@ move it there anyway.
 | Re-introduces a `shiftKey` early return | **Reject it.** Shift+/ ？, Shift+\ ｜, Shift+- 破折号 are all reached only past that guard. |
 | Extends the class to letters or digits | **Reject it.** That is the typing hot path; see above. |
 | Touches the kitty gate | Keep `& 0b1000`. Any "is kitty on" boolean reintroduces the Claude-Code and stale-flags cases. |
+| Moves the preview's IME ownership into a bridge/forwarder (`preview-terminal-ime-bridge.ts`, `claimImeKeyEvent`) | **Keep both.** Let the bridge claim first, then fall through to this policy — the forwarder only claims input sources on its allowlist, which is exactly the case this patch exists for. `preview-terminal-key-handler.test.ts` is fork-local for the same reason; upstream deleted it. |
 | Bumps `@xterm/xterm` | Re-check `_keyDownSeen` in `_keyDown` / `_inputEvent`. If upstream now clears it on a false handler return, delete `xterm-ime-keydown-ownership.ts` and its call sites. Its unit test pins the no-op path for a renamed field, so a bump alone will not fail loudly — verify by hand. |
 
 ## Verifying

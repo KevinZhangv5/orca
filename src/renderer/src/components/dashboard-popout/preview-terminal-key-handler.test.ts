@@ -1,4 +1,7 @@
 // @vitest-environment happy-dom
+// Fork-local: upstream deleted this file when the preview moved to the IME bridge
+// (AgentTerminalPreview.test.tsx covers that side). It stays because the bridge only
+// claims allowlisted input sources — see docs/reference/macos-ime-punctuation.md.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Terminal } from '@xterm/xterm'
 import { installPreviewTerminalKeyHandler } from './preview-terminal-key-handler'
@@ -32,6 +35,8 @@ describe('preview terminal IME action ownership', () => {
     } as unknown as Terminal
     installPreviewTerminalKeyHandler({
       terminal,
+      // Why: the third-party-IME case this file pins is exactly the one the bridge does not claim.
+      claimImeKeyEvent: () => false,
       pasteClipboardText: vi.fn(),
       sendInput: vi.fn(),
       getShortcutContext: () => ({
