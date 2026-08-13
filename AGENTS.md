@@ -79,6 +79,8 @@ pnpm run build:mac:arm64 --package-only  # repackage without redoing build:deskt
 
 It runs [`config/scripts/build-mac-arm64-local.mjs`](./config/scripts/build-mac-arm64-local.mjs), which deletes previous DMGs from `dist/` first (each is ~760 MB and electron-builder never evicts older ones), runs the desktop/computer/notification-status/electron-runtime steps, then packages `--mac dmg --arm64` with the local version identity.
 
-Leave the build **unsigned**. The local Apple Development certificate is expired and `forceCodeSigning` is off outside release builds, so electron-builder skipping the signature is the expected outcome — never wire in a personal signing identity or an ad-hoc signature to silence that warning. Clear quarantine after installing instead: `xattr -dr com.apple.quarantine /Applications/Orca.app`.
+Never wire in a personal Apple signing identity or notarization — the local Apple Development certificate is expired, `forceCodeSigning` is off outside release builds, and electron-builder skipping the *Apple* signature is the expected outcome. Clear quarantine after installing: `xattr -dr com.apple.quarantine /Applications/Orca.app`.
+
+The build does sign the bundle with a **self-signed local certificate**, and that is not cosmetic: macOS keys TCC grants to the designated requirement, so an ad-hoc bundle loses Accessibility and Screen Recording on every rebuild and the Computer Use helper stops working. Read [`docs/reference/macos-local-codesigning.md`](./docs/reference/macos-local-codesigning.md) before touching the mac signing path — in particular, `codesign --deep` does not reach `Contents/Resources/Orca Computer Use.app`, which must be signed explicitly.
 
 Never hand-edit the version in `package.json`; `getLocalBuildIdentity()` stamps `<version>-local.<timestamp>.<commit>` into the packaged app only, which keeps `git merge origin/main` conflict-free.

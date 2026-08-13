@@ -269,6 +269,7 @@ module.exports = {
         join(resourcesDir, '..', 'MacOS', 'orca-notification-status'),
         context.packager
       )
+      await signMacLocalBuild(join(resourcesDir, '..', '..'))
     }
   },
   win: {
@@ -540,6 +541,7 @@ async function signMacComputerUseHelper(helperAppPath, packager) {
     process.env.ORCA_COMPUTER_MACOS_SIGN_IDENTITY ??
     process.env.CSC_NAME ??
     findInstalledMacSigningIdentity(codeSigningInfo?.keychainFile) ??
+    (await resolveLocalMacCodesignIdentity()) ??
     (isMacRelease ? null : '-')
   if (!identity) {
     throw new Error('Missing signing identity for Orca Computer Use helper app')
@@ -566,6 +568,7 @@ async function signMacNotificationStatusHelper(helperPath, packager) {
   const identity =
     process.env.CSC_NAME ??
     findInstalledMacSigningIdentity(codeSigningInfo?.keychainFile) ??
+    (await resolveLocalMacCodesignIdentity()) ??
     (isMacRelease ? null : '-')
   if (!identity) {
     throw new Error('Missing signing identity for orca-notification-status helper')
@@ -596,6 +599,44 @@ function codesignArgs(identity, targetPath) {
   }
   args.push(targetPath)
   return args
+}
+
+/**
+ * Name of the fork's self-signed local certificate, or null when it has not been
+ * created. Release builds never use it — they must fail on a missing Apple identity
+ * rather than fall back to a local one.
+ *
+ * Why it matters: an ad-hoc signature's designated requirement is a bare cdhash,
+ * so every rebuild reads to TCC as a different client and silently invalidates
+ * Accessibility / Screen Recording grants. This cert keys the requirement to
+ * identifier + leaf instead, which survives rebuilds.
+ */
+let localCodesignIdentity
+async function resolveLocalMacCodesignIdentity() {
+  if (isMacRelease) {
+    return null
+  }
+  if (localCodesignIdentity === undefined) {
+    const module = await import('./scripts/create-local-codesign-certificate.mjs')
+    localCodesignIdentity = module.findLocalCodesignCertificate()
+      ? module.LOCAL_CODESIGN_COMMON_NAME
+      : null
+  }
+  return localCodesignIdentity
+}
+
+/** Seals the whole bundle with the local cert so TCC accepts and keeps its grants. */
+async function signMacLocalBuild(appPath) {
+  const identity = await resolveLocalMacCodesignIdentity()
+  if (!identity) {
+    console.log(
+      '[sign:mac:local] no local signing certificate — bundle stays ad-hoc and macOS will drop its permission grants. Run `pnpm run codesign:local:setup` to fix.'
+    )
+    return
+  }
+  const module = await import('./scripts/sign-mac-local-build.mjs')
+  module.signLocalMacApp(appPath, identity)
+  console.log(`[sign:mac:local] sealed ${appPath} with "${identity}"`)
 }
 
 function findInstalledMacSigningIdentity(keychainFile) {
