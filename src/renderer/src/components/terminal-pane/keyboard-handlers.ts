@@ -35,10 +35,6 @@ import {
   getLayoutBaseCharacterForCode,
   prefetchLayoutBaseCharacters
 } from '@/lib/keyboard-layout/layout-base-character'
-import {
-  prefetchKoreanInputSource,
-  stopKoreanInputSourcePrefetch
-} from '@/lib/keyboard-layout/korean-input-source'
 import { normalizeSelectedTextForFileSearch } from '@/lib/file-search-selection'
 import { isFindQueryTooLarge } from '@/lib/find-query-bounds'
 import { handleEmptyFloatingWorkspacePanelCloseShortcut } from '@/lib/floating-workspace-terminal-actions'
@@ -213,8 +209,6 @@ type KeyboardHandlersDeps = {
   paneCwdRef: React.RefObject<PaneCwdMap>
   /** Worktree-root cwd used when OSC 7 and pty.getCwd both fail. */
   fallbackCwd: string
-  /** Gates the Korean input-source probe; its refresh spawns four processes. */
-  koreanWonToBackquoteEnabled?: boolean
   expandedPaneIdRef: React.RefObject<number | null>
   setExpandedPane: (paneId: number | null) => void
   restoreExpandedLayout: () => void
@@ -251,7 +245,6 @@ export function useTerminalKeyboardShortcuts({
   panePtyBindingsRef,
   paneCwdRef,
   fallbackCwd,
-  koreanWonToBackquoteEnabled,
   expandedPaneIdRef,
   setExpandedPane,
   restoreExpandedLayout,
@@ -285,16 +278,6 @@ export function useTerminalKeyboardShortcuts({
     // KeyboardLayoutMap; prefetch so the map is cached before the first chord.
     if (isMac) {
       prefetchLayoutBaseCharacters()
-      // Why: the Korean Won rewrite gate reads the active input source ID through the async IPC.
-      // Gated on the setting because each refresh shells out to `defaults export | plutil | plutil`
-      // and the default is off, so an ungated prefetch costs every macOS user four processes.
-      // Synced in the effect body, not its cleanup: cleanup also runs on tab switches and on any
-      // dep-identity change, so disposing there would reattach and re-probe constantly.
-      if (koreanWonToBackquoteEnabled) {
-        prefetchKoreanInputSource()
-      } else {
-        stopKoreanInputSourcePrefetch()
-      }
     }
 
     // Why: KeyboardEvent.location on a character key (e.g. Period) always
@@ -652,12 +635,25 @@ export function useTerminalKeyboardShortcuts({
         return
       }
 
+      if (action.type === 'selectAll') {
+        const pane = manager.getActivePane() ?? manager.getPanes()[0]
+        if (!pane) {
+          return
+        }
+        if (!e.repeat) {
+          nativeOnlyShortcutTracker.armKeyDown(e)
+          pane.terminal.selectAll()
+        }
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        return
+      }
+
       if (e.repeat) {
         return
       }
 
-      // Cmd/Ctrl+Shift+C copies terminal selection via Electron clipboard.
-      // This ensures Linux terminal copy works consistently.
+      // Why: bypass xterm's hidden textarea and Kitty encoder for terminal copy bindings.
       if (action.type === 'copySelection') {
         const pane = manager.getActivePane() ?? manager.getPanes()[0]
         if (!pane) {
@@ -998,7 +994,6 @@ export function useTerminalKeyboardShortcuts({
     panePtyBindingsRef,
     paneCwdRef,
     fallbackCwd,
-    koreanWonToBackquoteEnabled,
     expandedPaneIdRef,
     setExpandedPane,
     restoreExpandedLayout,

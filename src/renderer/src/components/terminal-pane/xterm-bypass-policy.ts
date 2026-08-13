@@ -54,13 +54,23 @@ import {
 // rather than one physical key, allow Shift, and narrow the kitty gate to the
 // one flag bit that actually asks for printable keys as escape codes.
 //
+// STATUS after merging v1.4.182-rc.1: upstream #13288 ("claim printable
+// keydowns structurally") deleted the input-source allowlist and now claims
+// EVERY single-character keydown in `terminal-ime-native-text-forwarder.ts`,
+// which runs before this policy in the pane and in the preview bridge. That
+// covers the whole punctuation class on every input source, so the pane no
+// longer calls `shouldBypassXtermForMacNativeText` — upstream's own test pins
+// it to `false` there. The function survives only as the fallback behind the
+// fork-local `preview-terminal-key-handler.ts`.
+//
 // Resolving a conflict here:
 //   - Upstream widening its own special case (more `code` values, a Sogou
 //     branch, an input-source probe) does not supersede this. Keep the class
 //     test; it is strictly broader and needs no per-IME table.
-//   - Upstream fixing it in xterm's `evaluateKeyboardEvent` instead (via
-//     config/patches/xterm-src) DOES supersede this. Verify with the trace in
-//     the doc, then delete `isAsciiPunctuationText` and its tests.
+//   - Upstream fixing the starvation generally — in xterm's
+//     `evaluateKeyboardEvent` (config/patches/xterm-src) or by claiming the
+//     keydown before xterm sees it, as #13288 does — DOES supersede this for
+//     whichever call site the general fix runs in front of.
 //   - Do not re-add a `shiftKey` early return. Shift+/ is ？, Shift+\ is ｜,
 //     Shift+- is the 破折号 — all rewritten, all reached only past that guard.
 //   - Do not extend the class to letters or digits. See isAsciiPunctuationText.
@@ -166,11 +176,12 @@ function isAsciiPunctuationText(key: string): boolean {
 }
 
 /**
- * Why: the native-text forwarder only claims keys for input sources on its
- * hardcoded CJK allowlist, so third-party IMEs off that list (Sogou; Qingg,
- * issue #10896) never get their punctuation claimed and xterm sends the raw
- * Latin key. Upstream covers that with a bare-Backslash special case; the
- * punctuation class below subsumes it — see the block at the top of this file.
+ * Fallback for key handlers that run without the structural native-text
+ * forwarder in front of them — currently only the dashboard preview
+ * (`preview-terminal-key-handler.ts`), where it fires after the preview IME
+ * bridge declines. The terminal pane no longer calls this: upstream #13288
+ * claims every printable keydown in the forwarder, which covers the whole
+ * punctuation class without an input-source allowlist.
  */
 export function shouldBypassXtermForMacNativeText(
   event: XtermBypassEvent,
@@ -333,9 +344,6 @@ export function shouldBypassXtermKeyboardEvent(
   }
 
   const { isMac, hasSelection } = options
-  if (shouldBypassXtermForMacNativeText(event, isMac, options.kittyKeyboardFlags ?? 0)) {
-    return true
-  }
   const platformModifierHeld = isMac
     ? event.metaKey && !event.ctrlKey
     : event.ctrlKey && !event.metaKey
