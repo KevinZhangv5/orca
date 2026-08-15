@@ -62,6 +62,7 @@ function renderRow(node: TreeNode = fileNode): void {
       onDuplicate={vi.fn()}
       onAddFolderAsProject={vi.fn()}
       canAddAsProject={false}
+      canOpenInOrcaBrowser={false}
       onOpenInTerminal={vi.fn()}
       onRequestDelete={vi.fn()}
       onCollapseFolderSubtree={vi.fn()}
