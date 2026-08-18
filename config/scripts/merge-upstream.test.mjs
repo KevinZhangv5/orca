@@ -69,6 +69,19 @@ describe('parseCliArgs', () => {
       build: true
     })
   })
+
+  it('lands on local/master after a build, and only after a build', () => {
+    expect(parseCliArgs(['--branch', '--build'])).toMatchObject({
+      build: true,
+      land: true,
+      landBranch: 'local/master'
+    })
+    expect(parseCliArgs(['--build', '--land=trunk'])).toMatchObject({ landBranch: 'trunk' })
+    expect(parseCliArgs(['--build', '--no-land'])).toMatchObject({ build: true, land: false })
+    // No --build means nothing was verified, so an explicit --land is a mistake worth reporting.
+    expect(() => parseCliArgs(['--land'])).toThrow(/--build/)
+    expect(() => parseCliArgs(['--build', '--land', '--no-land'])).toThrow(/不能同时用/)
+  })
 })
 
 describe('buildClaudeArgs', () => {

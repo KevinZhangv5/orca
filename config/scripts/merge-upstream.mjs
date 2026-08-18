@@ -5,7 +5,7 @@
  * tree half-merged. Optionally builds the local-platform installer afterwards.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { pathToFileURL } from 'node:url'
@@ -17,6 +17,8 @@ import {
 
 const TAG = '[merge]'
 const BRIEF_FILE = 'orca-merge-conflict-brief.md'
+/** This fork's trunk: the merge branch only lands here once an installer actually built. */
+const DEFAULT_LAND_BRANCH = 'local/master'
 
 /** Everything the resolver needs and nothing that can finish or undo the merge:
  *  no commit, no merge --abort, no reset/stash/push. Denied calls fail fast in
@@ -77,6 +79,8 @@ const USAGE = `用法: node config/scripts/merge-upstream.mjs [目标] [选项]
   --commit / --no-commit   是否提交（无人值守默认提交，--interactive 默认询问）
   --no-install             合并后即使 lockfile 变了也不跑 pnpm install
   --build                  合并提交后构建本机平台安装包
+  --land[=<分支>]          构建成功后把当前分支合并回该分支，默认 ${DEFAULT_LAND_BRANCH}
+  --no-land                构建成功后不做落地合并
   --continue               对已经存在的合并冲突直接进入解决流程
   --abort                  git merge --abort 放弃当前合并
   -h, --help               显示本帮助`
@@ -106,6 +110,9 @@ export function parseCliArgs(argv) {
     autoCommit: undefined,
     install: true,
     build: false,
+    land: true,
+    landBranch: DEFAULT_LAND_BRANCH,
+    landExplicit: false,
     continueMerge: false,
     abort: false,
     help: false
@@ -129,6 +136,13 @@ export function parseCliArgs(argv) {
       options.autoCommit = false
     } else if (arg === '--build') {
       options.build = true
+    } else if (arg === '--no-land') {
+      options.land = false
+    } else if (arg === '--land') {
+      options.landExplicit = true
+    } else if (arg.startsWith('--land=')) {
+      options.landExplicit = true
+      options.landBranch = arg.slice('--land='.length)
     } else if (arg === '--continue') {
       options.continueMerge = true
     } else if (arg === '--abort') {
@@ -154,6 +168,14 @@ export function parseCliArgs(argv) {
       options.target = arg
     } else {
       throw new Error(`只能指定一个合并目标（已有 "${options.target}"，又收到 "${arg}"）`)
+    }
+  }
+  if (options.landExplicit) {
+    if (!options.land) {
+      throw new Error('--land 和 --no-land 不能同时用')
+    }
+    if (!options.build) {
+      throw new Error('--land 要配合 --build：装包成功才落地。')
     }
   }
   return options
@@ -377,6 +399,61 @@ function runLocalBuild() {
   return runPnpm(['run', script])
 }
 
+/** Why: build:mac:arm64 evicts old DMGs first, so an empty dist/ means this run produced nothing
+ *  even if electron-builder exited 0 — not something to land on the trunk. */
+function macDmgMissing() {
+  if (process.platform !== 'darwin') {
+    return false
+  }
+  try {
+    return !readdirSync(join(repoRoot, 'dist')).some((name) => name.endsWith('.dmg'))
+  } catch {
+    return true
+  }
+}
+
+/** Fast-forwards (or merges) the just-built branch onto the trunk. Never leaves a half-done
+ *  merge behind: a conflicting land aborts and checks the source branch back out. */
+function landMergeBranch(options, sourceBranch, gitDir) {
+  const target = options.landBranch
+  if (tryGit(['rev-parse', '--verify', '--quiet', `refs/heads/${target}`]).status !== 0) {
+    log(`落地失败：本地没有分支 ${target}（用 --land=<分支> 指定，或 --no-land 跳过）。`)
+    return 1
+  }
+  if (sourceBranch === target) {
+    log(`当前就在 ${target} 上，无需落地。`)
+    return 0
+  }
+  if (git(['status', '--porcelain', '--untracked-files=no']) !== '') {
+    log(
+      `落地失败：工作区有未提交改动，处理干净后 \`git checkout ${target} && git merge ${sourceBranch}\`。`
+    )
+    return 1
+  }
+  // A detached HEAD has no branch name to merge; the commit itself works just as well.
+  const sourceRef = sourceBranch === 'HEAD' ? git(['rev-parse', 'HEAD']) : sourceBranch
+  log(`构建产物已出，落地：${sourceRef} → ${target}`)
+  if (gitInherit(['checkout', target]).status !== 0) {
+    log(`落地失败：切到 ${target} 失败。`)
+    return 1
+  }
+  if (tryGit(['merge', '--ff-only', sourceRef]).status === 0) {
+    log(`${target} 已快进到：${shortLog('HEAD')}`)
+    return 0
+  }
+  // 不能快进说明 target 上有独立提交，退回真合并。
+  if (gitInherit(['merge', '--no-edit', sourceRef]).status === 0) {
+    log(`已合并到 ${target}：${shortLog('HEAD')}`)
+    return 0
+  }
+  if (mergeInProgress(gitDir)) {
+    gitInherit(['merge', '--abort'])
+  }
+  gitInherit(['checkout', sourceBranch])
+  log(`落地失败：${target} 与 ${sourceRef} 有冲突，已还原到 ${sourceBranch}，请手工合并。`)
+  return 1
+}
+
 /** Why: a merged lockfile/patch leaves node_modules on the pre-merge versions, and the
  *  xterm patch tests fail against it — an unattended run must not hand that over. */
 function installIfDependenciesChanged(options) {
@@ -521,7 +598,19 @@ async function main() {
   if (installed !== 0) {
     return installed
   }
-  return options.build ? runLocalBuild() : 0
+  if (!options.build) {
+    return 0
+  }
+  const built = runLocalBuild()
+  if (built !== 0) {
+    log('构建失败：不落地，分支保持原样。')
+    return built
+  }
+  if (macDmgMissing()) {
+    log('构建脚本退出码为 0，但 dist/ 里没有 dmg：不落地。')
+    return 1
+  }
+  return options.land ? landMergeBranch(options, branch, gitDir) : 0
 }
 
 const isDirectRun =
