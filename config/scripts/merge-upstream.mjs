@@ -14,6 +14,7 @@ import {
   parseUnmergedEntries,
   resolveMergeTarget
 } from './merge-conflict-brief.mjs'
+import { describeMergeLineage, reportLineage, runMergedTreeLint } from './merge-tree-guards.mjs'
 
 const TAG = '[merge]'
 const BRIEF_FILE = 'orca-merge-conflict-brief.md'
@@ -43,7 +44,10 @@ const RESOLVER_ALLOWED_TOOLS = [
   'Bash(git checkout --theirs:*)',
   'Bash(rg:*)',
   'Bash(fd:*)',
-  'Bash(pnpm exec vitest run:*)'
+  'Bash(pnpm exec vitest run:*)',
+  // Why: the post-merge self-check runs this, so the resolver must be able to
+  // re-run it and confirm its own fix rather than guessing.
+  'Bash(pnpm exec oxlint:*)'
 ]
 const RESOLVER_DENIED_TOOLS = [
   'Bash(git commit:*)',
@@ -229,6 +233,16 @@ function shortLog(ref) {
   return git(['log', '-1', '--format=%h %s', ref])
 }
 
+function describeLineageForTarget(targetRef) {
+  return describeMergeLineage(targetRef, { runGit: tryGit })
+}
+
+function lintMergedTree() {
+  return runMergedTreeLint(repoRoot, {
+    onSkip: (message) => log(`跳过合并后自检：启动 oxlint 失败（${message}）`)
+  })
+}
+
 async function confirm(question) {
   const rl = createInterface({ input: process.stdin, output: process.stdout })
   try {
@@ -286,14 +300,33 @@ function reportConflicts(conflicts) {
   }
 }
 
-/** Runs Claude until the tree is conflict-free or the rounds run out. Returns true when clean. */
+/** Conflicts plus the post-merge self-check. Why the check only runs once the
+ *  conflicts are gone: half-merged files are full of markers, so linting them
+ *  reports noise instead of the real defect. */
+function inspectMergedTree() {
+  const conflicts = unmergedEntries()
+  return { conflicts, lintFailure: conflicts.length === 0 ? lintMergedTree() : null }
+}
+
+/** Runs Claude until the tree is both conflict-free and passing the post-merge
+ *  self-check, or the rounds run out. Returns true when clean. */
 async function resolveConflicts(options, briefPath, briefContext) {
+  // Carries the state the previous round already computed so the lint pass isn't
+  // repeated on the way back around.
+  let inspected = null
   for (let round = 1; ; round += 1) {
-    const conflicts = unmergedEntries()
-    if (conflicts.length === 0) {
+    const { conflicts, lintFailure } = inspected ?? inspectMergedTree()
+    inspected = null
+    if (conflicts.length === 0 && !lintFailure) {
       return true
     }
-    reportConflicts(conflicts)
+    if (conflicts.length > 0) {
+      reportConflicts(conflicts)
+    }
+    if (lintFailure) {
+      log('合并后自检失败：Git 自动合并的非冲突区域有 lint 错误')
+      console.log(lintFailure)
+    }
 
     if (!options.useClaude) {
       log('--no-claude：请手动解决后运行 `git commit --no-edit`')
@@ -302,7 +335,13 @@ async function resolveConflicts(options, briefPath, briefContext) {
 
     writeFileSync(
       briefPath,
-      buildConflictBrief({ ...briefContext, conflicts, unattended: !options.interactive, round }),
+      buildConflictBrief({
+        ...briefContext,
+        conflicts,
+        lintFailure,
+        unattended: !options.interactive,
+        round
+      }),
       'utf8'
     )
     log(`已写入冲突说明 ${briefPath}`)
@@ -323,18 +362,23 @@ async function resolveConflicts(options, briefPath, briefContext) {
       log(`Claude 被 ${result.signal} 结束（可能是 --timeout=${options.timeoutMinutes} 分钟超时）`)
     }
 
-    if (unmergedEntries().length === 0) {
+    inspected = inspectMergedTree()
+    if (inspected.conflicts.length === 0 && !inspected.lintFailure) {
       return true
     }
     if (options.interactive) {
-      if (!process.stdin.isTTY || !(await confirm('仍有文件未解决，再启动一次 Claude 吗？'))) {
+      const question =
+        inspected.conflicts.length > 0
+          ? '仍有文件未解决，再启动一次 Claude 吗？'
+          : '合并后自检仍未通过，再启动一次 Claude 吗？'
+      if (!process.stdin.isTTY || !(await confirm(question))) {
         log('已保留合并状态：解决后 `git commit --no-edit`，或 `--abort` 放弃。')
         return false
       }
       continue
     }
     if (round >= options.maxRounds) {
-      log(`跑满 ${options.maxRounds} 轮仍有冲突，合并状态已保留。`)
+      log(`跑满 ${options.maxRounds} 轮仍未收敛，合并状态已保留。`)
       log('接着人工处理：--continue 再跑一轮，--interactive 转人工，或 --abort 放弃。')
       return false
     }
@@ -524,9 +568,14 @@ function startMerge(options, gitDir) {
   log(`待合入 ${pending} 个提交，最近几个：`)
   console.log(git(['log', '--oneline', '--max-count=10', `HEAD..${target.ref}`]))
 
+  // Computed before the merge starts: afterwards HEAD carries the target and
+  // `git describe` would answer about the merge result, not what we came in with.
+  const lineage = describeLineageForTarget(target.ref)
+  reportLineage(lineage, target.label, log)
+
   const branch = options.createBranch ? createBranch(options, target.label) : undefined
   const merge = gitInherit(['merge', '--no-edit', target.ref])
-  return { mergeStatus: merge.status ?? 1, target, targetCommit, branch }
+  return { mergeStatus: merge.status ?? 1, target, targetCommit, branch, lineage }
 }
 
 async function main() {
@@ -553,6 +602,7 @@ async function main() {
 
   let target = { label: 'MERGE_HEAD', kind: 'ref' }
   let targetCommit = ''
+  let lineage = null
   let merged = false
   if (options.continueMerge) {
     if (!mergeInProgress(gitDir)) {
@@ -560,6 +610,9 @@ async function main() {
     }
     targetCommit = shortLog('MERGE_HEAD')
     target = { label: git(['name-rev', '--name-only', '--always', 'MERGE_HEAD']), kind: 'ref' }
+    // HEAD still points at the pre-merge commit mid-merge, so this reads the same
+    // lineage the original run would have computed.
+    lineage = describeLineageForTarget('MERGE_HEAD')
     log(`继续解决 ${branch} 与 ${targetCommit} 的合并冲突`)
   } else {
     const started = startMerge(options, gitDir)
@@ -569,6 +622,7 @@ async function main() {
     target = started.target
     targetCommit = started.targetCommit
     branch = started.branch ?? branch
+    lineage = started.lineage ?? null
     if (started.mergeStatus === 0) {
       log(`合并完成，无冲突：${shortLog('HEAD')}`)
       merged = true
@@ -577,13 +631,25 @@ async function main() {
     }
   }
 
+  // Why a conflict-free merge is checked at all: Git already committed it, so the
+  // resolver has nothing to fix in place — but a clean auto-merge can still splice
+  // two release lines into a syntax error that must not go on to build or land.
+  const cleanMergeLint = merged ? lintMergedTree() : null
+  if (cleanMergeLint) {
+    log('合并无冲突但自检失败：Git 自动合并的非冲突区域有 lint 错误。')
+    console.log(cleanMergeLint)
+    log('合并提交已经产生，请修掉后再提交一次；本次不构建、不落地。')
+    return 1
+  }
+
   if (!merged) {
     const briefPath = join(gitDir, BRIEF_FILE)
     const clean = await resolveConflicts(options, briefPath, {
       repoRoot,
       branch,
       target,
-      targetCommit
+      targetCommit,
+      lineage
     })
     if (!clean) {
       return 1

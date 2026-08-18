@@ -20,6 +20,15 @@ import { isNativeChatPastedImagePath } from './native-chat-image-paste'
 import { NativeChatToolRun } from './NativeChatToolRun'
 import { NativeChatCopyButton } from './NativeChatCopyButton'
 import { NATIVE_CHAT_STREAMING_ID } from '../../../../shared/native-chat-streaming'
+import {
+  nativeChatOutlineTurns,
+  registerNativeChatOutlineSource
+} from './native-chat-outline-registry'
+
+/** Marks a rendered row so the outline can find it without threading refs out
+ *  of MessageRow. Read by attribute walk, never a selector — message ids are
+ *  transcript-authored and may contain characters a selector would choke on. */
+const MESSAGE_ID_ATTRIBUTE = 'data-native-chat-message-id'
 
 function geometryOf(el: HTMLElement): ScrollGeometry {
   return { scrollTop: el.scrollTop, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }
@@ -166,7 +175,11 @@ function MessageRow({
     // stays. (A distinct "queued" treatment flickered normal→queued→normal as the
     // transcript caught up.)
     return (
-      <div ref={rowRef} className="flex flex-col items-end gap-0.5">
+      <div
+        ref={rowRef}
+        {...{ [MESSAGE_ID_ATTRIBUTE]: message.id }}
+        className="flex flex-col items-end gap-0.5"
+      >
         {/* User turns get a distinct muted fill (not the card/canvas color) so
             the prompt reads apart from the assistant's body copy. */}
         <div className="max-w-[85%] rounded-lg rounded-tr-sm bg-muted px-3.5 py-2.5 text-sm text-foreground">
@@ -240,7 +253,8 @@ export function NativeChatMessageList({
   fontScale,
   onLinkClick,
   allowFileUriLinks = false,
-  failedDeliveryMessageIds
+  failedDeliveryMessageIds,
+  paneKey
 }: {
   session: NativeChatLiveSession
   isWorking: boolean
@@ -251,6 +265,8 @@ export function NativeChatMessageList({
   onLinkClick?: CommentMarkdownLinkClickHandler
   allowFileUriLinks?: boolean
   failedDeliveryMessageIds?: ReadonlySet<string>
+  /** Publishes this transcript to the pane header's outline button. */
+  paneKey?: string
 }): React.JSX.Element {
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const contentRef = useRef<HTMLDivElement | null>(null)
@@ -323,6 +339,36 @@ export function NativeChatMessageList({
     const delta = el.getBoundingClientRect().top - container.getBoundingClientRect().top
     container.scrollTo({ top: container.scrollTop + delta, behavior: 'smooth' })
   }, [])
+
+  // Why refs, not a re-register per render: the registry entry has to stay a
+  // stable identity across message churn, while still reading current data.
+  const outlineStateRef = useRef({ messages, hasMore, loadEarlier })
+  outlineStateRef.current = { messages, hasMore, loadEarlier }
+
+  useEffect(() => {
+    if (!paneKey) {
+      return
+    }
+    return registerNativeChatOutlineSource(paneKey, {
+      read: () => ({
+        turns: nativeChatOutlineTurns(outlineStateRef.current.messages),
+        hasMore: outlineStateRef.current.hasMore
+      }),
+      scrollToMessage: (messageId) => {
+        const container = scrollRef.current
+        if (!container) {
+          return
+        }
+        const row = Array.from(container.querySelectorAll(`[${MESSAGE_ID_ATTRIBUTE}]`)).find(
+          (candidate) => candidate.getAttribute(MESSAGE_ID_ATTRIBUTE) === messageId
+        )
+        if (row instanceof HTMLElement) {
+          scrollMessageToTop(row)
+        }
+      },
+      loadEarlier: () => outlineStateRef.current.loadEarlier()
+    })
+  }, [paneKey, scrollMessageToTop])
 
   // Re-pin to the bottom when new content arrives, but only if the user hasn't
   // scrolled up. Layout effect so the jump happens before paint (no flicker).

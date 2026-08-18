@@ -3821,11 +3821,11 @@ describe('OrcaRuntimeService', () => {
       createFolderWorkspaceRuntimeStore(folderWorkspace, projectGroup) as never
     )
 
-    await expect(runtime.readFileExplorerDir(selector, 'src')).resolves.toContainEqual({
-      name: 'app.ts',
-      isDirectory: false,
-      isSymlink: false
-    })
+    await expect(runtime.readFileExplorerDir(selector, 'src')).resolves.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'app.ts', isDirectory: false, isSymlink: false })
+      ])
+    )
     await expect(runtime.readFileExplorerPreview(selector, 'src/app.ts')).resolves.toMatchObject({
       content: 'export {}\n',
       isBinary: false

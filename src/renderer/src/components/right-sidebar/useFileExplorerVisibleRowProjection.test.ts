@@ -389,3 +389,49 @@ describe('file explorer visible row projection', () => {
     ).toEqual([])
   })
 })
+
+describe('file explorer projection sorting', () => {
+  const stamped = (relativePath: string, mtimeMs: number, birthtimeMs?: number): TreeNode => ({
+    ...row(relativePath),
+    mtimeMs,
+    birthtimeMs
+  })
+
+  const listing = {
+    '/repo': [
+      { ...row('lib', true), mtimeMs: 10 },
+      stamped('a.ts', 300, 100),
+      stamped('b.ts', 100, 300),
+      stamped('c.ts', 200, 200)
+    ]
+  }
+
+  const project = (sort?: Parameters<typeof createVisibleFileExplorerRowProjection>[1]['sort']) =>
+    createVisibleFileExplorerRowProjection(input(listing), {
+      ignoredSet: new Set(),
+      showDotfiles: true,
+      showGitIgnoredFiles: true,
+      sort
+    })
+      .getOrderedPaths()
+      .map((path) => path.split('/').at(-1))
+
+  it('defaults to name order when no sort is supplied', () => {
+    expect(project()).toEqual(['lib', 'a.ts', 'b.ts', 'c.ts'])
+  })
+
+  it('reorders by modified time without touching the directory-first rule', () => {
+    expect(project({ key: 'modified', direction: 'desc' })).toEqual(['lib', 'a.ts', 'c.ts', 'b.ts'])
+  })
+
+  it('reorders by creation time independently of modified time', () => {
+    expect(project({ key: 'created', direction: 'desc' })).toEqual(['lib', 'b.ts', 'c.ts', 'a.ts'])
+  })
+
+  it('leaves the ignored-path query order untouched so a sort switch cannot re-issue it', () => {
+    const before = getFileExplorerIgnoredQueryRelativePaths(input(listing), true)
+    project({ key: 'modified', direction: 'desc' })
+
+    expect(getFileExplorerIgnoredQueryRelativePaths(input(listing), true)).toEqual(before)
+  })
+})

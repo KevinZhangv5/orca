@@ -1053,7 +1053,7 @@ describe('registerFilesystemHandlers', () => {
 
     await expect(
       handlers.get('fs:readDir')!(null, { dirPath: aliasWorktreePath })
-    ).resolves.toEqual([{ name: 'README.md', isDirectory: false, isSymlink: false }])
+    ).resolves.toMatchObject([{ name: 'README.md', isDirectory: false, isSymlink: false }])
 
     expect(readdirMock).toHaveBeenCalledWith(canonicalWorktreePath, { withFileTypes: true })
     expect(listWorktreesMock).not.toHaveBeenCalled()
@@ -1074,10 +1074,10 @@ describe('registerFilesystemHandlers', () => {
 
     registerFilesystemHandlers(store as never)
 
-    await expect(handlers.get('fs:readDir')!(null, { dirPath: REPO_PATH })).resolves.toEqual([
-      { name: 'Model', isDirectory: true, isSymlink: true },
-      { name: 'notes-link.md', isDirectory: false, isSymlink: true },
-      { name: 'README.md', isDirectory: false, isSymlink: false }
+    await expect(handlers.get('fs:readDir')!(null, { dirPath: REPO_PATH })).resolves.toMatchObject([
+      { name: 'Model', isDirectory: true, isSymlink: true, mtimeMs: 123 },
+      { name: 'notes-link.md', isDirectory: false, isSymlink: true, mtimeMs: 123 },
+      { name: 'README.md', isDirectory: false, isSymlink: false, mtimeMs: 123 }
     ])
   })
 
@@ -1087,6 +1087,7 @@ describe('registerFilesystemHandlers', () => {
 
     registerFilesystemHandlers(store as never)
 
+    // A stat that throws costs the entry its timestamps, not its place in the listing.
     await expect(handlers.get('fs:readDir')!(null, { dirPath: REPO_PATH })).resolves.toEqual([
       { name: 'broken-link', isDirectory: false, isSymlink: true }
     ])
@@ -1109,7 +1110,7 @@ describe('registerFilesystemHandlers', () => {
 
     await expect(handlers.get('fs:authorizeSymlinkTarget')!(null, { linkPath })).resolves.toBe(true)
 
-    await expect(handlers.get('fs:readDir')!(null, { dirPath: linkPath })).resolves.toEqual([
+    await expect(handlers.get('fs:readDir')!(null, { dirPath: linkPath })).resolves.toMatchObject([
       { name: 'todo.md', isDirectory: false, isSymlink: false }
     ])
     expect(readdirMock).toHaveBeenCalledWith(outsideTargetPath, { withFileTypes: true })

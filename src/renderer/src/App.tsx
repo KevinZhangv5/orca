@@ -694,6 +694,7 @@ function App(): React.JSX.Element {
   const hideDetachedHeadWorkspaces = useAppStore((s) => s.hideDetachedHeadWorkspaces)
   const alwaysShowDefaultBranchWorkspace = useAppStore((s) => s.alwaysShowDefaultBranchWorkspace)
   const showDotfilesByWorktree = useAppStore((s) => s.showDotfilesByWorktree)
+  const fileExplorerSortByWorktree = useAppStore((s) => s.fileExplorerSortByWorktree)
   const filterRepoIds = useAppStore((s) => s.filterRepoIds)
   const acknowledgedAgentsByPaneKey = useAppStore((s) => s.acknowledgedAgentsByPaneKey)
   const persistedUIReady = useAppStore((s) => s.persistedUIReady)
@@ -1415,6 +1416,7 @@ function App(): React.JSX.Element {
         hideWorkspacesFromOtherDevices,
         alwaysShowDefaultBranchWorkspace,
         showDotfilesByWorktree,
+        fileExplorerSortByWorktree,
         // Why: the store keeps this readonly for identity stability, but PersistedUI crosses to
         // main, which owns a mutable array — copy at the boundary rather than widening the wire type.
         filterRepoIds: [...filterRepoIds],
@@ -1452,6 +1454,7 @@ function App(): React.JSX.Element {
     hideWorkspacesFromOtherDevices,
     alwaysShowDefaultBranchWorkspace,
     showDotfilesByWorktree,
+    fileExplorerSortByWorktree,
     filterRepoIds,
     acknowledgedAgentsByPaneKey
   ])

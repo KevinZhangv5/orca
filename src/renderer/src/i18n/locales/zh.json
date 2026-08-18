@@ -14475,6 +14475,19 @@
         "pinned": "{{types}} 的默认应用",
         "remove": "移除 {{app}}"
       }
+    },
+    "fileExplorer": {
+      "sortBy": "排序方式",
+      "sortByName": "名称",
+      "sortByModified": "修改时间",
+      "sortByCreated": "创建时间",
+      "sortAscending": "升序",
+      "sortDescending": "降序"
+    },
+    "terminalTurnOutline": {
+      "label": "对话大纲",
+      "empty": "还没有对话轮次",
+      "loadEarlier": "加载更早的轮次"
     }
   },
   "dashboardPopout": {

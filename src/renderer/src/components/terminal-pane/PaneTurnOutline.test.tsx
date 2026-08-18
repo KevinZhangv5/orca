@@ -5,7 +5,8 @@ import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Terminal } from '@xterm/xterm'
-import { TerminalTurnOutline } from './TerminalTurnOutline'
+import { PaneTurnOutline } from './PaneTurnOutline'
+import { registerNativeChatOutlineSource } from '../native-chat/native-chat-outline-registry'
 
 vi.mock('@/i18n/i18n', () => ({
   translate: (_key: string, fallback: string) => fallback
@@ -35,6 +36,7 @@ vi.mock('@/components/ui/hover-card', () => ({
 }))
 
 const mounted: { container: HTMLDivElement; root: Root }[] = []
+const unregisterCallbacks: (() => void)[] = []
 
 function createTerminal(lines: readonly string[], rows: number): Terminal {
   const baseY = Math.max(0, lines.length - rows)
@@ -53,24 +55,29 @@ function createTerminal(lines: readonly string[], rows: number): Terminal {
   } as unknown as Terminal
 }
 
-function renderOutline(lines: readonly string[]): {
+function renderOutline(
+  lines: readonly string[],
+  options: { paneKey?: string | null; isChatViewMode?: boolean } = {}
+): {
   container: HTMLDivElement
-  onSelectLine: ReturnType<typeof vi.fn>
+  onSelectTurnLine: ReturnType<typeof vi.fn>
 } {
-  const onSelectLine = vi.fn()
+  const onSelectTurnLine = vi.fn()
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
   act(() => {
     root.render(
-      <TerminalTurnOutline
+      <PaneTurnOutline
         terminal={createTerminal(lines, 2)}
-        onSelectLine={onSelectLine as (line: number) => void}
+        paneKey={options.paneKey ?? null}
+        isChatViewMode={options.isChatViewMode ?? false}
+        onSelectTurnLine={onSelectTurnLine as (terminal: Terminal, line: number) => void}
       />
     )
   })
   mounted.push({ container, root })
-  return { container, onSelectLine }
+  return { container, onSelectTurnLine }
 }
 
 function openOutline(container: HTMLDivElement): void {
@@ -89,9 +96,12 @@ afterEach(() => {
     act(() => root.unmount())
     container.remove()
   }
+  for (const unregister of unregisterCallbacks.splice(0)) {
+    unregister()
+  }
 })
 
-describe('TerminalTurnOutline', () => {
+describe('PaneTurnOutline on a terminal pane', () => {
   const transcript = ['❯ first question', '⏺ Bash(ls)', '❯ second question', '⏺ done']
 
   it('renders the header trigger without scanning until opened', () => {
@@ -114,12 +124,12 @@ describe('TerminalTurnOutline', () => {
   })
 
   it('reports the buffer line of the clicked turn', () => {
-    const { container, onSelectLine } = renderOutline(transcript)
+    const { container, onSelectTurnLine } = renderOutline(transcript)
 
     openOutline(container)
     act(() => outlineRows(container)[0]?.click())
 
-    expect(onSelectLine).toHaveBeenCalledWith(0)
+    expect(onSelectTurnLine).toHaveBeenCalledWith(expect.anything(), 0)
     expect(container.querySelector('[data-open="true"]')).toBeNull()
     expect(outlineRows(container)).toHaveLength(0)
   })
@@ -131,5 +141,80 @@ describe('TerminalTurnOutline', () => {
 
     expect(outlineRows(container)).toHaveLength(0)
     expect(container.textContent).toContain('No conversation turns yet')
+  })
+})
+
+describe('PaneTurnOutline on a chat pane', () => {
+  // Terminal scrollback stays populated behind the chat view — these are the
+  // rows the pre-fix outline listed and uselessly scrolled to.
+  const terminalLines = ['❯ terminal question', '⏺ done']
+
+  function registerChat(source: {
+    turns: { id: string; text: string }[]
+    hasMore?: boolean
+    scrollToMessage?: (id: string) => void
+    loadEarlier?: () => void
+  }): void {
+    unregisterCallbacks.push(
+      registerNativeChatOutlineSource('tab-1:leaf-1', {
+        read: () => ({ turns: source.turns, hasMore: source.hasMore ?? false }),
+        scrollToMessage: source.scrollToMessage ?? vi.fn(),
+        loadEarlier: source.loadEarlier ?? vi.fn()
+      })
+    )
+  }
+
+  it('lists the transcript turns instead of the scrollback', () => {
+    registerChat({ turns: [{ id: 'm1', text: 'chat question' }] })
+    const { container } = renderOutline(terminalLines, {
+      paneKey: 'tab-1:leaf-1',
+      isChatViewMode: true
+    })
+
+    openOutline(container)
+
+    expect(outlineRows(container).map((row) => row.textContent)).toEqual(['1chat question'])
+  })
+
+  it('scrolls the transcript rather than the hidden terminal', () => {
+    const scrollToMessage = vi.fn()
+    registerChat({ turns: [{ id: 'm1', text: 'chat question' }], scrollToMessage })
+    const { container, onSelectTurnLine } = renderOutline(terminalLines, {
+      paneKey: 'tab-1:leaf-1',
+      isChatViewMode: true
+    })
+
+    openOutline(container)
+    act(() => outlineRows(container)[0]?.click())
+
+    expect(scrollToMessage).toHaveBeenCalledWith('m1')
+    expect(onSelectTurnLine).not.toHaveBeenCalled()
+  })
+
+  it('offers to page in older history when the transcript is partial', () => {
+    const loadEarlier = vi.fn()
+    registerChat({ turns: [{ id: 'm2', text: 'later question' }], hasMore: true, loadEarlier })
+    const { container } = renderOutline(terminalLines, {
+      paneKey: 'tab-1:leaf-1',
+      isChatViewMode: true
+    })
+
+    openOutline(container)
+    const [earlierRow] = outlineRows(container)
+
+    expect(earlierRow.textContent).toBe('Load earlier turns')
+    act(() => earlierRow.click())
+    expect(loadEarlier).toHaveBeenCalledTimes(1)
+  })
+
+  it('falls back to the scrollback until the transcript registers', () => {
+    const { container } = renderOutline(terminalLines, {
+      paneKey: 'tab-1:leaf-1',
+      isChatViewMode: true
+    })
+
+    openOutline(container)
+
+    expect(outlineRows(container).map((row) => row.textContent)).toEqual(['1terminal question'])
   })
 })

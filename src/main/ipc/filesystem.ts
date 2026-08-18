@@ -41,6 +41,7 @@ import type {
 import type { GitHistoryOptions, GitHistoryResult } from '../../shared/git-history'
 import type { SshMutationExpectation } from '../../shared/ssh-types'
 import { sortDirEntries } from '../../shared/file-name-sort'
+import { toTimestampedDirEntry } from '../../shared/dir-entry-timestamps'
 import { assertSshMutationExpectation } from '../ssh/ssh-connection-generation'
 import {
   buildRgArgs,
@@ -568,11 +569,11 @@ export function registerFilesystemHandlers(
         throwSite = 'readdir'
         const entries = await readdir(dirPath, { withFileTypes: true })
         const mapped = await Promise.all(
-          entries.map(async (entry) => ({
-            name: entry.name,
-            isDirectory: await isDirectoryEntry(dirPath, entry),
-            isSymlink: entry.isSymbolicLink()
-          }))
+          entries.map((entry) =>
+            toTimestampedDirEntry(dirPath, entry, (candidate) =>
+              isDirectoryEntry(dirPath, candidate)
+            )
+          )
         )
         return sortDirEntries(mapped)
       } catch (error: unknown) {

@@ -1,10 +1,14 @@
 import React from 'react'
-import { Ellipsis, ListCollapse, Loader2, RefreshCw } from 'lucide-react'
+import { ArrowDownAZ, ArrowUpAZ, Ellipsis, ListCollapse, Loader2, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
@@ -12,6 +16,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { WorktreeOpenInMenuItems } from '@/components/sidebar/WorktreeOpenInMenu'
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
+import type { FileExplorerSort, FileExplorerSortKey } from './file-explorer-sort'
 
 type FileExplorerToolbarProps = {
   repoName: string
@@ -30,7 +35,20 @@ type FileExplorerToolbarProps = {
   onToggleGitIgnoredFiles: () => void
   showDotfiles: boolean
   onToggleDotfiles: () => void
+  sort: FileExplorerSort
+  onSelectSortKey: (key: FileExplorerSortKey) => void
+  onToggleSortDirection: () => void
 }
+
+const SORT_KEY_LABELS: readonly {
+  key: FileExplorerSortKey
+  token: string
+  fallback: string
+}[] = [
+  { key: 'name', token: 'components.fileExplorer.sortByName', fallback: 'Name' },
+  { key: 'modified', token: 'components.fileExplorer.sortByModified', fallback: 'Date Modified' },
+  { key: 'created', token: 'components.fileExplorer.sortByCreated', fallback: 'Date Created' }
+]
 
 export function FileExplorerToolbar({
   repoName,
@@ -44,8 +62,15 @@ export function FileExplorerToolbar({
   showGitIgnoredFiles,
   onToggleGitIgnoredFiles,
   showDotfiles,
-  onToggleDotfiles
+  onToggleDotfiles,
+  sort,
+  onSelectSortKey,
+  onToggleSortDirection
 }: FileExplorerToolbarProps): React.JSX.Element {
+  const isAscending = sort.direction === 'asc'
+  const directionLabel = isAscending
+    ? translate('components.fileExplorer.sortAscending', 'Ascending')
+    : translate('components.fileExplorer.sortDescending', 'Descending')
   return (
     <div className="flex h-8 min-h-8 items-center gap-2 border-b border-border px-2">
       <span
@@ -169,6 +194,35 @@ export function FileExplorerToolbar({
               )}
             </DropdownMenuCheckboxItem>
           ) : null}
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel>
+            {translate('components.fileExplorer.sortBy', 'Sort By')}
+          </DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={sort.key}
+            onValueChange={(value) => onSelectSortKey(value as FileExplorerSortKey)}
+          >
+            {SORT_KEY_LABELS.map(({ key, token, fallback }) => (
+              <DropdownMenuRadioItem key={key} value={key}>
+                {translate(token, fallback)}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+          <DropdownMenuItem
+            onSelect={(event) => {
+              // Why: keep the menu open so direction can be flipped and compared
+              // against the tree without reopening it each time.
+              event.preventDefault()
+              onToggleSortDirection()
+            }}
+          >
+            {isAscending ? (
+              <ArrowUpAZ className="size-3.5" />
+            ) : (
+              <ArrowDownAZ className="size-3.5" />
+            )}
+            {directionLabel}
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <WorktreeOpenInMenuItems
             worktreePath={worktreePath}

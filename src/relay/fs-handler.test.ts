@@ -195,10 +195,12 @@ describe('FsHandler', () => {
       isSymlink: boolean
     }[]
 
-    expect(result.find((e) => e.name === 'Model')).toEqual({
+    expect(result.find((e) => e.name === 'Model')).toMatchObject({
       name: 'Model',
       isDirectory: true,
-      isSymlink: true
+      isSymlink: true,
+      // Stamped so a remote File Explorer can sort by time without extra round trips.
+      mtimeMs: expect.any(Number)
     })
   })
 

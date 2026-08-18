@@ -15347,7 +15347,16 @@
     },
     "terminalTurnOutline": {
       "label": "Conversation outline",
-      "empty": "No conversation turns yet"
+      "empty": "No conversation turns yet",
+      "loadEarlier": "Load earlier turns"
+    },
+    "fileExplorer": {
+      "sortBy": "Sort By",
+      "sortByName": "Name",
+      "sortByModified": "Date Modified",
+      "sortByCreated": "Date Created",
+      "sortAscending": "Ascending",
+      "sortDescending": "Descending"
     }
   },
   "dashboardPopout": {

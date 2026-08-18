@@ -14455,6 +14455,19 @@
         "pinned": "Predeterminada para {{types}}",
         "remove": "Quitar {{app}}"
       }
+    },
+    "fileExplorer": {
+      "sortBy": "Ordenar por",
+      "sortByName": "Nombre",
+      "sortByModified": "Fecha de modificación",
+      "sortByCreated": "Fecha de creación",
+      "sortAscending": "Ascendente",
+      "sortDescending": "Descendente"
+    },
+    "terminalTurnOutline": {
+      "label": "Esquema de la conversación",
+      "empty": "Aún no hay turnos de conversación",
+      "loadEarlier": "Cargar turnos anteriores"
     }
   },
   "dashboardPopout": {

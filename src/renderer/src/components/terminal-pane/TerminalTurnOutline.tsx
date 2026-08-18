@@ -1,54 +1,51 @@
-// Header affordance that lists the prompts already committed to this pane's
-// scrollback so a reader can jump straight back to one.
+// Header affordance that lists the prompts already committed to this pane so a
+// reader can jump straight back to one. The pane supplies where the entries come
+// from and what a click does: scrollback + scrollToLine on a terminal, the
+// transcript + a message scroll in chat mode.
 
 import { useCallback, useState } from 'react'
 import { ListTree } from 'lucide-react'
-import type { Terminal } from '@xterm/xterm'
 import { Button } from '@/components/ui/button'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
-import {
-  resolveActiveTurnMark,
-  scanTerminalTurnMarks,
-  type TerminalTurnMark,
-  type TurnMarkKind
-} from './terminal-turn-scan'
 
-// Agent marks also cover tool-call lines, which would bury the prompts this
-// outline exists to surface. Kept as a list so replies can be opted back in.
-const OUTLINE_KINDS: readonly TurnMarkKind[] = ['user']
+export type TerminalTurnOutlineEntry = {
+  /** Opaque to this component — whatever `onSelect` needs to land the jump. */
+  id: string
+  text: string
+}
+
+export type TerminalTurnOutlineSnapshot = {
+  entries: readonly TerminalTurnOutlineEntry[]
+  /** The entry the viewport currently sits on, highlighted in the list. */
+  activeId: string | null
+  /** Older history exists but isn't loaded, so the list is knowingly partial. */
+  hasMore?: boolean
+}
 
 export function TerminalTurnOutline({
-  terminal,
-  onSelectLine
+  read,
+  onSelect,
+  onLoadEarlier
 }: {
-  terminal: Terminal
-  onSelectLine: (line: number) => void
+  /** Called once per open — a live subscription would be far too chatty. */
+  read: () => TerminalTurnOutlineSnapshot
+  onSelect: (id: string) => void
+  onLoadEarlier?: () => void
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
-  const [marks, setMarks] = useState<readonly TerminalTurnMark[]>([])
-  const [activeLine, setActiveLine] = useState<number | null>(null)
+  const [snapshot, setSnapshot] = useState<TerminalTurnOutlineSnapshot>({
+    entries: [],
+    activeId: null
+  })
 
   const handleOpenChange = useCallback(
     (nextOpen: boolean): void => {
       setOpen(nextOpen)
-      if (!nextOpen) {
-        setMarks([])
-        setActiveLine(null)
-        return
-      }
-      // Scan once per open: terminal output is far too chatty to track live.
-      const scanned = scanTerminalTurnMarks(terminal).filter((mark) =>
-        OUTLINE_KINDS.includes(mark.kind)
-      )
-      setMarks(scanned)
-      setActiveLine(
-        resolveActiveTurnMark(scanned, terminal.buffer.active.viewportY, OUTLINE_KINDS)?.line ??
-          null
-      )
+      setSnapshot(nextOpen ? read() : { entries: [], activeId: null })
     },
-    [terminal]
+    [read]
   )
 
   const label = translate('components.terminalTurnOutline.label', 'Conversation outline')
@@ -70,29 +67,44 @@ export function TerminalTurnOutline({
         </Button>
       </HoverCardTrigger>
       <HoverCardContent side="bottom" align="end" sideOffset={4} className="w-80 p-1">
-        {marks.length === 0 ? (
+        {snapshot.entries.length === 0 && !snapshot.hasMore ? (
           <p className="px-2 py-1.5 text-xs text-muted-foreground">
             {translate('components.terminalTurnOutline.empty', 'No conversation turns yet')}
           </p>
         ) : (
           <div className="scrollbar-sleek max-h-80 overflow-y-auto">
-            {marks.map((mark, index) => (
+            {snapshot.hasMore && onLoadEarlier ? (
               <button
-                key={mark.line}
                 type="button"
-                data-current={mark.line === activeLine ? 'true' : undefined}
+                className="w-full rounded-sm px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onLoadEarlier()
+                  // Re-read rather than close: the page lands asynchronously, and
+                  // reopening is what surfaces the longer list.
+                  setSnapshot(read())
+                }}
+              >
+                {translate('components.terminalTurnOutline.loadEarlier', 'Load earlier turns')}
+              </button>
+            ) : null}
+            {snapshot.entries.map((entry, index) => (
+              <button
+                key={entry.id}
+                type="button"
+                data-current={entry.id === snapshot.activeId ? 'true' : undefined}
                 className={cn(
                   'flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs hover:bg-accent hover:text-accent-foreground',
-                  mark.line === activeLine && 'bg-accent text-accent-foreground'
+                  entry.id === snapshot.activeId && 'bg-accent text-accent-foreground'
                 )}
                 onClick={(event) => {
                   event.stopPropagation()
                   handleOpenChange(false)
-                  onSelectLine(mark.line)
+                  onSelect(entry.id)
                 }}
               >
                 <span className="shrink-0 tabular-nums text-muted-foreground">{index + 1}</span>
-                <span className="truncate">{mark.text}</span>
+                <span className="truncate">{entry.text}</span>
               </button>
             ))}
           </div>

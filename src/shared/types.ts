@@ -3491,6 +3491,8 @@ export type PersistedUIState = {
   alwaysShowDefaultBranchWorkspace?: boolean
   /** Per-worktree Explorer dotfile visibility. Missing entries inherit the default: show. */
   showDotfilesByWorktree?: Record<string, boolean>
+  /** Per-worktree Explorer sort order. Missing entries inherit the default: name ascending. */
+  fileExplorerSortByWorktree?: Record<string, { key: string; direction: string }>
   filterRepoIds: string[]
   collapsedGroups: string[]
   uiZoomLevel: number
@@ -3762,6 +3764,10 @@ export type DirEntry = {
   name: string
   isDirectory: boolean
   isSymlink: boolean
+  /** Optional so an older remote host that never sends them still decodes; consumers fall back to name order. */
+  mtimeMs?: number
+  /** Absent where the platform has no birth time (old kernels, NFS) — never synthesized from mtime. */
+  birthtimeMs?: number
 }
 
 export type MarkdownDocument = {

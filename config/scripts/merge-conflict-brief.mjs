@@ -94,12 +94,50 @@ export function resolveMergeTarget(spec, { remote = 'origin', refExists }) {
   )
 }
 
+/**
+ * Upstream cuts each release tag from a different point on main, so consecutive
+ * versions are routinely not ancestors of each other. When that is the case,
+ * "we have it, the target doesn't" says nothing about whether it is ours.
+ * Returns the brief lines, or [] when the two are linear (nothing to warn about).
+ */
+export function buildLineageSection(lineage) {
+  if (!lineage || lineage.isAncestor !== false) {
+    return []
+  }
+  const lines = [
+    '## 合并谱系（重要）',
+    '',
+    `本分支已合入的上一个上游 tag 是 \`${lineage.previousTag}\`，它**不是**本次目标的祖先 —— ` +
+      '上游从 main 的不同点切 release 分支，两个版本号相邻并不代表互相包含。',
+    '',
+    `因此本分支带有 ${lineage.aheadCount} 个「我们有、目标线上没有」的上游提交。它们不是本 fork 的` +
+      '本地改动，而是上一条 release 线上的上游代码。'
+  ]
+  if (lineage.aheadSamples?.length) {
+    lines.push('', '其中最近几条：', '', ...lineage.aheadSamples.map((line) => `- ${line}`))
+  }
+  lines.push(
+    '',
+    '解决冲突时据此判断：',
+    '',
+    '- 「本地有、上游没有」的内容**默认保留**，不要因为目标侧缺失就当成上游删除了它。',
+    '- 保留后要检查它引用的文件、脚本、测试是否还存在；引用已消失就说明上游确实移除了，这时才跟随删除。',
+    '- 两边各写各的（add/add）优先取并集，除非两者显然是同一功能的两种实现。',
+    '',
+    '背景见 `docs/reference/upstream-release-tag-lineage.md`。',
+    ''
+  )
+  return lines
+}
+
 export function buildConflictBrief({
   repoRoot,
   branch,
   target,
   targetCommit,
   conflicts,
+  lineage,
+  lintFailure,
   unattended = false,
   round = 1
 }) {
@@ -114,12 +152,38 @@ export function buildConflictBrief({
     `- 合并目标：${target.label}（${target.kind}）`,
     `- 目标提交：${targetCommit}`,
     `- 冲突文件：${conflicts.length} 个`,
-    '',
-    '## 冲突清单',
-    '',
-    ...conflicts.map((conflict) => `- \`${conflict.path}\` — ${conflict.label}`),
     ''
   ]
+
+  if (conflicts.length > 0) {
+    lines.push(
+      '## 冲突清单',
+      '',
+      ...conflicts.map((conflict) => `- \`${conflict.path}\` — ${conflict.label}`),
+      ''
+    )
+  }
+
+  // Why before the conflict-by-conflict rules: it changes how every "we have it,
+  // they don't" hunk should be read, so it has to land before the resolver commits
+  // to a side.
+  lines.push(...buildLineageSection(lineage))
+
+  if (lintFailure) {
+    lines.push(
+      '## 合并后自检失败（oxlint）',
+      '',
+      'Git 自动合并的**非冲突**区域也可能出错 —— 两条 release 线各改了同一文件的相邻位置时，',
+      'Git 会把两边都留下，于是出现重复声明这类语法错误。这些地方不在冲突清单里，必须自己去看。',
+      '',
+      '```',
+      lintFailure.trim(),
+      '```',
+      '',
+      '按报告逐个修掉，然后 `git add` 相应文件。',
+      ''
+    )
+  }
 
   if (unattended) {
     lines.push(

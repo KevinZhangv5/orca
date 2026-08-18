@@ -13,9 +13,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { translate } from '@/i18n/i18n'
 import { WORKSPACE_FILE_PATH_MIME, WORKSPACE_FILE_PATHS_MIME } from '@/lib/workspace-file-drag'
 import { isImeCompositionKeyDown } from '@/lib/ime-composition-keyboard-event'
+import { makePaneKey } from '../../../../shared/stable-pane-id'
 import type { PtyTransport } from './pty-transport'
 import { handleInternalTerminalFileDrop } from './terminal-drop-handler'
-import { TerminalTurnOutline } from './TerminalTurnOutline'
+import { PaneTurnOutline } from './PaneTurnOutline'
 
 export type PaneTitleOverlayRect = {
   left: number
@@ -252,9 +253,11 @@ export default function TerminalPaneHeaderOverlay({
                 ) : null}
                 <div className="pane-title-actions ml-auto flex shrink-0 items-center gap-0">
                   {canShowTurnOutline && isActivePane ? (
-                    <TerminalTurnOutline
+                    <PaneTurnOutline
                       terminal={pane.terminal}
-                      onSelectLine={(line) => onSelectTurnLine?.(pane.terminal, line)}
+                      paneKey={pane.leafId ? makePaneKey(tabId, pane.leafId) : null}
+                      isChatViewMode={isChatViewMode === true}
+                      onSelectTurnLine={onSelectTurnLine}
                     />
                   ) : null}
                   {canContinueAgentSessionInNewSession && isActivePane ? (

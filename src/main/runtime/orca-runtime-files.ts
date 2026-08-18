@@ -39,6 +39,7 @@ import {
 } from '../../shared/cross-platform-path'
 import { PhysicalExitTracker } from '../../shared/physical-exit-tracker'
 import { sortDirEntries } from '../../shared/file-name-sort'
+import { toTimestampedDirEntry } from '../../shared/dir-entry-timestamps'
 import type {
   RuntimeFileListResult,
   RuntimeFileOpenResult,
@@ -1387,14 +1388,11 @@ export class RuntimeFileCommands {
     const dirPath = await resolveAuthorizedPath(target.path, this.host.requireStore())
     const entries = await readdir(dirPath, { withFileTypes: true })
     const mapped = await Promise.all(
-      entries.map(async (entry) => {
-        const entryPath = join(dirPath, entry.name)
-        return {
-          name: entry.name,
-          isDirectory: await isRuntimeDirectoryEntry(entry, entryPath),
-          isSymlink: entry.isSymbolicLink()
-        }
-      })
+      entries.map((entry) =>
+        toTimestampedDirEntry(dirPath, entry, (candidate, entryPath) =>
+          isRuntimeDirectoryEntry(candidate, entryPath)
+        )
+      )
     )
     return sortDirEntries(mapped)
   }

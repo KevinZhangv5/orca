@@ -14,6 +14,11 @@ import {
   type FileExplorerNameFilterProjectionSource
 } from './file-explorer-name-filter-projection'
 import { useFileExplorerIgnoredPaths } from './use-file-explorer-ignored-paths'
+import {
+  DEFAULT_FILE_EXPLORER_SORT,
+  sortFileExplorerEntries,
+  type FileExplorerSort
+} from './file-explorer-sort'
 
 const EMPTY_RELATIVE_PATHS: string[] = []
 
@@ -23,6 +28,8 @@ type VisibleFileExplorerRowProjectionOptions = {
   nameFilterCollapsedPaths?: ReadonlySet<string> | null
   showDotfiles: boolean
   showGitIgnoredFiles: boolean
+  /** Omitted means name-ascending — the ordering every listing arrives in. */
+  sort?: FileExplorerSort
 }
 
 type VisibleFileExplorerRowProjectionInput = {
@@ -65,6 +72,10 @@ export function createVisibleFileExplorerRowProjection(
   options: VisibleFileExplorerRowProjectionOptions
 ): FileExplorerRowProjection {
   const { dirCache, expanded, worktreePath } = input
+  const sort = options.sort ?? DEFAULT_FILE_EXPLORER_SORT
+  const isDefaultSort =
+    sort.key === DEFAULT_FILE_EXPLORER_SORT.key &&
+    sort.direction === DEFAULT_FILE_EXPLORER_SORT.direction
   const visibleFlatRows: TreeNode[] = []
   const rowsByPath = new Map<string, TreeNode>()
   if (!worktreePath) {
@@ -77,6 +88,7 @@ export function createVisibleFileExplorerRowProjection(
       nameFilter: options.nameFilter,
       showDotfiles: options.showDotfiles,
       showGitIgnoredFiles: options.showGitIgnoredFiles,
+      sort,
       worktreePath
     })
   }
@@ -93,7 +105,14 @@ export function createVisibleFileExplorerRowProjection(
     if (!cached?.children) {
       return
     }
-    for (const row of cached.children) {
+    // Why here and not in dirCache: the ignored-path query keys off the cache's
+    // own order, so resorting there would re-issue git check-ignore on every
+    // sort switch. Projecting instead keeps the switch a pure in-memory pass.
+    // The default needs no pass at all — readFileExplorerDirectory already
+    // committed the cache in exactly that order.
+    for (const row of isDefaultSort
+      ? cached.children
+      : sortFileExplorerEntries(cached.children, sort)) {
       if (shouldHideRow(row)) {
         continue
       }
@@ -150,6 +169,11 @@ export function useFileExplorerVisibleRowProjection(
   const settings = useAppStore((s) => s.settings)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const showGitIgnoredFiles = settings?.showGitIgnoredFiles ?? true
+  const sort = useAppStore((s) =>
+    activeWorktreeId
+      ? (s.fileExplorerSortByWorktree[activeWorktreeId] ?? DEFAULT_FILE_EXPLORER_SORT)
+      : DEFAULT_FILE_EXPLORER_SORT
+  )
   const rebuiltRelativePaths = useMemo(
     () =>
       activeRepoSupportsGit
@@ -188,7 +212,8 @@ export function useFileExplorerVisibleRowProjection(
           nameFilter,
           nameFilterCollapsedPaths,
           showDotfiles,
-          showGitIgnoredFiles
+          showGitIgnoredFiles,
+          sort
         }
       ),
     [
@@ -199,6 +224,7 @@ export function useFileExplorerVisibleRowProjection(
       nameFilterCollapsedPaths,
       showDotfiles,
       showGitIgnoredFiles,
+      sort,
       worktreePath
     ]
   )

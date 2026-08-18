@@ -14466,6 +14466,19 @@
         "pinned": "{{types}}의 기본 앱",
         "remove": "{{app}} 제거"
       }
+    },
+    "fileExplorer": {
+      "sortBy": "정렬 기준",
+      "sortByName": "이름",
+      "sortByModified": "수정한 날짜",
+      "sortByCreated": "만든 날짜",
+      "sortAscending": "오름차순",
+      "sortDescending": "내림차순"
+    },
+    "terminalTurnOutline": {
+      "label": "대화 개요",
+      "empty": "아직 대화 턴이 없습니다",
+      "loadEarlier": "이전 턴 불러오기"
     }
   },
   "dashboardPopout": {

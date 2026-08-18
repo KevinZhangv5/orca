@@ -17,6 +17,11 @@ import { FileExplorerBackgroundMenu } from './FileExplorerBackgroundMenu'
 import { FileExplorerNameFilter } from './FileExplorerNameFilter'
 import { FileExplorerQueryStrip } from './FileExplorerQueryStrip'
 import { FileExplorerToolbar } from './FileExplorerToolbar'
+import {
+  DEFAULT_FILE_EXPLORER_SORT,
+  defaultDirectionForSortKey,
+  type FileExplorerSortKey
+} from './file-explorer-sort'
 import { SearchFilters } from './SearchFilters'
 import { SearchQueryRow } from './SearchQueryRow'
 import { SearchResultsPane } from './SearchResultsPane'
@@ -113,6 +118,12 @@ function FileExplorerFiles(): React.JSX.Element {
     activeWorktreeId ? (s.showDotfilesByWorktree[activeWorktreeId] ?? true) : true
   )
   const toggleShowDotfilesForWorktree = useAppStore((s) => s.toggleShowDotfilesForWorktree)
+  const sort = useAppStore((s) =>
+    activeWorktreeId
+      ? (s.fileExplorerSortByWorktree[activeWorktreeId] ?? DEFAULT_FILE_EXPLORER_SORT)
+      : DEFAULT_FILE_EXPLORER_SORT
+  )
+  const setFileExplorerSortForWorktree = useAppStore((s) => s.setFileExplorerSortForWorktree)
 
   const worktreePath = activeWorktree?.path ?? null
   const runtimeDownloadContext = useMemo(
@@ -232,6 +243,29 @@ function FileExplorerFiles(): React.JSX.Element {
       toggleShowDotfilesForWorktree(activeWorktreeId)
     }
   }, [activeWorktreeId, toggleShowDotfilesForWorktree])
+  const handleSelectSortKey = useCallback(
+    (key: FileExplorerSortKey) => {
+      if (!activeWorktreeId || key === sort.key) {
+        return
+      }
+      // Why the direction resets: time reads newest-first, name reads A→Z. A
+      // direction the user set by hand survives until they change the key.
+      setFileExplorerSortForWorktree(activeWorktreeId, {
+        key,
+        direction: defaultDirectionForSortKey(key)
+      })
+    },
+    [activeWorktreeId, setFileExplorerSortForWorktree, sort.key]
+  )
+  const handleToggleSortDirection = useCallback(() => {
+    if (!activeWorktreeId) {
+      return
+    }
+    setFileExplorerSortForWorktree(activeWorktreeId, {
+      key: sort.key,
+      direction: sort.direction === 'asc' ? 'desc' : 'asc'
+    })
+  }, [activeWorktreeId, setFileExplorerSortForWorktree, sort.direction, sort.key])
   const handleClearNameFilter = useCallback(() => {
     setNameFilterQuery('')
   }, [setNameFilterQuery])
@@ -684,6 +718,9 @@ function FileExplorerFiles(): React.JSX.Element {
           onToggleGitIgnoredFiles={toggleGitIgnoredFiles}
           showDotfiles={showDotfiles}
           onToggleDotfiles={handleToggleDotfiles}
+          sort={sort}
+          onSelectSortKey={handleSelectSortKey}
+          onToggleSortDirection={handleToggleSortDirection}
         />
         <FileExplorerQueryStrip view={explorerView} onSelectView={handleSelectExplorerView}>
           {/* Why: keep both query rows mounted and cross-fade so the Names/Contents

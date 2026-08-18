@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RelayDispatcher, RequestContext } from './dispatcher'
 import { sortDirEntries } from '../shared/file-name-sort'
+import { toTimestampedDirEntry } from '../shared/dir-entry-timestamps'
 import type { RelayContext } from './context'
 // Why: RelayContext is accepted in the constructor for protocol back-compat
 // (see docs/relay-fs-allowlist-removal.md), but no longer consulted on FS ops.
@@ -139,11 +140,9 @@ export class FsHandler {
     const dirPath = expandTilde(params.dirPath as string)
     const entries = await readdir(dirPath, { withFileTypes: true })
     const mapped = await Promise.all(
-      entries.map(async (entry) => ({
-        name: entry.name,
-        isDirectory: await isDirectoryEntry(dirPath, entry),
-        isSymlink: entry.isSymbolicLink()
-      }))
+      entries.map((entry) =>
+        toTimestampedDirEntry(dirPath, entry, (candidate) => isDirectoryEntry(dirPath, candidate))
+      )
     )
     return sortDirEntries(mapped)
   }

@@ -37,6 +37,8 @@ export function fileExplorerEntriesToTreeNodes(
         entry.isDirectory || (entry.isSymlink && (knownSymlinkDirectories?.has(path) ?? false)),
       isSymlink: entry.isSymlink,
       depth: depth + 1,
+      mtimeMs: entry.mtimeMs,
+      birthtimeMs: entry.birthtimeMs,
       operationOwner
     }
   })

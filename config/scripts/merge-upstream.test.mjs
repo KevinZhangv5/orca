@@ -230,4 +230,51 @@ describe('buildConflictBrief', () => {
     expect(brief).toContain('`version` 字段一律取上游')
     expect(brief).not.toContain('pnpm-lock.yaml')
   })
+
+  const conflicts = [{ code: 'UU', path: 'src/a.ts', label: '双方都修改 (both modified)' }]
+
+  it('stays quiet about lineage when the previous tag is an ancestor of the target', () => {
+    const brief = buildConflictBrief({
+      ...context,
+      conflicts,
+      lineage: { previousTag: 'v1.4.183', isAncestor: true, aheadCount: 0, aheadSamples: [] }
+    })
+    expect(brief).not.toContain('合并谱系')
+  })
+
+  it('warns that a non-ancestor previous tag makes "we have it, they do not" ambiguous', () => {
+    const brief = buildConflictBrief({
+      ...context,
+      conflicts,
+      lineage: {
+        previousTag: 'v1.4.183',
+        isAncestor: false,
+        aheadCount: 29,
+        aheadSamples: ['8d86b08e16 test: add golden E2E tests for source control workflows']
+      }
+    })
+    expect(brief).toContain('合并谱系')
+    expect(brief).toContain('v1.4.183')
+    expect(brief).toContain('29 个')
+    expect(brief).toContain('8d86b08e16')
+    expect(brief).toContain('默认保留')
+  })
+
+  it('omits the lineage section entirely when lineage could not be resolved', () => {
+    expect(buildConflictBrief({ ...context, conflicts, lineage: null })).not.toContain('合并谱系')
+    expect(buildConflictBrief({ ...context, conflicts })).not.toContain('合并谱系')
+  })
+
+  it('hands the resolver the post-merge lint failure and says why it is off-conflict', () => {
+    const brief = buildConflictBrief({
+      ...context,
+      conflicts: [],
+      lintFailure: 'config/x.mjs:2:9: error: Identifier `step` has already been declared'
+    })
+    expect(brief).toContain('合并后自检失败')
+    expect(brief).toContain('has already been declared')
+    expect(brief).toContain('非冲突')
+    // No conflicts this round, so the list header would be an empty section.
+    expect(brief).not.toContain('## 冲突清单')
+  })
 })

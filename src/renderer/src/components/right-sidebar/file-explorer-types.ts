@@ -13,6 +13,9 @@ export type TreeNode = {
   isDirectory: boolean
   isSymlink?: boolean
   depth: number
+  /** Carried from the listing so switching sort order is a pure in-memory resort, never a re-read. */
+  mtimeMs?: number
+  birthtimeMs?: number
   /** Host snapshot that produced this node. Destructive actions fail closed without it. */
   operationOwner?: FileExplorerOperationOwner
 }

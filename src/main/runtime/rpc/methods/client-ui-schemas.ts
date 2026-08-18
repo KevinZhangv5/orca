@@ -218,6 +218,11 @@ const UiUpdateFields = z
     // Why: rides App.tsx's debounced writer, so omitting it rejected that entire
     // payload (sidebar widths, filters, agent acks) for every paired client.
     showDotfilesByWorktree: z.record(z.string(), z.boolean()).optional(),
+    // Same debounced writer as showDotfilesByWorktree — omitting it would reject
+    // that whole payload for paired clients.
+    fileExplorerSortByWorktree: z
+      .record(z.string(), z.object({ key: z.string(), direction: z.string() }))
+      .optional(),
     collapsedGroups: StringArray.optional(),
     uiZoomLevel: z.number().finite().optional(),
     editorFontZoomLevel: z.number().finite().optional(),

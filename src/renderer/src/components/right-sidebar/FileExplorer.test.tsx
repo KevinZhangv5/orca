@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu'
 import { WorktreeOpenInMenuItems } from '@/components/sidebar/WorktreeOpenInMenu'
 import { FileExplorerToolbar } from './FileExplorerToolbar'
+import { DEFAULT_FILE_EXPLORER_SORT } from './file-explorer-sort'
 import { FileExplorerNameFilter } from './FileExplorerNameFilter'
 import { FileExplorerViewSwitch } from './FileExplorerViewSwitch'
 import {
@@ -289,6 +290,9 @@ function makeToolbar(overrides: Partial<Parameters<typeof FileExplorerToolbar>[0
     onToggleGitIgnoredFiles: vi.fn(),
     showDotfiles: true,
     onToggleDotfiles: vi.fn(),
+    sort: DEFAULT_FILE_EXPLORER_SORT,
+    onSelectSortKey: vi.fn(),
+    onToggleSortDirection: vi.fn(),
     ...overrides
   })
 }

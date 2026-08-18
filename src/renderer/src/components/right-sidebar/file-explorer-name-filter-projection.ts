@@ -1,6 +1,6 @@
 import { joinPath, normalizeRelativePath } from '@/lib/path'
 import { isClipboardTextByteLengthOverLimit } from '../../../../shared/clipboard-text'
-import { compareFileNames } from '../../../../shared/file-name-sort'
+import { compareFileExplorerEntries, type FileExplorerSort } from './file-explorer-sort'
 import type { FileExplorerOperationOwner, TreeNode } from './file-explorer-types'
 import {
   createFileExplorerRowProjectionFromParts,
@@ -154,6 +154,7 @@ export function createNameFilteredFileExplorerProjection({
   nameFilter,
   showDotfiles,
   showGitIgnoredFiles,
+  sort,
   worktreePath
 }: {
   collapsedPaths?: ReadonlySet<string>
@@ -161,6 +162,7 @@ export function createNameFilteredFileExplorerProjection({
   nameFilter: FileExplorerNameFilterProjectionSource
   showDotfiles: boolean
   showGitIgnoredFiles: boolean
+  sort: FileExplorerSort
   worktreePath: string
 }): FileExplorerRowProjection {
   const visibleFlatRows: TreeNode[] = []
@@ -219,22 +221,36 @@ export function createNameFilteredFileExplorerProjection({
     }
   }
 
-  appendNameFilteredEntries(rootChildren.values(), visibleFlatRows, rowsByPath, collapsedPaths)
+  appendNameFilteredEntries(
+    rootChildren.values(),
+    visibleFlatRows,
+    rowsByPath,
+    nameFilterSortFor(sort),
+    collapsedPaths
+  )
   return createFileExplorerRowProjectionFromParts(visibleFlatRows, rowsByPath)
+}
+
+/**
+ * Filter rows are synthesized from a path list, so they carry no timestamps —
+ * a time sort has nothing to sort by. Name order still honors the chosen
+ * direction; a time sort falls back to ascending rather than inheriting the
+ * newest-first direction, which would read as an arbitrary Z→A.
+ */
+function nameFilterSortFor(sort: FileExplorerSort): FileExplorerSort {
+  return sort.key === 'name' ? sort : { key: 'name', direction: 'asc' }
 }
 
 function appendNameFilteredEntries(
   entries: Iterable<SyntheticTreeEntry>,
   visibleFlatRows: TreeNode[],
   rowsByPath: Map<string, TreeNode>,
+  sort: FileExplorerSort,
   collapsedPaths?: ReadonlySet<string>
 ): void {
-  const sortedEntries = Array.from(entries).sort((a, b) => {
-    if (a.node.isDirectory !== b.node.isDirectory) {
-      return a.node.isDirectory ? -1 : 1
-    }
-    return compareFileNames(a.node.name, b.node.name)
-  })
+  const sortedEntries = Array.from(entries).sort((a, b) =>
+    compareFileExplorerEntries(a.node, b.node, sort)
+  )
   for (const entry of sortedEntries) {
     visibleFlatRows.push(entry.node)
     rowsByPath.set(entry.node.path, entry.node)
@@ -243,6 +259,7 @@ function appendNameFilteredEntries(
         entry.children.values(),
         visibleFlatRows,
         rowsByPath,
+        sort,
         collapsedPaths
       )
     }

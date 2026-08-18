@@ -3,6 +3,12 @@ import type { StateCreator } from 'zustand'
 import type { AppState } from '../types'
 import { normalizeRightSidebarRoute } from '../right-sidebar-route'
 import {
+  DEFAULT_FILE_EXPLORER_SORT,
+  isFileExplorerSortDirection,
+  isFileExplorerSortKey,
+  type FileExplorerSort
+} from '../../components/right-sidebar/file-explorer-sort'
+import {
   findPrevLiveNonTaskStackHistoryIndex,
   findPrevLiveWorktreeHistoryIndex
 } from './worktree-nav-history'
@@ -428,6 +434,24 @@ function sanitizeShowDotfilesByWorktree(value: unknown): Record<string, boolean>
       continue
     }
     out[worktreeId] = showDotfiles
+  }
+  return out
+}
+
+function sanitizeFileExplorerSortByWorktree(value: unknown): Record<string, FileExplorerSort> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return {}
+  }
+  const out: Record<string, FileExplorerSort> = {}
+  for (const [worktreeId, sort] of Object.entries(value as Record<string, unknown>)) {
+    if (!worktreeId || !isSafePersistedRecordKey(worktreeId) || sort === null) {
+      continue
+    }
+    const { key, direction } = (sort ?? {}) as Record<string, unknown>
+    if (!isFileExplorerSortKey(key) || !isFileExplorerSortDirection(direction)) {
+      continue
+    }
+    out[worktreeId] = { key, direction }
   }
   return out
 }
@@ -886,6 +910,8 @@ export type UISlice = {
   showDotfilesByWorktree: Record<string, boolean>
   setShowDotfilesForWorktree: (worktreeId: string, showDotfiles: boolean) => void
   toggleShowDotfilesForWorktree: (worktreeId: string) => void
+  fileExplorerSortByWorktree: Record<string, FileExplorerSort>
+  setFileExplorerSortForWorktree: (worktreeId: string, sort: FileExplorerSort) => void
   filterRepoIds: readonly string[]
   setFilterRepoIds: (ids: readonly string[]) => void
   collapsedGroups: Set<string>
@@ -2102,6 +2128,29 @@ export const createUISlice: StateCreator<AppState, [], [], UISlice> = (set, get)
       return { showDotfilesByWorktree: next }
     }),
 
+  fileExplorerSortByWorktree: {},
+  setFileExplorerSortForWorktree: (worktreeId, sort) =>
+    set((s) => {
+      if (!worktreeId) {
+        return s
+      }
+      const current = s.fileExplorerSortByWorktree[worktreeId] ?? DEFAULT_FILE_EXPLORER_SORT
+      if (current.key === sort.key && current.direction === sort.direction) {
+        return s
+      }
+      const next = { ...s.fileExplorerSortByWorktree }
+      // Why: name-ascending is the default; only persist worktrees that moved off it.
+      if (
+        sort.key === DEFAULT_FILE_EXPLORER_SORT.key &&
+        sort.direction === DEFAULT_FILE_EXPLORER_SORT.direction
+      ) {
+        delete next[worktreeId]
+      } else {
+        next[worktreeId] = sort
+      }
+      return { fileExplorerSortByWorktree: next }
+    }),
+
   filterRepoIds: [],
   setFilterRepoIds: (ids) => set({ filterRepoIds: ids }),
 
@@ -2478,6 +2527,9 @@ export const createUISlice: StateCreator<AppState, [], [], UISlice> = (set, get)
         // precisely the ones showing the bug, so absence must mean "exempt".
         alwaysShowDefaultBranchWorkspace: ui.alwaysShowDefaultBranchWorkspace !== false,
         showDotfilesByWorktree: sanitizeShowDotfilesByWorktree(ui.showDotfilesByWorktree),
+        fileExplorerSortByWorktree: sanitizeFileExplorerSortByWorktree(
+          ui.fileExplorerSortByWorktree
+        ),
         // Why: startup hydrates UI before repo catalogs, so defer repo-filter validation to the all-host refresh.
         filterRepoIds:
           validRepoIds.size === 0
