@@ -13,7 +13,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { translate } from '@/i18n/i18n'
 import { WORKSPACE_FILE_PATH_MIME, WORKSPACE_FILE_PATHS_MIME } from '@/lib/workspace-file-drag'
 import { isImeCompositionKeyDown } from '@/lib/ime-composition-keyboard-event'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
 import type { PtyTransport } from './pty-transport'
 import { handleInternalTerminalFileDrop } from './terminal-drop-handler'
 import { PaneTurnOutline } from './PaneTurnOutline'
@@ -255,7 +254,8 @@ export default function TerminalPaneHeaderOverlay({
                   {canShowTurnOutline && isActivePane ? (
                     <PaneTurnOutline
                       terminal={pane.terminal}
-                      paneKey={pane.leafId ? makePaneKey(tabId, pane.leafId) : null}
+                      tabId={tabId}
+                      leafId={pane.leafId}
                       isChatViewMode={isChatViewMode === true}
                       onSelectTurnLine={onSelectTurnLine}
                     />

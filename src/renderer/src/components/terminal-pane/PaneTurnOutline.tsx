@@ -2,8 +2,9 @@
 // is the transcript, so scrolling the terminal underneath it would look like the
 // click did nothing — the bug this split exists to fix.
 
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 import type { Terminal } from '@xterm/xterm'
+import { makePaneKey } from '../../../../shared/stable-pane-id'
 import { TerminalTurnOutline, type TerminalTurnOutlineSnapshot } from './TerminalTurnOutline'
 import {
   getChatTurnOutlineSource,
@@ -12,18 +13,31 @@ import {
   readTerminalTurnOutline
 } from './terminal-turn-outline-sources'
 
+/** makePaneKey throws on a non-UUID leaf id, and this renders inside the pane
+ *  header — a throw there takes the whole header down. No key just means the
+ *  terminal source, which is the pre-chat behaviour anyway. */
+function paneKeyOrNull(tabId: string, leafId: string): string | null {
+  try {
+    return makePaneKey(tabId, leafId)
+  } catch {
+    return null
+  }
+}
+
 export function PaneTurnOutline({
   terminal,
-  paneKey,
+  tabId,
+  leafId,
   isChatViewMode,
   onSelectTurnLine
 }: {
   terminal: Terminal
-  /** Null for panes with no stable leaf id; those can only use the terminal source. */
-  paneKey: string | null
+  tabId: string
+  leafId: string
   isChatViewMode: boolean
   onSelectTurnLine?: (terminal: Terminal, line: number) => void
 }): React.JSX.Element {
+  const paneKey = useMemo(() => paneKeyOrNull(tabId, leafId), [tabId, leafId])
   // Resolved per call, not per render: the transcript can mount after the header.
   const chatSource = useCallback(
     () => (isChatViewMode && paneKey ? getChatTurnOutlineSource(paneKey) : null),

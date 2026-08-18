@@ -37,6 +37,9 @@ vi.mock('@/components/ui/hover-card', () => ({
 
 const mounted: { container: HTMLDivElement; root: Root }[] = []
 const unregisterCallbacks: (() => void)[] = []
+// makePaneKey only accepts a UUID leaf id; anything else yields no pane key at
+// all, which is its own case below.
+const CHAT_LEAF_ID = '11111111-2222-4333-8444-555555555555'
 
 function createTerminal(lines: readonly string[], rows: number): Terminal {
   const baseY = Math.max(0, lines.length - rows)
@@ -57,7 +60,7 @@ function createTerminal(lines: readonly string[], rows: number): Terminal {
 
 function renderOutline(
   lines: readonly string[],
-  options: { paneKey?: string | null; isChatViewMode?: boolean } = {}
+  options: { leafId?: string; isChatViewMode?: boolean } = {}
 ): {
   container: HTMLDivElement
   onSelectTurnLine: ReturnType<typeof vi.fn>
@@ -70,7 +73,8 @@ function renderOutline(
     root.render(
       <PaneTurnOutline
         terminal={createTerminal(lines, 2)}
-        paneKey={options.paneKey ?? null}
+        tabId="tab-1"
+        leafId={options.leafId ?? 'not-a-uuid'}
         isChatViewMode={options.isChatViewMode ?? false}
         onSelectTurnLine={onSelectTurnLine as (terminal: Terminal, line: number) => void}
       />
@@ -156,7 +160,7 @@ describe('PaneTurnOutline on a chat pane', () => {
     loadEarlier?: () => void
   }): void {
     unregisterCallbacks.push(
-      registerNativeChatOutlineSource('tab-1:leaf-1', {
+      registerNativeChatOutlineSource(`tab-1:${CHAT_LEAF_ID}`, {
         read: () => ({ turns: source.turns, hasMore: source.hasMore ?? false }),
         scrollToMessage: source.scrollToMessage ?? vi.fn(),
         loadEarlier: source.loadEarlier ?? vi.fn()
@@ -167,7 +171,7 @@ describe('PaneTurnOutline on a chat pane', () => {
   it('lists the transcript turns instead of the scrollback', () => {
     registerChat({ turns: [{ id: 'm1', text: 'chat question' }] })
     const { container } = renderOutline(terminalLines, {
-      paneKey: 'tab-1:leaf-1',
+      leafId: CHAT_LEAF_ID,
       isChatViewMode: true
     })
 
@@ -180,7 +184,7 @@ describe('PaneTurnOutline on a chat pane', () => {
     const scrollToMessage = vi.fn()
     registerChat({ turns: [{ id: 'm1', text: 'chat question' }], scrollToMessage })
     const { container, onSelectTurnLine } = renderOutline(terminalLines, {
-      paneKey: 'tab-1:leaf-1',
+      leafId: CHAT_LEAF_ID,
       isChatViewMode: true
     })
 
@@ -195,7 +199,7 @@ describe('PaneTurnOutline on a chat pane', () => {
     const loadEarlier = vi.fn()
     registerChat({ turns: [{ id: 'm2', text: 'later question' }], hasMore: true, loadEarlier })
     const { container } = renderOutline(terminalLines, {
-      paneKey: 'tab-1:leaf-1',
+      leafId: CHAT_LEAF_ID,
       isChatViewMode: true
     })
 
@@ -209,7 +213,21 @@ describe('PaneTurnOutline on a chat pane', () => {
 
   it('falls back to the scrollback until the transcript registers', () => {
     const { container } = renderOutline(terminalLines, {
-      paneKey: 'tab-1:leaf-1',
+      leafId: CHAT_LEAF_ID,
+      isChatViewMode: true
+    })
+
+    openOutline(container)
+
+    expect(outlineRows(container).map((row) => row.textContent)).toEqual(['1terminal question'])
+  })
+
+  it('renders instead of throwing when the leaf id makes no pane key', () => {
+    // makePaneKey throws on a non-UUID leaf; inside the pane header that would
+    // take the whole header down rather than just losing the chat source.
+    registerChat({ turns: [{ id: 'm1', text: 'chat question' }] })
+    const { container } = renderOutline(terminalLines, {
+      leafId: 'legacy-leaf',
       isChatViewMode: true
     })
 
