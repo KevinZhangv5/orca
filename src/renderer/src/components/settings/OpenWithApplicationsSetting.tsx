@@ -1,6 +1,7 @@
 import type React from 'react'
 import { Trash2 } from 'lucide-react'
-import type { GlobalSettings, OpenWithApplication } from '../../../../shared/types'
+import type { GlobalSettings } from '../../../../shared/global-settings-types'
+import type { OpenWithApplication } from '../../../../shared/ui-chrome-types'
 import {
   normalizeOpenWithSettings,
   removeOpenWithApplication

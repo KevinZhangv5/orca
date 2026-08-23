@@ -4,7 +4,7 @@
 import { stat } from 'node:fs/promises'
 import type { Dirent } from 'node:fs'
 import { join } from 'node:path'
-import type { DirEntry } from './types'
+import type { DirEntry } from './filesystem-entry-types'
 
 export type DirEntryTimestamps = Pick<DirEntry, 'mtimeMs' | 'birthtimeMs'>
 

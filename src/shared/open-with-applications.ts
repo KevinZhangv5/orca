@@ -1,4 +1,4 @@
-import type { OpenWithApplication } from './types'
+import type { OpenWithApplication } from './ui-chrome-types'
 
 export const OPEN_WITH_APPLICATIONS_MAX = 24
 

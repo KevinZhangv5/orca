@@ -16,7 +16,7 @@ import { OpenInApplicationIcon } from '@/lib/open-in-app-catalog'
 import { NO_OPEN_IN_APPLICATIONS } from '@/lib/open-in-application-selection'
 import { translate } from '@/i18n/i18n'
 import { getOpenWithFileTypeKey } from '../../../../shared/open-with-applications'
-import type { OpenWithApplication } from '../../../../shared/types'
+import type { OpenWithApplication } from '../../../../shared/ui-chrome-types'
 import { openFileExplorerPathWithSystemDefault } from './file-explorer-system-open'
 import {
   mergeOpenWithMenuEntries,

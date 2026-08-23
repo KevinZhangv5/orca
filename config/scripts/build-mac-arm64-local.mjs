@@ -18,6 +18,7 @@ import { ensureLocalCodesignCertificate } from './create-local-codesign-certific
 const PREBUILD_STEPS = [
   'build:desktop',
   'build:computer-macos',
+  'build:keyboard-layout-macos',
   'build:notification-status-macos',
   'ensure:electron-runtime'
 ]

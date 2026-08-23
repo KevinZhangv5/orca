@@ -8,7 +8,7 @@ import {
   resolveOpenWithDefaultApplication,
   setOpenWithDefault
 } from '../../../../shared/open-with-applications'
-import type { OpenInApplication, OpenWithApplication } from '../../../../shared/types'
+import type { OpenInApplication, OpenWithApplication } from '../../../../shared/ui-chrome-types'
 import {
   isFileExplorerLocalOpenBlocked,
   openFileExplorerPathWithSystemDefault,

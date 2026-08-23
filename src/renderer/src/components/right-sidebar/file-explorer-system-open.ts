@@ -3,7 +3,7 @@ import { basename } from '@/lib/path'
 import { isLocalPathOpenBlocked, showLocalPathOpenBlockedToast } from '@/lib/local-path-open-guard'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
-import type { GlobalSettings } from '../../../../shared/types'
+import type { GlobalSettings } from '../../../../shared/global-settings-types'
 
 /** Narrow store slice needed to tell whether explorer paths live on this machine. */
 export type FileExplorerLocalOpenState = {

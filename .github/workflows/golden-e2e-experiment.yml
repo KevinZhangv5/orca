@@ -23,7 +23,7 @@ jobs:
             platform: linux
           - os: macos-15
             platform: mac
-          # Match the release gate: Windows runs the fresh-startup golden only.
+          # Match the release gate: Windows runs a focused golden subset.
           - os: windows-2022
             platform: windows
 

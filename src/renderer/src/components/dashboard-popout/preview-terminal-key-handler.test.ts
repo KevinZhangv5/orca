@@ -44,7 +44,7 @@ describe('preview terminal IME action ownership', () => {
         macOptionAsAlt: 'false',
         keybindings: undefined,
         terminalInput: null,
-        kittyKeyboardFlags: () => kittyKeyboardFlags,
+        getKittyKeyboardFlags: () => kittyKeyboardFlags,
         terminalShortcutPolicy: 'orca-first'
       })
     })
