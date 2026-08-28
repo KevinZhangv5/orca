@@ -89,6 +89,7 @@ export function useFileExplorerTreePaneState({
     loadDir,
     statPath,
     markPathAsDirectory,
+    authorizeSymlinkTarget,
     refreshTree,
     refreshDir,
     isDirStale,
@@ -231,6 +232,8 @@ export function useFileExplorerTreePaneState({
     loadDir,
     statPath,
     authorizeExternalPath: window.api.fs.authorizeExternalPath,
+    // Fork-local: without this the symlink target never reaches the allow list.
+    authorizeSymlinkTarget,
     markPathAsDirectory,
     setSelectedPath: setSingleSelectedPath,
     scrollRef
