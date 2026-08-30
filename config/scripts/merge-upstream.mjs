@@ -5,16 +5,16 @@
  * tree half-merged. Optionally builds the local-platform installer afterwards.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { pathToFileURL } from 'node:url'
-import {
-  buildConflictBrief,
-  parseUnmergedEntries,
-  resolveMergeTarget
-} from './merge-conflict-brief.mjs'
-import { describeMergeLineage, reportLineage, runMergedTreeLint } from './merge-tree-guards.mjs'
+import { buildConflictBrief, parseUnmergedEntries } from './merge-conflict-brief.mjs'
+import { macDmgMissing, runLocalBuild, runPnpm } from './merge-local-build.mjs'
+import { runPostCommitSteps } from './merge-post-commit-order.mjs'
+import { describeMergeLineage, runMergedTreeLint } from './merge-tree-guards.mjs'
+import { planUpstreamMerge } from './upstream-fork-point.mjs'
+import { readMergeMessageTag, runVersionIdentityBackfill } from './upstream-version-identity.mjs'
 
 const TAG = '[merge]'
 const BRIEF_FILE = 'orca-merge-conflict-brief.md'
@@ -64,14 +64,20 @@ const USAGE = `用法: node config/scripts/merge-upstream.mjs [目标] [选项]
 目标:
   (省略)              合并 origin/main
   main                合并 origin/main
-  1.4.178 / v1.4.178  合并同名 tag（自动补 v 前缀）
+  1.4.178 / v1.4.178  合并该 tag 在 main 上的分叉点（自动补 v 前缀）
   <任意 ref>          tag → 远程分支 → 原样解析，按此顺序匹配
+
+tag 目标默认合并的是 git merge-base <tag> <remote>/main，不是 tag 本身：上游的 release
+分支从 main 的不同点切出，直接合 tag 会让 merge base 往回退。用 --tag-exact 恢复老行为。
+分叉点上没有版本号，合并后会按 tag 回填 package.json 与 release-mapping.json，单独提交一次。
 
 默认无人值守：冲突交给 claude -p（headless）解决，解决完自动提交，全程不需要人盯着。
 
 选项:
   --branch[=<name>]        合并前先建新分支，省略名字时用 merge/<目标>
   --remote=<name>          远程名，默认 origin
+  --tag-exact              直接合并 tag 本身，不换算分叉点
+  --dry-run                只打印目标解析结果，不建分支、不合并
   --no-fetch               跳过 git fetch
   --allow-dirty            工作区有未提交改动时也继续
   --model=<name>           解决冲突用的模型，默认 opus
@@ -103,6 +109,8 @@ export function parseCliArgs(argv) {
     branch: undefined,
     createBranch: false,
     remote: 'origin',
+    tagExact: false,
+    dryRun: false,
     fetch: true,
     allowDirty: false,
     model: 'opus',
@@ -124,6 +132,10 @@ export function parseCliArgs(argv) {
   for (const arg of argv) {
     if (arg === '-h' || arg === '--help') {
       options.help = true
+    } else if (arg === '--tag-exact') {
+      options.tagExact = true
+    } else if (arg === '--dry-run') {
+      options.dryRun = true
     } else if (arg === '--no-fetch') {
       options.fetch = false
     } else if (arg === '--allow-dirty') {
@@ -190,20 +202,8 @@ export function defaultBranchName(targetLabel) {
   return `merge/${targetLabel.replace(/^[^/]+\//, '')}`
 }
 
-export function localBuildScript(platform = process.platform, arch = process.arch) {
-  if (platform === 'darwin') {
-    return arch === 'arm64' ? 'build:mac:arm64' : 'build:mac'
-  }
-  if (platform === 'win32') {
-    return 'build:win'
-  }
-  if (platform === 'linux') {
-    return 'build:linux'
-  }
-  throw new Error(`没有对应 ${platform}/${arch} 的本机构建脚本`)
-}
-
 let repoRoot = process.cwd()
+let repoGitDir = ''
 
 function git(args) {
   return execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' }).trim()
@@ -231,10 +231,6 @@ function mergeInProgress(gitDir) {
 
 function shortLog(ref) {
   return git(['log', '-1', '--format=%h %s', ref])
-}
-
-function describeLineageForTarget(targetRef) {
-  return describeMergeLineage(targetRef, { runGit: tryGit })
 }
 
 function lintMergedTree() {
@@ -428,34 +424,6 @@ async function finishMerge(options, gitDir) {
   return 0
 }
 
-function runPnpm(args) {
-  const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
-  const result = spawnSync(pnpm, args, { cwd: repoRoot, stdio: 'inherit' })
-  if (result.error) {
-    throw new Error(`启动 pnpm ${args.join(' ')} 失败：${result.error.message}`)
-  }
-  return result.status ?? 1
-}
-
-function runLocalBuild() {
-  const script = localBuildScript()
-  log(`构建本机安装包：pnpm run ${script}`)
-  return runPnpm(['run', script])
-}
-
-/** Why: build:mac:arm64 evicts old DMGs first, so an empty dist/ means this run produced nothing
- *  even if electron-builder exited 0 — not something to land on the trunk. */
-function macDmgMissing() {
-  if (process.platform !== 'darwin') {
-    return false
-  }
-  try {
-    return !readdirSync(join(repoRoot, 'dist')).some((name) => name.endsWith('.dmg'))
-  } catch {
-    return true
-  }
-}
-
 /** Fast-forwards (or merges) the just-built branch onto the trunk. Never leaves a half-done
  *  merge behind: a conflicting land aborts and checks the source branch back out. */
 function landMergeBranch(options, sourceBranch, gitDir) {
@@ -520,7 +488,14 @@ function installIfDependenciesChanged(options) {
     return 0
   }
   log('合并动到了 lockfile/依赖补丁：pnpm install')
-  return runPnpm(['install'])
+  return runPnpm(repoRoot, ['install'])
+}
+
+/** Merging the fork point brings no version bump: upstream bumps only on the release
+ *  branch, so the theirs side matches the merge base and the version silently freezes. */
+function backfillIdentity(target, commit) {
+  const deps = { runGit: tryGit, runGitInherit: gitInherit, log }
+  return runVersionIdentityBackfill({ repoRoot, gitDir: repoGitDir, target, commit }, deps)
 }
 
 function createBranch(options, targetLabel) {
@@ -541,41 +516,26 @@ function startMerge(options, gitDir) {
     throw new Error('已有合并进行中：用 --continue 继续解决，或 --abort 放弃。')
   }
   // Untracked files don't block a merge, so only tracked changes count as dirty.
-  if (!options.allowDirty && git(['status', '--porcelain', '--untracked-files=no']) !== '') {
+  const dirty = git(['status', '--porcelain', '--untracked-files=no']) !== ''
+  if (dirty && !options.allowDirty && !options.dryRun) {
     throw new Error('工作区有未提交改动：先提交或 stash，或加 --allow-dirty。')
   }
-  if (options.fetch) {
-    log(`git fetch ${options.remote} --tags --prune`)
-    const fetched = gitInherit(['fetch', options.remote, '--tags', '--prune'])
-    if (fetched.status !== 0) {
-      throw new Error('git fetch 失败')
-    }
+  const plan = planUpstreamMerge(options, { runGit: tryGit, runGitInherit: gitInherit, log })
+  if (plan.upToDate) {
+    // Consecutive rc tags routinely share one fork point, so this path is normal, not an
+    // edge case — and it is the only chance those releases get to update the identity.
+    const exitCode = options.dryRun
+      ? 0
+      : backfillIdentity(plan.target, options.autoCommit !== false)
+    return { upToDate: true, exitCode, ...plan }
   }
-
-  const target = resolveMergeTarget(options.target, {
-    remote: options.remote,
-    refExists: (ref) => tryGit(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).status === 0
-  })
-  const targetCommit = shortLog(target.ref)
-  log(`合并目标：${target.label} → ${targetCommit}`)
-
-  if (tryGit(['merge-base', '--is-ancestor', target.ref, 'HEAD']).status === 0) {
-    log('当前分支已包含该目标，无需合并。')
-    return { upToDate: true, target, targetCommit }
+  if (options.dryRun) {
+    log('--dry-run：只做解析，不建分支、不合并。')
+    return { dryRun: true, ...plan }
   }
-
-  const pending = git(['rev-list', '--count', `HEAD..${target.ref}`])
-  log(`待合入 ${pending} 个提交，最近几个：`)
-  console.log(git(['log', '--oneline', '--max-count=10', `HEAD..${target.ref}`]))
-
-  // Computed before the merge starts: afterwards HEAD carries the target and
-  // `git describe` would answer about the merge result, not what we came in with.
-  const lineage = describeLineageForTarget(target.ref)
-  reportLineage(lineage, target.label, log)
-
-  const branch = options.createBranch ? createBranch(options, target.label) : undefined
-  const merge = gitInherit(['merge', '--no-edit', target.ref])
-  return { mergeStatus: merge.status ?? 1, target, targetCommit, branch, lineage }
+  const branch = options.createBranch ? createBranch(options, plan.target.branchLabel) : undefined
+  const merge = gitInherit(plan.mergeArgs)
+  return { mergeStatus: merge.status ?? 1, branch, ...plan }
 }
 
 async function main() {
@@ -590,7 +550,7 @@ async function main() {
     throw new Error('当前目录不在 git 仓库里。')
   }
   repoRoot = toplevel.stdout.trim()
-  const gitDir = git(['rev-parse', '--absolute-git-dir'])
+  const gitDir = (repoGitDir = git(['rev-parse', '--absolute-git-dir']))
   let branch = git(['rev-parse', '--abbrev-ref', 'HEAD'])
 
   if (options.abort) {
@@ -609,15 +569,18 @@ async function main() {
       throw new Error('没有正在进行的合并，去掉 --continue 重跑。')
     }
     targetCommit = shortLog('MERGE_HEAD')
-    target = { label: git(['name-rev', '--name-only', '--always', 'MERGE_HEAD']), kind: 'ref' }
+    // versionTag is read now, mid-merge: MERGE_MSG is the only surviving record of which
+    // tag this fork point came from, and committing the merge clears it.
+    const label = git(['name-rev', '--name-only', '--always', 'MERGE_HEAD'])
+    target = { label, kind: 'ref', versionTag: readMergeMessageTag(gitDir) }
     // HEAD still points at the pre-merge commit mid-merge, so this reads the same
     // lineage the original run would have computed.
-    lineage = describeLineageForTarget('MERGE_HEAD')
+    lineage = describeMergeLineage('MERGE_HEAD', { runGit: tryGit })
     log(`继续解决 ${branch} 与 ${targetCommit} 的合并冲突`)
   } else {
     const started = startMerge(options, gitDir)
-    if (started.upToDate) {
-      return 0
+    if (started.upToDate || started.dryRun) {
+      return started.exitCode ?? 0
     }
     target = started.target
     targetCommit = started.targetCommit
@@ -634,14 +597,15 @@ async function main() {
   // Why a conflict-free merge is checked at all: Git already committed it, so the
   // resolver has nothing to fix in place — but a clean auto-merge can still splice
   // two release lines into a syntax error that must not go on to build or land.
+  // The failure is reported here but NOT returned here: runPostCommitSteps returns it,
+  // after the backfill has recorded which release this merge is.
   const cleanMergeLint = merged ? lintMergedTree() : null
   if (cleanMergeLint) {
     log('合并无冲突但自检失败：Git 自动合并的非冲突区域有 lint 错误。')
     console.log(cleanMergeLint)
-    log('合并提交已经产生，请修掉后再提交一次；本次不构建、不落地。')
-    return 1
   }
 
+  // A pending lint failure implies `merged`, so this whole block is skipped under one.
   if (!merged) {
     const briefPath = join(gitDir, BRIEF_FILE)
     const clean = await resolveConflicts(options, briefPath, {
@@ -651,6 +615,13 @@ async function main() {
       targetCommit,
       lineage
     })
+    // Both bail-outs below deliberately skip the backfill, and that is not the hole it
+    // looks like. The merge is still OPEN here: there is no commit to put the version
+    // identity on, package.json edits would land in the resolver's own working set (where
+    // its next `git add` can sweep them into the merge commit), and `git merge --abort`
+    // would throw them away. No merge commit exists on this path, so the symptom the
+    // backfill guards against — a committed merge frozen at the previous release — cannot
+    // occur. Do not "fix" this by backfilling here.
     if (!clean) {
       return 1
     }
@@ -660,19 +631,23 @@ async function main() {
     }
   }
 
-  const installed = installIfDependenciesChanged(options)
-  if (installed !== 0) {
-    return installed
+  const postMerge = runPostCommitSteps(cleanMergeLint, {
+    install: () => installIfDependenciesChanged(options),
+    backfill: () => backfillIdentity(target, options.autoCommit !== false),
+    log
+  })
+  if (postMerge !== 0) {
+    return postMerge
   }
   if (!options.build) {
     return 0
   }
-  const built = runLocalBuild()
+  const built = runLocalBuild(repoRoot, log)
   if (built !== 0) {
     log('构建失败：不落地，分支保持原样。')
     return built
   }
-  if (macDmgMissing()) {
+  if (macDmgMissing(repoRoot)) {
     log('构建脚本退出码为 0，但 dist/ 里没有 dmg：不落地。')
     return 1
   }

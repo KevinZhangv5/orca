@@ -1,15 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   buildConflictBrief,
   parseUnmergedEntries,
   resolveMergeTarget
 } from './merge-conflict-brief.mjs'
-import {
-  buildClaudeArgs,
-  defaultBranchName,
-  localBuildScript,
-  parseCliArgs
-} from './merge-upstream.mjs'
+import { localBuildScript } from './merge-local-build.mjs'
+import { runPostCommitSteps } from './merge-post-commit-order.mjs'
+import { buildClaudeArgs, defaultBranchName, parseCliArgs } from './merge-upstream.mjs'
 
 describe('parseCliArgs', () => {
   it('defaults to an unattended origin/main merge on opus', () => {
@@ -35,6 +32,16 @@ describe('parseCliArgs', () => {
     })
     expect(() => parseCliArgs(['--max-rounds=0'])).toThrow(/正数/)
     expect(() => parseCliArgs(['--timeout=abc'])).toThrow(/正数/)
+  })
+
+  // A tag target now merges its fork point on main; these two are the escape hatches.
+  it('reads the fork-point escape hatches', () => {
+    expect(parseCliArgs([])).toMatchObject({ tagExact: false, dryRun: false })
+    expect(parseCliArgs(['v1.4.190', '--tag-exact', '--dry-run'])).toMatchObject({
+      target: 'v1.4.190',
+      tagExact: true,
+      dryRun: true
+    })
   })
 
   it('reads the target and the value options', () => {
@@ -109,6 +116,52 @@ describe('buildClaudeArgs', () => {
     expect(args).not.toContain('--print')
     expect(args).not.toContain('--allowedTools')
     expect(args).toEqual([args[0], '--model', 'sonnet', '--permission-mode', 'acceptEdits'])
+  })
+})
+
+describe('runPostCommitSteps', () => {
+  /** Records the call order so the assertions are about sequence, not just counts. */
+  const stepsFor = ({ install = 0, backfill = 0 } = {}) => {
+    const calls = []
+    return {
+      calls,
+      log: vi.fn(),
+      install: vi.fn(() => (calls.push('install'), install)),
+      backfill: vi.fn(() => (calls.push('backfill'), backfill))
+    }
+  }
+
+  it('installs before backfilling, so a version-only commit never triggers an install', () => {
+    const steps = stepsFor()
+    expect(runPostCommitSteps(null, steps)).toBe(0)
+    expect(steps.calls).toEqual(['install', 'backfill'])
+  })
+
+  // The regression this module exists for: lint decides whether to build and land, not
+  // whether the version identity gets written down. Returning 1 first froze the version.
+  it('still backfills when the post-merge lint failed, and only then returns 1', () => {
+    const steps = stepsFor()
+    expect(runPostCommitSteps('config/x.mjs:2:9: error: duplicate declaration', steps)).toBe(1)
+    expect(steps.backfill).toHaveBeenCalledTimes(1)
+    expect(steps.log.mock.calls.flat().join()).toContain('不构建、不落地')
+  })
+
+  it('skips the install on a lint failure, which builds nothing anyway', () => {
+    const steps = stepsFor()
+    runPostCommitSteps('error', steps)
+    expect(steps.calls).toEqual(['backfill'])
+  })
+
+  it('reports a failed install without going on to backfill', () => {
+    const steps = stepsFor({ install: 1 })
+    expect(runPostCommitSteps(null, steps)).toBe(1)
+    expect(steps.backfill).not.toHaveBeenCalled()
+  })
+
+  it('reports a failed backfill in place of the lint verdict', () => {
+    const steps = stepsFor({ backfill: 2 })
+    expect(runPostCommitSteps('error', steps)).toBe(2)
+    expect(steps.log).not.toHaveBeenCalled()
   })
 })
 
