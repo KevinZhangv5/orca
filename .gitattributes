@@ -22,3 +22,8 @@
 # the reviewable change, and pin LF because they are compared byte-for-byte.
 # Not -diff: the shell diff is the review surface when a wrapper does change.
 /src/main/__fixtures__/shell-wrapper-snapshots/*.txt linguist-generated=true text eol=lf
+# Every upstream merge conflicts on these two files in the same fixed, mechanical
+# way; the custom drivers resolve them without a human round-trip. See
+# config/scripts/package-version-merge.mjs and config/scripts/release-mapping-merge.mjs.
+/package.json merge=orca-package-version
+/resources/skills/release-mapping.json merge=orca-release-mapping
