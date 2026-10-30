@@ -1,60 +1,28 @@
 // @vitest-environment happy-dom
-//
-// Why this file exists: PaneTurnOutline (pane header, this directory) and
-// NativeChatMessageList (chat transcript, ../native-chat) are two portals
-// with no common React ancestor. The only thing connecting them is a string
-// key — a `Map<paneKey, source>` in native-chat-outline-registry.ts. Each
-// side computes that key independently:
-//   - registration: TerminalPane.tsx:3162 calls makePaneKey(tabId,
-//     chatPane.leafId) and threads it down to NativeChatMessageList's
-//     `paneKey` prop (a straight passthrough — see NativeChatView.tsx:83,
-//     native-chat-pane-resolution.ts:58, NativeChatMessageList.tsx:416).
-//   - lookup: PaneTurnOutline.tsx's paneKeyOrNull(tabId, leafId) calls the
-//     same makePaneKey, fed by TerminalPaneHeaderOverlay.tsx:257-258.
-// TypeScript cannot check that these two independently-computed strings
-// agree — `getNativeChatOutlineSource` takes a bare `string`. And a mismatch
-// does not throw or fail a build: the header silently falls back to reading
-// the terminal scrollback underneath the chat view (see
-// terminal-turn-outline-sources.ts / PaneTurnOutline.tsx's chatSource
-// fallback), which just shows the wrong content or scrolls the wrong thing.
-//
-// This test proves the round trip by *rendering both real components* and
-// letting each compute its own half of the key from the same (tabId, leafId)
-// inputs via the shared `makePaneKey` — no hand-typed key literal appears in
-// this file. Contrast this with PaneTurnOutline.test.tsx's `registerChat`
-// helper, which hand-builds `` `tab-1:${CHAT_LEAF_ID}` `` for both the
-// registration and the render props: that construction keeps both sides in
-// sync by test-author fiat and cannot detect either side's key computation
-// diverging from the other's.
-//
-// What this test does NOT cover:
-//   1. Whether TerminalPane.tsx itself feeds the *same* leafId to both call
-//      sites in production. The registration side there uses chatPane.leafId
-//      (from the independent `chatLeafId` piece of state) and the lookup
-//      side uses activePane.leafId; they only agree when
-//      `activePaneIsChatLeaf` holds (TerminalPane.tsx:2991-2993,
-//      isActivePane gate at TerminalPaneHeaderOverlay.tsx:131/254). Proving
-//      that invariant requires rendering TerminalPane.tsx as a whole
-//      (several thousand lines, no existing test does this) — out of scope
-//      here; deliberately not attempted.
-//   2. A change to makePaneKey's own implementation. Both sides call the
-//      literal same imported function, so if its output format changes,
-//      both sides change together and this test keeps passing — it locks
-//      the *registration/lookup wiring*, not the key format itself.
+// Render the transcript and header together to verify their independently derived pane keys agree.
 
 import '@testing-library/jest-dom/vitest'
 
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
 import type { Terminal } from '@xterm/xterm'
+import type * as I18nModule from '@/i18n/i18n'
 import { makePaneKey } from '../../../../shared/stable-pane-id'
 import type { NativeChatMessage } from '../../../../shared/native-chat-types'
 import { PaneTurnOutline } from './PaneTurnOutline'
 import { NativeChatMessageList } from '../native-chat/NativeChatMessageList'
+import { installNativeChatMessageListTestViewport } from '../native-chat/native-chat-message-list-test-viewport'
+import { TooltipProvider } from '@/components/ui/tooltip'
+let restoreViewport = () => {}
+beforeAll(() => {
+  restoreViewport = installNativeChatMessageListTestViewport()
+})
+afterAll(() => restoreViewport())
 import type { NativeChatLiveSession } from '../native-chat/use-native-chat-live-session'
 
-vi.mock('@/i18n/i18n', () => ({
+vi.mock('@/i18n/i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof I18nModule>()),
   translate: (_key: string, fallback: string) => fallback
 }))
 
@@ -119,6 +87,7 @@ function chatSession(messages: NativeChatMessage[]): NativeChatLiveSession {
     status: 'ready',
     sessionId: null,
     agent: 'claude',
+    olderHistoryGeneration: 0,
     hasMore: false,
     loadingEarlier: false,
     loadEarlier: vi.fn(),
@@ -137,13 +106,14 @@ function mountChatTranscript(tabId: string, leafId: string, text: string): void 
   const root = createRoot(container)
   act(() => {
     root.render(
-      <NativeChatMessageList
-        session={chatSession([chatMessage('m1', text)])}
-        isWorking={false}
-        expandSignal={false}
-        fontScale={1}
-        paneKey={makePaneKey(tabId, leafId)}
-      />
+      <TooltipProvider>
+        <NativeChatMessageList
+          session={chatSession([chatMessage('m1', text)])}
+          isWorking={false}
+          expandSignal={false}
+          paneKey={makePaneKey(tabId, leafId)}
+        />
+      </TooltipProvider>
     )
   })
   mounted.push({ container, root })

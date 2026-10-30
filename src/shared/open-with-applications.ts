@@ -1,5 +1,10 @@
 import type { OpenWithApplication } from './ui-chrome-types'
 
+export type OpenWithGlobalSettings = {
+  openWithApplications?: OpenWithApplication[]
+  openWithDefaults?: Record<string, string>
+}
+
 export const OPEN_WITH_APPLICATIONS_MAX = 24
 
 function quotePosix(value: string): string {

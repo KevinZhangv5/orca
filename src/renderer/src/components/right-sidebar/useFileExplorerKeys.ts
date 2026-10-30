@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import type React from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store'
@@ -8,6 +8,7 @@ import type { TreeNode } from './file-explorer-types'
 import type { FileExplorerRowProjection } from './file-explorer-row-projection'
 import { formatFileExplorerPathsForClipboard } from './file-explorer-selection'
 import { openPathWithPreferredApplication } from './file-explorer-open-with-actions'
+import type { LocalPathOpenOwner } from '@/lib/local-path-open-guard'
 import {
   fileExplorerHasRedo,
   fileExplorerHasUndo,
@@ -21,6 +22,7 @@ import {
 import { keybindingMatchesAction } from '../../../../shared/keybindings'
 import { translate } from '@/i18n/i18n'
 import { isEditableTarget } from '@/lib/editable-target'
+import { addAppKeyListener, removeAppKeyListener } from '@/lib/app-keyboard-router'
 
 export function shouldIgnoreFileExplorerKeyTarget(target: EventTarget | null): boolean {
   return (
@@ -30,12 +32,7 @@ export function shouldIgnoreFileExplorerKeyTarget(target: EventTarget | null): b
   )
 }
 
-/**
- * Keyboard shortcuts for the file explorer.
- *
- * All shortcuts (bare-key and modifier) only fire when focus is inside
- * the explorer container — they must never intercept the editor or terminal.
- */
+/** Scope all explorer shortcuts to its focused container so editor/terminal input remains untouched. */
 export function useFileExplorerKeys(opts: {
   containerRef: React.RefObject<HTMLDivElement | null>
   rowProjection: FileExplorerRowProjection
@@ -52,6 +49,7 @@ export function useFileExplorerKeys(opts: {
   requestDeleteAll: (nodes: TreeNode[]) => void
   scrollToIndex: (index: number) => void
   activeWorktreeId: string | null
+  pathOwner: LocalPathOpenOwner
 }): void {
   const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
   const rightSidebarTab = useAppStore((s) => s.rightSidebarTab)
@@ -70,6 +68,10 @@ export function useFileExplorerKeys(opts: {
   selectedPathsRef.current = opts.selectedPaths
   const selectedNodeRef = useRef(opts.selectedNode)
   selectedNodeRef.current = opts.selectedNode
+  const pathOwnerRef = useRef(opts.pathOwner)
+  useLayoutEffect(() => {
+    pathOwnerRef.current = opts.pathOwner
+  }, [opts.pathOwner])
   const startRenameRef = useRef(opts.startRename)
   startRenameRef.current = opts.startRename
   const requestDeleteRef = useRef(opts.requestDelete)
@@ -88,9 +90,7 @@ export function useFileExplorerKeys(opts: {
   activeWorktreeIdRef.current = opts.activeWorktreeId
 
   useEffect(() => {
-    // Find the row index whose button is currently focused. Each virtualized
-    // row's wrapper carries data-index; the inline-rename slot is the only
-    // wrapper without a real TreeNode, so it falls back to the row above.
+    // Use virtual-row data-index; inline rename has no TreeNode and falls back to the row above.
     const findFocusedIndex = (): number | null => {
       const el = document.activeElement as HTMLElement | null
       if (!el || !opts.containerRef.current?.contains(el)) {
@@ -153,9 +153,7 @@ export function useFileExplorerKeys(opts: {
         return
       }
 
-      // ── Undo/redo for explorer mutations (only when this panel should own the chord).
-      // Why: require focus inside the explorer shell (includes the scrollbar, not just
-      // the viewport — Radix renders the scrollbar as a sibling of the viewport).
+      // Undo owns the whole shell, including Radix’s scrollbar sibling outside the viewport.
       const inExplorer = focusInExplorer()
       const platform = getShortcutPlatform()
       const wantUndo =
@@ -180,7 +178,6 @@ export function useFileExplorerKeys(opts: {
         return
       }
 
-      // ── Bare-key shortcuts: only when explorer has focus ──
       if (focusInExplorer()) {
         if (
           applyFileExplorerNavigation(
@@ -204,7 +201,6 @@ export function useFileExplorerKeys(opts: {
           return
         }
 
-        // ── Space activates the focused row (open file / toggle folder). ──
         if (e.key === ' ' && !e.shiftKey) {
           const focused = findFocusedIndex()
           const node =
@@ -242,8 +238,6 @@ export function useFileExplorerKeys(opts: {
         }
       }
 
-      // ── Modifier shortcuts: only when focus is inside the explorer ──
-      // Scoped to explorer focus to avoid intercepting editor/terminal shortcuts
       if (!focusInExplorer()) {
         return
       }
@@ -282,27 +276,30 @@ export function useFileExplorerKeys(opts: {
       // Why: single target only; a multi-select would launch one app per file.
       if (wantsOpenWithSystemDefault) {
         e.preventDefault()
-        void openPathWithPreferredApplication((node ?? fallbackNodes[0]).path)
+        void openPathWithPreferredApplication(
+          (node ?? fallbackNodes[0]).path,
+          undefined,
+          pathOwnerRef.current
+        )
         return
       }
       // ⌥⇧⌘C (Mac) / Ctrl+Shift+Alt+C (Win) — Copy Relative Path
       if (wantsCopyRelativePath) {
         e.preventDefault()
         window.api.ui.writeClipboardText(
-          formatFileExplorerPathsForClipboard(fallbackNodes, 'relative')
+          formatFileExplorerPathsForClipboard(fallbackNodes, 'relative', pathOwnerRef.current)
         )
         return
       }
-      // ⌥⌘C (Mac) / Shift+Alt+C (Win) — Copy Path
       if (wantsCopyPath) {
         e.preventDefault()
         window.api.ui.writeClipboardText(
-          formatFileExplorerPathsForClipboard(fallbackNodes, 'absolute')
+          formatFileExplorerPathsForClipboard(fallbackNodes, 'absolute', pathOwnerRef.current)
         )
       }
     }
 
-    window.addEventListener('keydown', onKeyDown, { capture: true })
-    return () => window.removeEventListener('keydown', onKeyDown, { capture: true })
+    addAppKeyListener('keydown', onKeyDown)
+    return () => removeAppKeyListener('keydown', onKeyDown)
   }, [keybindings, rightSidebarExplorerView, rightSidebarOpen, rightSidebarTab, opts.containerRef])
 }

@@ -43,6 +43,7 @@ function ShortcutHarness(): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null)
 
   useFileExplorerKeys({
+    pathOwner: 'local',
     containerRef,
     rowProjection: createFileExplorerRowProjection([fileNode]),
     expandedPaths: new Set(),
@@ -101,7 +102,7 @@ describe('open-with-default-app explorer shortcut', () => {
   it('opens the focused row with the OS default app on Mod+O', () => {
     pressInExplorer({ key: 'o', code: 'KeyO', ctrlKey: true })
 
-    expect(mocks.openFilePath).toHaveBeenCalledWith('/repo/src/index.ts')
+    expect(mocks.openFilePath).toHaveBeenCalledWith('/repo/src/index.ts', 'local')
   })
 
   it('ignores the chord without the Mod modifier', () => {
@@ -117,7 +118,7 @@ describe('open-with-default-app explorer shortcut', () => {
 
     cleanup()
     pressInExplorer({ key: 'k', code: 'KeyK', ctrlKey: true, altKey: true })
-    expect(mocks.openFilePath).toHaveBeenCalledWith('/repo/src/index.ts')
+    expect(mocks.openFilePath).toHaveBeenCalledWith('/repo/src/index.ts', 'local')
   })
 
   it('stays inert while focus is outside the explorer', () => {

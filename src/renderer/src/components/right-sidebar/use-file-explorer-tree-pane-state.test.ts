@@ -1,27 +1,6 @@
 // @vitest-environment happy-dom
 
-/**
- * Regression guard for the glue layer between `useFileExplorerTree` and
- * `useFileExplorerHandlers`.
- *
- * Why this exists: upstream commit 98450718f7 ("split file explorer and
- * sidebar under the max-lines budget") extracted this hook out of
- * FileExplorer.tsx and, in the extraction, dropped the fork-local
- * `authorizeSymlinkTarget` wire — the value `tree` returns stopped being
- * passed into `useFileExplorerHandlers`. Nothing caught it:
- *   - TypeScript didn't, because the param is declared optional (`?:`), so
- *     omitting it type-checks fine.
- *   - The many unit tests up and down this chain didn't, because each one
- *     calls its own hook directly with an explicit argument — none of them
- *     exercise this assembly layer.
- * The failure mode is silent by construction: a symlinked folder outside
- * the workspace root just quietly refuses to open, no thrown error, no
- * type error. If this test starts looking like disproportionate weight
- * (a dozen dependencies mocked to check one prop makes it through), that
- * weight *is* the point — it is what it costs to catch a bug with these
- * symptoms. Don't delete it to make the file shorter; fix whatever
- * upstream refactor broke it next.
- */
+// Keep the tree stat callback connected to the explorer activation handlers.
 
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
@@ -32,7 +11,7 @@ import { useFileExplorerTreePaneState } from './use-file-explorer-tree-pane-stat
 
 const useFileExplorerHandlersMock = vi.hoisted(() =>
   // Param typed so `mock.calls[0]` keeps the tuple shape the assertion reads.
-  vi.fn((_props: { authorizeSymlinkTarget?: unknown }) => ({
+  vi.fn((_props: { statPath?: unknown }) => ({
     handleClick: vi.fn(),
     handleDoubleClick: vi.fn(),
     handleWheelCapture: vi.fn(),
@@ -62,7 +41,7 @@ vi.mock('@/store', () => {
 })
 
 vi.mock('@/lib/worktree-runtime-owner', () => ({
-  getRuntimeEnvironmentIdForWorktree: () => null
+  runtimeEnvironmentIdOrLocalUnlessTwin: () => null
 }))
 
 vi.mock('@/lib/file-preview', () => ({
@@ -100,6 +79,7 @@ vi.mock('./use-file-explorer-node-commands', () => ({
 vi.mock('./use-file-explorer-row-scrolling', () => ({
   useFileExplorerRowScrolling: () => ({
     explorerShellRef: { current: null },
+    virtualizer: { range: null },
     scrollToIndex: vi.fn()
   })
 }))
@@ -113,16 +93,18 @@ vi.mock('./useFileExplorerWatch', () => ({
 }))
 
 function buildFakeTree(
-  authorizeSymlinkTarget: () => Promise<void>
+  statPath: ReturnType<typeof useFileExplorerTree>['statPath']
 ): ReturnType<typeof useFileExplorerTree> {
   return {
     dirCache: {},
+    sourceWorkspaceId: null,
     setDirCache: vi.fn(),
     rootCache: undefined,
     rootError: null,
+    loadingDirPaths: new Set(),
+    loadMoreDir: vi.fn(),
     loadDir: vi.fn(),
-    statPath: vi.fn(),
-    authorizeSymlinkTarget,
+    statPath,
     markPathAsDirectory: vi.fn(),
     refreshTree: vi.fn(),
     refreshDir: vi.fn(),
@@ -144,9 +126,9 @@ function buildFakeSelection(): ReturnType<typeof useFileExplorerSelection> {
 }
 
 describe('useFileExplorerTreePaneState glue', () => {
-  it('passes the tree authorizeSymlinkTarget through to useFileExplorerHandlers by identity', () => {
-    const authorizeSymlinkTargetSpy = vi.fn(async () => {})
-    const tree = buildFakeTree(authorizeSymlinkTargetSpy)
+  it('passes the tree statPath through to useFileExplorerHandlers by identity', () => {
+    const statPathSpy = vi.fn(async () => ({ isDirectory: true, escapesWorktree: false }))
+    const tree = buildFakeTree(statPathSpy)
     ;(window as unknown as { api: { fs: { authorizeExternalPath: () => Promise<void> } } }).api = {
       fs: { authorizeExternalPath: vi.fn() }
     }
@@ -157,6 +139,9 @@ describe('useFileExplorerTreePaneState glue', () => {
         activeRepo: null,
         worktreePath: '/repo',
         visibleFilesWorktreePath: '/repo',
+        displayRootPath: '/repo',
+        pathOwner: 'local',
+        effectiveExpanded: new Set(),
         expanded: new Set(),
         activeFileId: null,
         openFiles: [],
@@ -176,6 +161,6 @@ describe('useFileExplorerTreePaneState glue', () => {
     const [receivedProps] = useFileExplorerHandlersMock.mock.calls[0]
     // Identity, not just presence — a caller could pass some other function
     // and still satisfy `toBeDefined()`.
-    expect(receivedProps.authorizeSymlinkTarget).toBe(authorizeSymlinkTargetSpy)
+    expect(receivedProps.statPath).toBe(statPathSpy)
   })
 })

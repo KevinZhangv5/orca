@@ -1,33 +1,41 @@
 import type { MutableRefObject } from 'react'
 import type { editor } from 'monaco-editor'
-import { scrollTopCache, cursorPositionCache, setWithLRU } from '@/lib/scroll-cache'
+import {
+  editorSelectionCache,
+  editorViewStateCache,
+  scrollTopCache,
+  setWithLRU
+} from '@/lib/scroll-cache'
 
 type MonacoViewStateTrackingParams = {
   editorInstance: editor.IStandaloneCodeEditor
-  filePath: string
+  fileIdRef: MutableRefObject<string>
   viewStateKey: string
   scrollThrottleTimerRef: MutableRefObject<ReturnType<typeof setTimeout> | null>
   setEditorCursorLine: (fileId: string, line: number) => void
+}
+
+function editorViewStateKey(
+  editorInstance: editor.IStandaloneCodeEditor,
+  viewStateKey: string
+): string | null {
+  const model = editorInstance.getModel()
+  return model ? JSON.stringify([viewStateKey, model.uri.toString()]) : null
 }
 
 export function installMonacoViewStateTracking(params: MonacoViewStateTrackingParams): {
   cursorPositionSub: { dispose: () => void }
   scrollStateSub: { dispose: () => void }
 } {
-  const { editorInstance, filePath, viewStateKey, scrollThrottleTimerRef, setEditorCursorLine } =
+  const { editorInstance, fileIdRef, viewStateKey, scrollThrottleTimerRef, setEditorCursorLine } =
     params
 
-  // Track cursor line for "copy path to line" feature
   const pos = editorInstance.getPosition()
   if (pos) {
-    setEditorCursorLine(filePath, pos.lineNumber)
+    setEditorCursorLine(fileIdRef.current, pos.lineNumber)
   }
   const cursorPositionSub = editorInstance.onDidChangeCursorPosition((e) => {
-    setEditorCursorLine(filePath, e.position.lineNumber)
-    setWithLRU(cursorPositionCache, viewStateKey, {
-      lineNumber: e.position.lineNumber,
-      column: e.position.column
-    })
+    setEditorCursorLine(fileIdRef.current, e.position.lineNumber)
   })
 
   // Why: only the resting scroll position matters, so trailing-throttle writes (~150ms) instead of writing every 60fps frame.
@@ -46,40 +54,51 @@ export function installMonacoViewStateTracking(params: MonacoViewStateTrackingPa
 
 export function restoreMonacoViewState(
   editorInstance: editor.IStandaloneCodeEditor,
-  viewStateKey: string
+  viewStateKey: string,
+  canFocus?: () => boolean
 ): void {
-  const savedCursor = cursorPositionCache.get(viewStateKey)
+  const cacheKey = editorViewStateKey(editorInstance, viewStateKey)
+  const savedViewState = cacheKey === null ? undefined : editorViewStateCache.get(cacheKey)
+  const savedSelections = editorSelectionCache.get(viewStateKey)
   const savedScrollTop = scrollTopCache.get(viewStateKey)
-  if (savedScrollTop !== undefined || savedCursor) {
+  if (savedViewState || savedScrollTop !== undefined || savedSelections) {
     // Why: Monaco renders synchronously so one RAF suffices; focus inside it to avoid a scroll-0 flash before restore.
     requestAnimationFrame(() => {
-      if (savedCursor) {
-        editorInstance.setPosition(savedCursor)
+      if (savedViewState) {
+        editorInstance.restoreViewState(savedViewState)
+      } else {
+        if (savedSelections) {
+          editorInstance.setSelections(savedSelections)
+        }
+        if (savedScrollTop !== undefined) {
+          editorInstance.setScrollTop(savedScrollTop)
+        }
       }
-      if (savedScrollTop !== undefined) {
-        editorInstance.setScrollTop(savedScrollTop)
+      if (canFocus?.() !== false) {
+        editorInstance.focus()
       }
-      editorInstance.focus()
     })
-  } else {
+  } else if (canFocus?.() !== false) {
     editorInstance.focus()
   }
 }
 
-// Why: takes the ref, not the instance — the caller runs this from an effect cleanup, where reading `.current` inline trips the ref-in-cleanup lint.
+// Accept the ref so effect cleanup can read the current instance without violating ref-in-cleanup lint.
 export function snapshotMonacoViewState(
   editorRef: MutableRefObject<editor.IStandaloneCodeEditor | null>,
   viewStateKey: string
 ): void {
   const ed = editorRef.current
   if (ed) {
+    const cacheKey = editorViewStateKey(ed, viewStateKey)
+    const viewState = ed.saveViewState()
+    if (cacheKey !== null && viewState) {
+      setWithLRU(editorViewStateCache, cacheKey, viewState)
+    }
     setWithLRU(scrollTopCache, viewStateKey, ed.getScrollTop())
-    const pos = ed.getPosition()
-    if (pos) {
-      setWithLRU(cursorPositionCache, viewStateKey, {
-        lineNumber: pos.lineNumber,
-        column: pos.column
-      })
+    const selections = ed.getSelections()
+    if (selections) {
+      setWithLRU(editorSelectionCache, viewStateKey, selections)
     }
   }
 }

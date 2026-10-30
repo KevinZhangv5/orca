@@ -19,6 +19,7 @@ const PREBUILD_STEPS = [
   'build:desktop',
   'build:computer-macos',
   'build:keyboard-layout-macos',
+  'build:process-footprint-macos',
   'build:notification-status-macos',
   'ensure:electron-runtime'
 ]

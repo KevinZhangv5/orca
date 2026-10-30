@@ -1,17 +1,8 @@
 import type { RuntimeTerminalListResult } from '../../../shared/runtime-types'
 import type { RuntimeRpcResponse } from '../../../shared/runtime-rpc-envelope'
+import { hostScopeCensusIsComplete } from '../../../shared/runtime-listing-host-scope'
 
-/**
- * Asks the host whether ANY terminal is live in an environment, for the one
- * question the session-tab mirror cannot answer: a live host that has not
- * published yet returns the same empty inventory as a host with no terminals
- * at all. `terminal.list` reads the PTY controller — `ptysById` plus the
- * cross-generation daemon inventory — not the mirror, so it sees exactly that
- * gap.
- *
- * `unverifiable` is a verdict, never a synonym for `none`: loss of contact
- * with the execution host is no evidence a host-owned PTY exited.
- */
+/** Probe PTY controller plus daemon inventory, not the session mirror: unpublished live terminals and empty hosts look identical there. unverifiable never means none; lost contact proves no exit. */
 export type HostLiveTerminalProbeVerdict = 'live' | 'none' | 'unverifiable'
 
 type RuntimeCall = (args: {
@@ -19,6 +10,7 @@ type RuntimeCall = (args: {
   method: string
   params: unknown
   timeoutMs: number
+  expectedEnvironmentPairingRevision?: number
 }) => Promise<RuntimeRpcResponse<unknown>>
 
 type ValidTerminalListResult = RuntimeTerminalListResult & {
@@ -52,7 +44,8 @@ function isTerminalListResult(value: unknown): value is ValidTerminalListResult 
 
 async function probeHost(
   environmentId: string,
-  call: RuntimeCall
+  call: RuntimeCall,
+  expectedEnvironmentPairingRevision?: number
 ): Promise<HostLiveTerminalProbeVerdict> {
   const response = await call({
     selector: environmentId,
@@ -60,21 +53,19 @@ async function probeHost(
     params: {
       // Why: one row settles "any", and `totalCount` is the pre-limit census.
       limit: 1,
-      // Why: without it an unavailable daemon inventory answers from stale PTY
-      // records — a false empty. It raises `terminal_liveness_unavailable`
-      // instead, which lands here as `unverifiable`.
+      // Require daemon liveness: stale PTY records can falsely look empty. terminal_liveness_unavailable becomes unverifiable.
       requireFreshPtyLiveness: true,
       includeVisualLayouts: false
     },
-    timeoutMs: 15_000
+    timeoutMs: 15_000,
+    expectedEnvironmentPairingRevision
   })
   if (response.ok === false || !isTerminalListResult(response.result)) {
     return 'unverifiable'
   }
-  // An omitted execution host is an incomplete census. In particular, a relay
-  // can list its local PTYs while an SSH child host is still starting up.
+  // Missing owed host coverage means incomplete census, including starting SSH children. Peer runtimes answer environment for themselves; treating disclosure as a gap latched probes forever (#18595).
   const hostScope = response.result.hostScope
-  if (hostScope && hostScope.omittedHostIds.length > 0) {
+  if (hostScope && !hostScopeCensusIsComplete(hostScope)) {
     return 'unverifiable'
   }
   const { terminals, totalCount } = response.result
@@ -86,14 +77,15 @@ async function probeHost(
 export function probeHostLiveTerminals(
   environmentId: string,
   call: RuntimeCall = (args) => window.api.runtimeEnvironments.call(args),
-  connectionGeneration = 0
+  connectionGeneration = 0,
+  expectedEnvironmentPairingRevision?: number
 ): Promise<HostLiveTerminalProbeVerdict> {
-  const key = `${environmentId}\0${connectionGeneration}`
+  const key = `${environmentId}\0${connectionGeneration}\0${expectedEnvironmentPairingRevision ?? 'unknown'}`
   const existing = inFlightProbeByEnvironment.get(key)
   if (existing) {
     return existing
   }
-  const probe = probeHost(environmentId, call)
+  const probe = probeHost(environmentId, call, expectedEnvironmentPairingRevision)
     .catch((): HostLiveTerminalProbeVerdict => 'unverifiable')
     .finally(() => {
       if (inFlightProbeByEnvironment.get(key) === probe) {

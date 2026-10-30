@@ -1,3 +1,9 @@
+import { createBrowserUuid } from '@/lib/browser-uuid'
+import {
+  getLocalPathOpenOwnerHostId,
+  isRevealOrEditorOpenBlocked,
+  type LocalPathOpenOwner
+} from '@/lib/local-path-open-guard'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
@@ -10,9 +16,9 @@ import {
 } from '../../../../shared/open-with-applications'
 import type { OpenInApplication, OpenWithApplication } from '../../../../shared/ui-chrome-types'
 import {
-  isFileExplorerLocalOpenBlocked,
   openFileExplorerPathWithSystemDefault,
-  resolveActiveWorkspaceConnectionId
+  resolveActiveWorkspaceConnectionId,
+  resolveActiveWorkspacePathOwner
 } from './file-explorer-system-open'
 import { showLocalPathOpenBlockedToast } from '@/lib/local-path-open-guard'
 
@@ -52,16 +58,23 @@ function launchFailureMessage(label: string): string {
 export async function openPathWithApplication(
   path: string,
   application: OpenWithApplication,
-  connectionId: string | null
+  connectionId: string | null,
+  owner: LocalPathOpenOwner = resolveActiveWorkspacePathOwner(useAppStore.getState())
 ): Promise<void> {
   // Why: without an SSH connection to launch through, a remote-runtime path
   // belongs to another machine — say so here rather than letting the launcher
   // reject it and surface a generic failure.
-  if (!connectionId && isFileExplorerLocalOpenBlocked(useAppStore.getState())) {
+  if (!connectionId && isRevealOrEditorOpenBlocked(owner)) {
+    showLocalPathOpenBlockedToast()
+    return
+  }
+  const ownerHostId = getLocalPathOpenOwnerHostId(owner)
+  if (ownerHostId === 'unresolved') {
     showLocalPathOpenBlockedToast()
     return
   }
   const result = await window.api.shell.openInExternalEditor({
+    ownerHostId,
     path,
     command: application.command,
     connectionId
@@ -74,7 +87,8 @@ export async function openPathWithApplication(
 /** ⌘O target: the per-type rule when one exists, otherwise the OS association. */
 export async function openPathWithPreferredApplication(
   path: string,
-  connectionId?: string | null
+  connectionId?: string | null,
+  owner: LocalPathOpenOwner = resolveActiveWorkspacePathOwner(useAppStore.getState())
 ): Promise<void> {
   const state = useAppStore.getState()
   const application = resolveOpenWithDefaultApplication(
@@ -83,12 +97,12 @@ export async function openPathWithPreferredApplication(
     state.settings?.openWithDefaults
   )
   if (!application) {
-    await openFileExplorerPathWithSystemDefault(path)
+    await openFileExplorerPathWithSystemDefault(path, owner)
     return
   }
   const resolvedConnectionId =
     connectionId === undefined ? resolveActiveWorkspaceConnectionId(state) : connectionId
-  await openPathWithApplication(path, application, resolvedConnectionId)
+  await openPathWithApplication(path, application, resolvedConnectionId, owner)
 }
 
 /**
@@ -106,7 +120,7 @@ export async function pickAndRegisterOpenWithApplication(): Promise<OpenWithAppl
     (application) => application.applicationPath === picked.applicationPath
   )
   const application: OpenWithApplication = {
-    id: existing?.id ?? `open-with-${crypto.randomUUID()}`,
+    id: existing?.id ?? `open-with-${createBrowserUuid()}`,
     label: picked.label,
     command: picked.command,
     applicationPath: picked.applicationPath

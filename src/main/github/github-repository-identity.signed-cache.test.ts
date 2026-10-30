@@ -1,13 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as GitRunner from '../git/runner'
 
-// A resolved repo identity used to expire on a flat 30s clock, so a client
-// polling PR state re-ran `git remote get-url` for every repo every half
-// minute. On Windows that spawn costs 250-800ms in the field. The identity is
-// a read of `.git/config`, and the config signature already exists to say when
-// that file changed — so a signed answer is now held for the same five minutes
-// a signed negative already was, and revalidated against the signature.
-
 const { gitExecFileAsyncMock, readLocalGitConfigSignatureMock } = vi.hoisted(() => ({
   gitExecFileAsyncMock: vi.fn(),
   readLocalGitConfigSignatureMock: vi.fn<() => Promise<string | undefined>>(async () => 'sig-1')
@@ -16,12 +9,6 @@ const { gitExecFileAsyncMock, readLocalGitConfigSignatureMock } = vi.hoisted(() 
 vi.mock('../git/runner', async (importOriginal) => ({
   ...(await importOriginal<typeof GitRunner>()),
   gitExecFileAsync: gitExecFileAsyncMock
-}))
-
-vi.mock('../providers/ssh-git-dispatch', () => ({
-  getSshGitProvider: () => null,
-  getSshGitProviderGeneration: () => 0,
-  SSH_GIT_PROVIDER_UNAVAILABLE_MESSAGE: 'ssh git provider unavailable'
 }))
 
 vi.mock('./local-git-config-signature', () => ({
@@ -58,8 +45,7 @@ describe('owner/repo identity cache', () => {
     })
     expect(remoteGetUrlCalls()).toBe(1)
 
-    // Why 4 minutes: past the 30s unsigned TTL that forced the re-probe, and
-    // still inside the signed window this change introduces.
+    // Advance beyond unsigned TTL while remaining within the signed entry lifetime.
     vi.setSystemTime(Date.now() + FOUR_MINUTES)
     await expect(getOwnerRepoForRemote(REPO, 'origin')).resolves.toEqual({
       owner: 'stablyai',
@@ -78,8 +64,6 @@ describe('owner/repo identity cache', () => {
     readLocalGitConfigSignatureMock.mockImplementation(async () => 'sig-2')
     vi.setSystemTime(Date.now() + THIRTY_SECONDS)
 
-    // Why not "after the TTL": a `git remote set-url` must be visible on the
-    // very next lookup, which is what the longer hold is allowed to rely on.
     await expect(getOwnerRepoForRemote(REPO, 'origin')).resolves.toEqual({
       owner: 'other-org',
       repo: 'orca'
@@ -94,8 +78,6 @@ describe('owner/repo identity cache', () => {
     await getOwnerRepoForRemote(REPO, 'origin')
     expect(remoteGetUrlCalls()).toBe(1)
 
-    // Why: with no signature nothing invalidates on change, so the entry must
-    // still expire on the clock rather than silently pinning a stale identity.
     vi.setSystemTime(Date.now() + THIRTY_SECONDS + 1)
     await getOwnerRepoForRemote(REPO, 'origin')
     expect(remoteGetUrlCalls()).toBe(2)

@@ -15,14 +15,20 @@ import {
   testState
 } from './service-test-harness'
 
+// Keep asserted config bytes independent of platform socket-path limits.
+vi.mock('../codex/codex-daemon-socket-path-guard', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  applyCodexDaemonSocketGuard: (config: string) => config
+}))
+
 vi.mock('electron', () => ({
   app: {
     getPath: () => testState.userDataDir
   }
 }))
 
-vi.mock('node:os', async () => {
-  const actual = await vi.importActual<typeof import('node:os')>('node:os') // eslint-disable-line @typescript-eslint/consistent-type-imports -- vi.importActual requires inline import()
+vi.mock(import('node:os'), async (importOriginal) => {
+  const actual = await importOriginal()
   return {
     ...actual,
     homedir: () => testState.fakeHomeDir
@@ -45,6 +51,156 @@ function wslFailed(code: number, stderr = ''): WslResult {
 describe('CodexAccountService config sync', () => {
   registerCodexAccountsTestHomes()
 
+  it('preserves WSL account-home project trust while refreshing canonical settings', async () => {
+    const wslManagedHomePath = join(testState.userDataDir, 'wsl-account', 'home')
+    const wslCanonicalHomePath = join(testState.userDataDir, 'wsl-home', '.codex')
+    const wslLinuxHomePath = '/home/alice/.local/share/orca/codex-accounts/account-1/home'
+    const wslLinuxCanonicalHomePath = '/home/alice/.codex'
+    mkdirSync(wslManagedHomePath, { recursive: true })
+    mkdirSync(wslCanonicalHomePath, { recursive: true })
+    writeFileSync(join(wslManagedHomePath, '.orca-managed-home'), 'account-1\n', 'utf-8')
+    writeFileSync(
+      join(wslManagedHomePath, 'config.toml'),
+      'approval_policy = "untrusted"\n[projects."/workspace"]\ntrust_level = "trusted"\n',
+      'utf-8'
+    )
+    writeFileSync(
+      join(wslCanonicalHomePath, 'config.toml'),
+      'sandbox_mode = "danger-full-access"\n',
+      'utf-8'
+    )
+
+    vi.doMock('../../shared/wsl-paths', () => ({
+      parseWslUncPath: (path: string) => {
+        if (path === wslManagedHomePath) {
+          return { distro: 'Ubuntu', linuxPath: wslLinuxHomePath }
+        }
+        if (path === wslCanonicalHomePath) {
+          return { distro: 'Ubuntu', linuxPath: wslLinuxCanonicalHomePath }
+        }
+        return null
+      }
+    }))
+    // The distro runs: the config mirror may read its home.
+    vi.doMock('../wsl-background-distro-gate', () => ({
+      wasWslDistroLastSeenRunningSettled: () => true
+    }))
+    vi.doMock('../wsl', () => ({
+      toWindowsWslPath: (linuxPath: string) =>
+        linuxPath === wslLinuxCanonicalHomePath ||
+        linuxPath === `${wslLinuxCanonicalHomePath}/config.toml`
+          ? linuxPath.endsWith('/config.toml')
+            ? join(wslCanonicalHomePath, 'config.toml')
+            : wslCanonicalHomePath
+          : wslManagedHomePath
+    }))
+
+    const settings = createSettings({
+      codexManagedAccounts: [
+        {
+          id: 'account-1',
+          email: 'wsl@example.com',
+          managedHomePath: wslManagedHomePath,
+          managedHomeRuntime: 'wsl',
+          wslDistro: 'Ubuntu',
+          wslLinuxHomePath,
+          providerAccountId: null,
+          workspaceLabel: null,
+          workspaceAccountId: null,
+          createdAt: 1,
+          updatedAt: 1,
+          lastAuthenticatedAt: 1
+        }
+      ]
+    })
+
+    const { CodexAccountService } = await import('./service')
+    new CodexAccountService(
+      createStore(settings) as never,
+      createRateLimits() as never,
+      createRuntimeHome() as never
+    )
+
+    expect(readFileSync(join(wslManagedHomePath, 'config.toml'), 'utf-8')).toBe(
+      'sandbox_mode = "danger-full-access"\n\n' +
+        '[projects."/workspace"]\ntrust_level = "trusted"\n'
+    )
+  })
+
+  it('keeps Linux-relative config paths when a WSL home is under a mounted drive', async () => {
+    vi.resetModules()
+    const originalPlatform = process.platform
+    Object.defineProperty(process, 'platform', { configurable: true, value: 'win32' })
+
+    const wslManagedHomePath = join(testState.userDataDir, 'wsl-account', 'home')
+    const wslCanonicalHomePath = join(testState.userDataDir, 'wsl-home', '.codex')
+    const wslCanonicalConfigPath = join(wslCanonicalHomePath, 'config.toml')
+    const wslLinuxHomePath = '/mnt/c/Users/alice/.local/share/orca/codex-accounts/account-1/home'
+    const wslLinuxCanonicalHomePath = '/mnt/c/Users/alice/.codex'
+    mkdirSync(wslManagedHomePath, { recursive: true })
+    mkdirSync(wslCanonicalHomePath, { recursive: true })
+    writeFileSync(join(wslManagedHomePath, '.orca-managed-home'), 'account-1\n', 'utf-8')
+    writeFileSync(wslCanonicalConfigPath, 'model_instructions_file = "instructions.md"\n', 'utf-8')
+
+    vi.doMock('node:child_process', () => ({
+      execFileSync: vi.fn(() => `${wslLinuxHomePath}\n`),
+      spawn: vi.fn()
+    }))
+    vi.doMock('../../shared/wsl-paths', () => ({
+      parseWslUncPath: (path: string) =>
+        path === wslManagedHomePath ? { distro: 'Ubuntu', linuxPath: wslLinuxHomePath } : null
+    }))
+    // The distro runs: the config mirror may read its home.
+    vi.doMock('../wsl-background-distro-gate', () => ({
+      wasWslDistroLastSeenRunningSettled: () => true
+    }))
+    vi.doMock('../wsl', () => ({
+      toWindowsWslPath: (linuxPath: string) =>
+        linuxPath.endsWith('/config.toml')
+          ? wslCanonicalConfigPath
+          : linuxPath === wslLinuxCanonicalHomePath
+            ? wslCanonicalHomePath
+            : wslManagedHomePath
+    }))
+
+    const settings = createSettings({
+      codexManagedAccounts: [
+        {
+          id: 'account-1',
+          email: 'wsl@example.com',
+          managedHomePath: wslManagedHomePath,
+          managedHomeRuntime: 'wsl',
+          wslDistro: 'Ubuntu',
+          wslLinuxHomePath,
+          providerAccountId: null,
+          workspaceLabel: null,
+          workspaceAccountId: null,
+          createdAt: 1,
+          updatedAt: 1,
+          lastAuthenticatedAt: 1
+        }
+      ]
+    })
+
+    try {
+      const { CodexAccountService } = await import('./service')
+      new CodexAccountService(
+        createStore(settings) as never,
+        createRateLimits() as never,
+        createRuntimeHome() as never
+      )
+
+      expect(readFileSync(join(wslManagedHomePath, 'config.toml'), 'utf-8')).toContain(
+        "model_instructions_file = '/mnt/c/Users/alice/.codex/instructions.md'"
+      )
+    } finally {
+      Object.defineProperty(process, 'platform', {
+        configurable: true,
+        value: originalPlatform
+      })
+    }
+  })
+
   it('adds a managed Codex account inside WSL when the account context is WSL', async () => {
     vi.resetModules()
     const originalPlatform = process.platform
@@ -54,8 +210,10 @@ describe('CodexAccountService config sync', () => {
     })
 
     const wslManagedHomePath = join(testState.userDataDir, 'wsl-managed-home')
-    const wslConfigPath = join(testState.userDataDir, 'wsl-config.toml')
+    const wslConfigHomePath = join(testState.userDataDir, 'wsl-config-home')
+    const wslConfigPath = join(wslConfigHomePath, 'config.toml')
     const wslLinuxHomePath = '/home/alice/.local/share/orca/codex-accounts/account-id-for-test/home'
+    mkdirSync(wslConfigHomePath, { recursive: true })
     writeFileSync(
       wslConfigPath,
       'sandbox_mode = "danger-full-access"\nmodel_instructions_file = "instructions.md"\n',
@@ -72,14 +230,11 @@ describe('CodexAccountService config sync', () => {
       const script = String(spec.script)
       expect(spec.distro).toBe('Debian')
       if (script.includes('WSL_DISTRO_NAME')) {
-        // 'none': reads $HOME and $WSL_DISTRO_NAME, which wsl.exe supplies from
-        // /etc/passwd without a login shell.
         expect(spec.loginPath).toBe('none')
         return wslOk('Debian\n/home/alice\n')
       }
       if (script.includes('_orca_lookup_command=')) {
-        // 'preferred': a PATH lookup. Under 'none' an nvm-installed codex is
-        // invisible and a working install is reported absent (#9725).
+        // Include the login PATH so nvm-installed Codex remains visible (#9725).
         expect(spec.loginPath).toBe('preferred')
         expect(script).toBe(buildWslCodexAvailabilityScript())
         return wslOk()
@@ -93,8 +248,7 @@ describe('CodexAccountService config sync', () => {
     const spawnMock = vi.fn((command: string, args: string[]) => {
       expect(command).toBe('wsl.exe')
       expect(args).toEqual(buildWslCodexLoginArgs('Debian', wslLinuxHomePath))
-      // Why: codex login runs inside WSL, so the rewritten path must be the
-      // Linux-side ~/.codex, not a Windows UNC path.
+      // Codex consumes rewritten config paths inside WSL, so they must use guest spelling.
       expect(readFileSync(join(wslManagedHomePath, 'config.toml'), 'utf-8')).toBe(
         'sandbox_mode = "danger-full-access"\n' +
           "model_instructions_file = '/home/alice/.codex/instructions.md'\n"
@@ -130,11 +284,23 @@ describe('CodexAccountService config sync', () => {
     vi.doMock('../wsl/wsl-runner', () => ({ runWslProcess: runWslProcessMock }))
     vi.doMock('../../shared/wsl-paths', () => ({
       parseWslUncPath: (path: string) =>
-        path === wslManagedHomePath ? { distro: 'Debian', linuxPath: wslLinuxHomePath } : null
+        path === wslManagedHomePath
+          ? { distro: 'Debian', linuxPath: wslLinuxHomePath }
+          : path === wslConfigHomePath
+            ? { distro: 'Debian', linuxPath: '/home/alice/.codex' }
+            : null
+    }))
+    // The distro runs: the config mirror may read its home.
+    vi.doMock('../wsl-background-distro-gate', () => ({
+      wasWslDistroLastSeenRunningSettled: () => true
     }))
     vi.doMock('../wsl', () => ({
       toWindowsWslPath: (linuxPath: string) =>
-        linuxPath.endsWith('/.codex/config.toml') ? wslConfigPath : wslManagedHomePath
+        linuxPath.endsWith('/.codex/config.toml')
+          ? wslConfigPath
+          : linuxPath.endsWith('/.codex')
+            ? wslConfigHomePath
+            : wslManagedHomePath
     }))
 
     const settings = createSettings()
@@ -162,8 +328,7 @@ describe('CodexAccountService config sync', () => {
         wslLinuxHomePath,
         managedHomeRuntime: 'wsl'
       })
-      // Why: a WSL add must sync the WSL runtime home, not the default host lane,
-      // or the account it just selected stays unmaterialized until the next switch.
+
       expect(runtimeHome.syncForCurrentSelection).toHaveBeenCalledWith({
         runtime: 'wsl',
         wslDistro: 'Debian'
@@ -221,6 +386,10 @@ describe('CodexAccountService config sync', () => {
       parseWslUncPath: (path: string) =>
         path === wslManagedHomePath ? { distro: 'Debian', linuxPath: wslLinuxHomePath } : null
     }))
+    // The distro runs: the config mirror may read its home.
+    vi.doMock('../wsl-background-distro-gate', () => ({
+      wasWslDistroLastSeenRunningSettled: () => true
+    }))
     vi.doMock('../wsl', () => ({
       toWindowsWslPath: () => wslManagedHomePath
     }))
@@ -252,9 +421,6 @@ describe('CodexAccountService config sync', () => {
   })
 
   it('says it could not check, not "not installed", when the login PATH is unavailable', async () => {
-    // #9725: an nvm-installed codex lives only on the login PATH. When the
-    // probe cannot supply it, a non-zero lookup is "we could not check" --
-    // reporting a working install as absent is the bug this pins.
     vi.resetModules()
     const originalPlatform = process.platform
     Object.defineProperty(process, 'platform', {
@@ -298,6 +464,10 @@ describe('CodexAccountService config sync', () => {
     vi.doMock('../../shared/wsl-paths', () => ({
       parseWslUncPath: (path: string) =>
         path === wslManagedHomePath ? { distro: 'Debian', linuxPath: wslLinuxHomePath } : null
+    }))
+    // The distro runs: the config mirror may read its home.
+    vi.doMock('../wsl-background-distro-gate', () => ({
+      wasWslDistroLastSeenRunningSettled: () => true
     }))
     vi.doMock('../wsl', () => ({
       toWindowsWslPath: () => wslManagedHomePath
@@ -364,7 +534,9 @@ describe('CodexAccountService config sync', () => {
     let clearSelectionDuringLogin = (): void => {}
     const spawnMock = vi.fn((command: string, args: string[]) => {
       expect(command).toBe('wsl.exe')
-      expect(args).toEqual(buildWslCodexLoginArgs('Ubuntu', wslLinuxHomePath))
+      expect(args).toEqual(
+        buildWslCodexLoginArgs('Ubuntu', `${wslLinuxHomePath}/.orca-reauth-login`)
+      )
       const child = new EventEmitter() as EventEmitter & {
         stdout: PassThrough
         stderr: PassThrough
@@ -375,7 +547,7 @@ describe('CodexAccountService config sync', () => {
       child.kill = vi.fn()
       clearSelectionDuringLogin()
       writeFileSync(
-        join(wslManagedHomePath, 'auth.json'),
+        join(wslManagedHomePath, '.orca-reauth-login', 'auth.json'),
         JSON.stringify({
           tokens: {
             id_token: `header.${Buffer.from(JSON.stringify({ email: 'new@example.com' })).toString(
@@ -396,7 +568,16 @@ describe('CodexAccountService config sync', () => {
     vi.doMock('../wsl/wsl-runner', () => ({ runWslProcess: runWslProcessMock }))
     vi.doMock('../../shared/wsl-paths', () => ({
       parseWslUncPath: (path: string) =>
-        path === wslManagedHomePath ? { distro: 'Ubuntu', linuxPath: wslLinuxHomePath } : null
+        path.startsWith(wslManagedHomePath)
+          ? {
+              distro: 'Ubuntu',
+              linuxPath: `${wslLinuxHomePath}${path.slice(wslManagedHomePath.length).replaceAll('\\', '/')}`
+            }
+          : null
+    }))
+    // The distro runs: the config mirror may read its home.
+    vi.doMock('../wsl-background-distro-gate', () => ({
+      wasWslDistroLastSeenRunningSettled: () => true
     }))
     vi.doMock('../wsl', () => ({
       toWindowsWslPath: () => wslManagedHomePath
@@ -504,7 +685,9 @@ describe('CodexAccountService config sync', () => {
     })
     const spawnMock = vi.fn((command: string, args: string[]) => {
       expect(command).toBe('wsl.exe')
-      expect(args).toEqual(buildWslCodexLoginArgs('Ubuntu', wslLinuxHomePath))
+      expect(args).toEqual(
+        buildWslCodexLoginArgs('Ubuntu', `${wslLinuxHomePath}/.orca-reauth-login`)
+      )
       expect(readFileSync(join(wslManagedHomePath, '.orca-managed-home'), 'utf-8')).toBe(
         'account-1\n'
       )
@@ -517,7 +700,7 @@ describe('CodexAccountService config sync', () => {
       child.stderr = new PassThrough()
       child.kill = vi.fn()
       writeFileSync(
-        join(wslManagedHomePath, 'auth.json'),
+        join(wslManagedHomePath, '.orca-reauth-login', 'auth.json'),
         createCodexAuthJson('new-wsl@example.com', 'provider-wsl-1', 'refresh-token'),
         'utf-8'
       )
@@ -532,7 +715,16 @@ describe('CodexAccountService config sync', () => {
     vi.doMock('../wsl/wsl-runner', () => ({ runWslProcess: runWslProcessMock }))
     vi.doMock('../../shared/wsl-paths', () => ({
       parseWslUncPath: (path: string) =>
-        path === wslManagedHomePath ? { distro: 'Ubuntu', linuxPath: wslLinuxHomePath } : null
+        path.startsWith(wslManagedHomePath)
+          ? {
+              distro: 'Ubuntu',
+              linuxPath: `${wslLinuxHomePath}${path.slice(wslManagedHomePath.length).replaceAll('\\', '/')}`
+            }
+          : null
+    }))
+    // The distro runs: the config mirror may read its home.
+    vi.doMock('../wsl-background-distro-gate', () => ({
+      wasWslDistroLastSeenRunningSettled: () => true
     }))
     vi.doMock('../wsl', () => ({
       toWindowsWslPath: () => wslManagedHomePath
@@ -623,6 +815,10 @@ describe('CodexAccountService config sync', () => {
     vi.doMock('../../shared/wsl-paths', () => ({
       parseWslUncPath: (path: string) =>
         path === wslManagedHomePath ? { distro: 'Ubuntu', linuxPath: wslLinuxHomePath } : null
+    }))
+    // The distro runs: the config mirror may read its home.
+    vi.doMock('../wsl-background-distro-gate', () => ({
+      wasWslDistroLastSeenRunningSettled: () => true
     }))
     vi.doMock('../wsl', () => ({
       toWindowsWslPath: () => wslManagedHomePath

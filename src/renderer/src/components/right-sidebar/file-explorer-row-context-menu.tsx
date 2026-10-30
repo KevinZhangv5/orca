@@ -27,8 +27,15 @@ import { useAppStore } from '@/store'
 import { useShortcutLabel } from '@/hooks/useShortcutLabel'
 import { detectLanguage } from '@/lib/language-detect'
 import { openFileInBrowserTab } from '@/lib/file-preview'
-import { isLocalPathOpenBlocked, showLocalPathOpenBlockedToast } from '@/lib/local-path-open-guard'
 import { translate } from '@/i18n/i18n'
+import { LocalOnlyMenuHint } from '@/components/local-only-menu-hint'
+import {
+  getRevealInFileManagerLabel,
+  getWorkspaceFileRevealOwner,
+  revealInFileManager
+} from '@/lib/reveal-in-file-manager'
+import { isRevealOrEditorOpenBlocked } from '@/lib/local-path-open-guard'
+import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/worktree-runtime-owner'
 import type { FileExplorerRowProps } from './FileExplorerRow'
 import {
   shouldShowCollapseFolderAction,
@@ -43,21 +50,12 @@ import { openPathWithPreferredApplication } from './file-explorer-open-with-acti
 import { FileExplorerOpenWithMenu } from './FileExplorerOpenWithMenu'
 
 const isMac = navigator.userAgent.includes('Mac')
-const isLinux = navigator.userAgent.includes('Linux')
-
-/** Platform-appropriate label: macOS → Finder, Windows → File Explorer, Linux → Files */
-const revealLabel = isMac
-  ? 'Reveal in Finder'
-  : isLinux
-    ? 'Open Containing Folder'
-    : 'Reveal in File Explorer'
 
 function stopRightButtonMenuSelection(event: React.PointerEvent): void {
   if (event.button !== 2) {
     return
   }
-  // Why: Radix opens context menus under the pointer; on some macOS/Electron
-  // paths the right-button release lands on the first item and selects it.
+  // Right-button release can hit Radix's first menu item on macOS/Electron; suppress accidental selection.
   event.preventDefault()
   event.stopPropagation()
 }
@@ -125,6 +123,13 @@ export function FileExplorerRowContextMenu({
     supportsFolderDownload
   )
   const showCopyFileAction = shouldShowCopyFileAction(node, connectionId, selectionSize)
+  const revealOwner = useAppStore((s) =>
+    getWorkspaceFileRevealOwner(s, s.activeWorktreeId, {
+      connectionId,
+      runtimeEnvironmentId: runtimeEnvironmentIdOrLocalUnlessTwin(s, s.activeWorktreeId)
+    })
+  )
+  const revealBlocked = isRevealOrEditorOpenBlocked(revealOwner)
   const handleOpenInOrcaBrowser = useCallback(() => {
     if (!activeWorktreeId) {
       return
@@ -147,7 +152,7 @@ export function FileExplorerRowContextMenu({
 
   return (
     <ContextMenuContent
-      className="w-64 bg-[rgba(255,255,255,0.82)] dark:bg-[rgba(0,0,0,0.72)]"
+      className="min-w-64"
       onPointerUpCapture={stopRightButtonMenuSelection}
       onCloseAutoFocus={(e) => e.preventDefault()}
     >
@@ -274,7 +279,9 @@ export function FileExplorerRowContextMenu({
         </ContextMenuItem>
       )}
       <ContextMenuItem
-        onSelect={() => void openPathWithPreferredApplication(node.path, connectionId ?? null)}
+        onSelect={() =>
+          void openPathWithPreferredApplication(node.path, connectionId ?? null, revealOwner)
+        }
       >
         <AppWindow />
         {node.isDirectory
@@ -291,30 +298,19 @@ export function FileExplorerRowContextMenu({
         ) : null}
       </ContextMenuItem>
       {!node.isDirectory && (
-        <FileExplorerOpenWithMenu path={node.path} connectionId={connectionId ?? null} />
+        <FileExplorerOpenWithMenu
+          owner={revealOwner}
+          path={node.path}
+          connectionId={connectionId ?? null}
+        />
       )}
       <ContextMenuItem
-        onSelect={() => {
-          const state = useAppStore.getState()
-          const activeWorktree = Object.values(state.worktreesByRepo)
-            .flat()
-            .find((worktree) => worktree.id === activeWorktreeId)
-          const activeRepo = activeWorktree
-            ? state.repos.find((repo) => repo.id === activeWorktree.repoId)
-            : null
-          if (
-            isLocalPathOpenBlocked(state.settings, {
-              connectionId: activeRepo?.connectionId ?? null
-            })
-          ) {
-            showLocalPathOpenBlockedToast()
-            return
-          }
-          window.api.shell.openPath(node.path)
-        }}
+        disabled={revealBlocked}
+        onSelect={() => void revealInFileManager(node.path, revealOwner)}
       >
         <ExternalLink />
-        {revealLabel}
+        {getRevealInFileManagerLabel()}
+        {revealBlocked ? <LocalOnlyMenuHint /> : null}
       </ContextMenuItem>
       <ContextMenuSeparator />
       <ContextMenuItem onSelect={() => onStartRename(node)}>

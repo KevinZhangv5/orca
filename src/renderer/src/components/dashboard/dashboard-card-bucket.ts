@@ -1,8 +1,12 @@
-import type { DashboardBucket, DashboardCardDotState } from '../../../../shared/dashboard-snapshot'
+import type {
+  DashboardBucket,
+  DashboardCardBaseDisplayState
+} from '../../../../shared/dashboard-snapshot'
 
-export function dashboardBucketForDotState(state: DashboardCardDotState): DashboardBucket {
+export function dashboardBucketForDotState(state: DashboardCardBaseDisplayState): DashboardBucket {
   switch (state) {
     case 'working':
+    case 'monitoring':
       return 'working'
     case 'done':
       return 'done'

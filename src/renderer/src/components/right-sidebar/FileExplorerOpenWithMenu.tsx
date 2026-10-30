@@ -1,4 +1,5 @@
 import type React from 'react'
+import type { LocalPathOpenOwner } from '@/lib/local-path-open-guard'
 import { AppWindow, Check, ExternalLink, FolderOpen } from 'lucide-react'
 import {
   ContextMenuItem,
@@ -40,10 +41,12 @@ function useOpenWithEntries(): OpenWithApplication[] {
 
 export function FileExplorerOpenWithMenu({
   path,
-  connectionId
+  connectionId,
+  owner
 }: {
   path: string
   connectionId: string | null
+  owner?: LocalPathOpenOwner
 }): React.JSX.Element {
   const entries = useOpenWithEntries()
   const openWithDefaults = useAppStore((s) => s.settings?.openWithDefaults)
@@ -58,7 +61,7 @@ export function FileExplorerOpenWithMenu({
         {translate('components.right.sidebar.fileExplorerOpenWith.trigger', 'Open With')}
       </ContextMenuSubTrigger>
       <ContextMenuSubContent className="w-60">
-        <ContextMenuItem onSelect={() => void openFileExplorerPathWithSystemDefault(path)}>
+        <ContextMenuItem onSelect={() => void openFileExplorerPathWithSystemDefault(path, owner)}>
           <AppWindow />
           {translate(
             'components.right.sidebar.fileExplorerOpenWith.systemDefault',
@@ -72,7 +75,7 @@ export function FileExplorerOpenWithMenu({
         {entries.map((entry) => (
           <ContextMenuItem
             key={entry.id}
-            onSelect={() => void openPathWithApplication(path, entry, connectionId)}
+            onSelect={() => void openPathWithApplication(path, entry, connectionId, owner)}
           >
             <OpenInApplicationIcon application={{ command: entry.command }} size={14} />
             <span className="min-w-0 truncate">{entry.label}</span>
@@ -84,7 +87,7 @@ export function FileExplorerOpenWithMenu({
           onSelect={() => {
             void pickAndRegisterOpenWithApplication().then((application) => {
               if (application) {
-                void openPathWithApplication(path, application, connectionId)
+                void openPathWithApplication(path, application, connectionId, owner)
               }
             })
           }}

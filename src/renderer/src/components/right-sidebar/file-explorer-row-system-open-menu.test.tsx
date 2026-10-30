@@ -7,11 +7,13 @@ import type { TreeNode } from './file-explorer-types'
 
 const mocks = vi.hoisted(() => ({
   openFilePath: vi.fn(),
-  openPath: vi.fn(),
+  openInFileManager: vi.fn(),
   state: {
     settings: { activeRuntimeEnvironmentId: null as string | null },
     repos: [{ id: 'repo-1', connectionId: null as string | null }],
-    worktreesByRepo: { 'repo-1': [{ id: 'wt-1', repoId: 'repo-1' }] },
+    worktreesByRepo: {
+      'repo-1': [{ id: 'wt-1', repoId: 'repo-1', runtimeOwnerEnvironmentId: null as string | null }]
+    },
     activeWorktreeId: 'wt-1' as string | null,
     keybindings: {},
     openMarkdownPreview: vi.fn()
@@ -80,16 +82,23 @@ function renderRow(node: TreeNode = fileNode): void {
 
 beforeEach(() => {
   mocks.openFilePath.mockReset().mockResolvedValue(true)
-  mocks.openPath.mockReset().mockResolvedValue(undefined)
+  mocks.openInFileManager.mockReset().mockResolvedValue({ ok: true })
   mocks.state.settings = { activeRuntimeEnvironmentId: null }
   mocks.state.repos = [{ id: 'repo-1', connectionId: null }]
   ;(
     globalThis as unknown as {
       window: {
-        api: { shell: { openFilePath: typeof mocks.openFilePath; openPath: typeof mocks.openPath } }
+        api: {
+          shell: {
+            openFilePath: typeof mocks.openFilePath
+            openInFileManager: typeof mocks.openInFileManager
+          }
+        }
       }
     }
-  ).window.api = { shell: { openFilePath: mocks.openFilePath, openPath: mocks.openPath } }
+  ).window.api = {
+    shell: { openFilePath: mocks.openFilePath, openInFileManager: mocks.openInFileManager }
+  }
 })
 
 afterEach(cleanup)
@@ -100,8 +109,8 @@ describe('file explorer open-with-default-app menu item', () => {
 
     fireEvent.click(await screen.findByText('Open with Default App'))
 
-    expect(mocks.openFilePath).toHaveBeenCalledWith('/repo/src/index.ts')
-    expect(mocks.openPath).not.toHaveBeenCalled()
+    expect(mocks.openFilePath).toHaveBeenCalledWith('/repo/src/index.ts', 'local')
+    expect(mocks.openInFileManager).not.toHaveBeenCalled()
   })
 
   it('keeps reveal on the file-manager API', async () => {
@@ -109,7 +118,7 @@ describe('file explorer open-with-default-app menu item', () => {
 
     fireEvent.click(await screen.findByText(/Reveal in|Open Containing Folder/))
 
-    expect(mocks.openPath).toHaveBeenCalledWith('/repo/src/index.ts')
+    expect(mocks.openInFileManager).toHaveBeenCalledWith('/repo/src/index.ts', 'local')
     expect(mocks.openFilePath).not.toHaveBeenCalled()
   })
 
@@ -126,7 +135,7 @@ describe('file explorer open-with-default-app menu item', () => {
   })
 
   it('never sends a remote-runtime path to the local OS', async () => {
-    mocks.state.settings = { activeRuntimeEnvironmentId: 'runtime-1' }
+    mocks.state.worktreesByRepo['repo-1'][0].runtimeOwnerEnvironmentId = 'runtime-1'
     renderRow()
 
     fireEvent.click(await screen.findByText('Open with Default App'))

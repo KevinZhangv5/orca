@@ -71,6 +71,7 @@ describe('openPathWithPreferredApplication', () => {
     expect(mocks.openInExternalEditor).toHaveBeenCalledWith({
       path: '/repo/a.png',
       command: preview.command,
+      ownerHostId: 'local',
       connectionId: null
     })
     expect(mocks.openFilePath).not.toHaveBeenCalled()
@@ -79,7 +80,7 @@ describe('openPathWithPreferredApplication', () => {
   it('falls back to the OS association for an unpinned type', async () => {
     await openPathWithPreferredApplication('/repo/a.ts')
 
-    expect(mocks.openFilePath).toHaveBeenCalledWith('/repo/a.ts')
+    expect(mocks.openFilePath).toHaveBeenCalledWith('/repo/a.ts', 'local')
     expect(mocks.openInExternalEditor).not.toHaveBeenCalled()
   })
 
@@ -96,6 +97,9 @@ describe('openPathWithPreferredApplication', () => {
   it('refuses a remote-runtime path that has no connection to launch through', async () => {
     mocks.getState.mockReturnValue(
       stateWith({
+        worktreesByRepo: {
+          'repo-1': [{ id: 'wt-1', repoId: 'repo-1', hostId: 'runtime:runtime-1' }]
+        },
         settings: {
           activeRuntimeEnvironmentId: 'runtime-1',
           openWithApplications: [preview],
@@ -117,6 +121,9 @@ describe('openPathWithApplication', () => {
   it('refuses a remote-runtime path with no connection to launch through', async () => {
     mocks.getState.mockReturnValue(
       stateWith({
+        worktreesByRepo: {
+          'repo-1': [{ id: 'wt-1', repoId: 'repo-1', hostId: 'runtime:runtime-1' }]
+        },
         settings: {
           activeRuntimeEnvironmentId: 'runtime-1',
           openWithApplications: [preview],
@@ -136,6 +143,9 @@ describe('openPathWithApplication', () => {
   it('still launches on a remote runtime when an SSH connection is given', async () => {
     mocks.getState.mockReturnValue(
       stateWith({
+        worktreesByRepo: {
+          'repo-1': [{ id: 'wt-1', repoId: 'repo-1', hostId: 'runtime:runtime-1' }]
+        },
         settings: {
           activeRuntimeEnvironmentId: 'runtime-1',
           openWithApplications: [preview],

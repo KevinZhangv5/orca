@@ -1,33 +1,83 @@
 import { formatAgentTypeLabel } from '../../../src/shared/agent-type-label'
-import {
-  formatNativeChatEmptyStateCopy,
-  type NativeChatEmptyStateCopy
-} from '../../../src/shared/native-chat-empty-state'
+import type { NativeChatEmptyStateCopy } from '../../../src/shared/native-chat/native-chat-empty-state'
+import { isRootAgentJournalItem } from '../../../src/shared/agent-session-journal-producer'
 import { stripNoiseMessages } from '../../../src/shared/native-chat-noise'
-import { foldToolMessages } from '../../../src/shared/native-chat-tool-fold'
-import { isImageRefBlock, type NativeChatMessage } from '../../../src/shared/native-chat-types'
-import { normalizeImageTranscriptMessages } from './mobile-native-chat-image-transcript-markers'
+import { nativeChatStreamingMessage } from '../../../src/shared/native-chat/native-chat-streaming'
+import { isWordlessProviderFrameMessage } from '../../../src/shared/native-chat/native-chat-provider-frame-summary'
+import {
+  foldToolMessages,
+  isUndrawnProviderFrameMessage
+} from '../../../src/shared/native-chat/tools/native-chat-tool-fold'
+import { projectNativeChatTaskListFrames } from '../../../src/shared/native-chat/input/native-chat-task-list-frames'
+import { foldSubagentItems } from '../../../src/shared/native-chat/transcript/native-chat-subagent-items'
+import { prepareNativeChatMessages } from '../../../src/shared/native-chat/transcript/native-chat-message-preparation'
+import {
+  isImageRefBlock,
+  type AgentType,
+  type NativeChatMessage
+} from '../../../src/shared/native-chat-types'
 import type { MobileNativeChatStatus } from './use-mobile-native-chat-session'
+import { translate } from '../i18n/mobile-i18n'
 
-/** The centered empty-state copy for a chat with no messages, mirroring the
- *  desktop `NativeChatEmptyState` (shared copy + agent label) so the two surfaces
- *  stay in lockstep. Returns null when the list should stay bare (idle, or the
- *  loading spinner owns the view). */
+function mobileNativeChatEmptyStateCopy(
+  kind: 'notFound' | 'empty' | 'error',
+  agentLabel: string
+): NativeChatEmptyStateCopy {
+  switch (kind) {
+    case 'notFound':
+      return {
+        title: translate(
+          'session.nativeChatRenderData.notFoundTitle',
+          "Can't find this conversation yet"
+        ),
+        subtitle: translate(
+          'session.nativeChatRenderData.notFoundSubtitle',
+          'Send a message to start one, or open the terminal view to see what {{agent}} is doing.',
+          { agent: agentLabel }
+        )
+      }
+    case 'empty':
+      return {
+        title: translate('session.nativeChatRenderData.emptyTitle', 'Start a chat with {{agent}}', {
+          agent: agentLabel
+        }),
+        subtitle: translate(
+          'session.nativeChatRenderData.emptySubtitle',
+          'Ask {{agent}} to inspect code, explain output, or make a change.',
+          { agent: agentLabel }
+        )
+      }
+    case 'error':
+      return {
+        title: translate('session.nativeChatRenderData.errorTitle', 'Could not load conversation'),
+        subtitle: translate(
+          'session.nativeChatRenderData.errorSubtitle',
+          'The transcript could not be read. Toggle back to the terminal to keep working.'
+        )
+      }
+  }
+}
+
 export function mobileNativeChatEmptyState(
   status: MobileNativeChatStatus,
   agent: string | null,
-  error?: string
+  error?: string,
+  sessionLive = false
 ): NativeChatEmptyStateCopy | null {
-  const agentLabel = agent ? formatAgentTypeLabel(agent) : 'the agent'
+  const agentLabel = agent
+    ? formatAgentTypeLabel(agent)
+    : translate('session.nativeChatRenderData.defaultAgentLabel', 'the agent')
   switch (status) {
-    // A live agent with no transcript yet — and a loaded-but-empty transcript —
-    // are both "start a chat"; invite the first message instead of implying the
-    // agent is still starting up.
+    // Missing history may mean new or unreadable; promise neither in the waiting copy.
     case 'waiting-session':
+      return mobileNativeChatEmptyStateCopy('notFound', agentLabel)
+    // A session the running agent just reported has no file until its first prompt.
+    case 'awaiting-transcript':
+      return mobileNativeChatEmptyStateCopy(sessionLive ? 'empty' : 'notFound', agentLabel)
     case 'ready':
-      return formatNativeChatEmptyStateCopy('empty', agentLabel)
+      return mobileNativeChatEmptyStateCopy('empty', agentLabel)
     case 'error': {
-      const copy = formatNativeChatEmptyStateCopy('error', agentLabel)
+      const copy = mobileNativeChatEmptyStateCopy('error', agentLabel)
       return error ? { ...copy, subtitle: error } : copy
     }
     default:
@@ -35,23 +85,35 @@ export function mobileNativeChatEmptyState(
   }
 }
 
-/** An optimistic user echo: the text and/or the local preview URIs of any images
- *  ridden along on the send, shown until the transcript catches up. */
 export type MobileNativeChatPendingItem = {
   id: string
   text: string
   images?: string[]
+  sentAt?: number
 }
 
-export function foldMobileNativeChatMessages(messages: NativeChatMessage[]): NativeChatMessage[] {
-  // Normalize first (desktop assembler parity): image marker turns fold into
-  // image-ref blocks instead of rendering as raw `[Image: …]` text.
-  return foldToolMessages(stripNoiseMessages(normalizeImageTranscriptMessages(messages)))
+export function foldMobileNativeChatMessages(
+  messages: readonly NativeChatMessage[],
+  agent: AgentType
+): NativeChatMessage[] {
+  // Filter child/noise rows before folding so they cannot split tool runs; project plan updates afterward so they cannot consume another call’s result.
+  return projectNativeChatTaskListFrames(
+    stripNoiseMessages(
+      foldToolMessages(
+        foldSubagentItems(
+          prepareNativeChatMessages(
+            messages.filter(
+              (message) =>
+                isRootAgentJournalItem(message) && !isUndrawnProviderFrameMessage(message)
+            ),
+            agent
+          )
+        )
+      )
+    )
+  ).filter((message) => !isWordlessProviderFrameMessage(message))
 }
 
-/** Assemble the list data the chat renders: the folded transcript, then a
- *  synthetic bubble for the streaming text the gate let through, then the
- *  route-owned accepted optimistic messages at the tail. */
 export function buildMobileNativeChatTransientData({
   folded,
   streaming,
@@ -59,7 +121,6 @@ export function buildMobileNativeChatTransientData({
   imagePreviewsByMessageId
 }: {
   folded: NativeChatMessage[]
-  /** Streaming bubble text, already gated by `deriveMobileNativeChatStreaming`. */
   streaming: string | null
   pending: MobileNativeChatPendingItem[]
   imagePreviewsByMessageId?: Record<string, string[]>
@@ -84,31 +145,22 @@ export function buildMobileNativeChatTransientData({
     }
     return { ...message, blocks }
   })
-  const data: NativeChatMessage[] = [
-    ...renderedFolded,
-    ...(streaming
-      ? [
-          {
-            id: 'streaming',
-            role: 'assistant' as const,
-            blocks: [{ type: 'text' as const, text: streaming }],
-            timestamp: null,
-            source: 'hook' as const
-          }
-        ]
-      : []),
-    ...pending.map((p) => ({
-      id: p.id,
-      role: 'user' as const,
-      // Text first (when present), then a thumbnail per ridden-along image so the
-      // sent photo shows immediately, before the transcript echo lands.
+  // Desktop order: transcript rows, then the streaming preview, then unmatched echoes in send order.
+  const data: NativeChatMessage[] = [...renderedFolded]
+  if (streaming) {
+    data.push(nativeChatStreamingMessage(streaming))
+  }
+  for (const item of pending) {
+    data.push({
+      id: item.id,
+      role: 'user',
       blocks: [
-        ...(p.text ? [{ type: 'text' as const, text: p.text }] : []),
-        ...(p.images ?? []).map((uri) => ({ type: 'image-ref' as const, url: uri }))
+        ...(item.text ? [{ type: 'text' as const, text: item.text }] : []),
+        ...(item.images ?? []).map((uri) => ({ type: 'image-ref' as const, url: uri }))
       ],
-      timestamp: null,
-      source: 'transcript' as const
-    }))
-  ]
+      timestamp: item.sentAt ?? null,
+      source: 'transcript'
+    })
+  }
   return { folded: renderedFolded, streaming, data }
 }

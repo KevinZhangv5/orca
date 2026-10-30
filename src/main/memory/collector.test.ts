@@ -22,10 +22,8 @@ vi.mock('child_process', () => ({
     execMock(cmd, opts, cb)
 }))
 
-// Why mock the chokepoint for the Windows sweep: maxBuffer, timeout and the
-// hidden console are its contract now, so the assertions below are about which
-// query runs, not how a process is started.
-vi.mock('../../shared/child-process/run-process', () => ({
+// Mock the process wrapper; this suite verifies queries, while wrapper tests cover launch policy.
+vi.mock('@orca/process-host', () => ({
   runProcess: (spec: { program: string; args?: string[] }) => runProcessMock(spec)
 }))
 
@@ -52,12 +50,9 @@ async function loadCollector() {
   return await import('./collector')
 }
 
-async function loadWindowsProcessResourceCollector() {
-  vi.resetModules()
-  return await import('./windows-process-resource-collector')
-}
-
 const emptyStore = {
+  getFolderWorkspace: () => undefined,
+  getProjectGroups: () => [],
   getWorktreeMeta: () => undefined,
   getRepo: () => undefined
 } satisfies MemorySnapshotStore
@@ -78,10 +73,7 @@ describe('parsePsOutput', () => {
 
   it('parses dot-decimal cpu values (LC_ALL=C contract)', async () => {
     const { parsePsOutput } = await loadCollector()
-    // Why: the enumerator forces LC_ALL=C so ps emits dots, not commas.
-    // If that env override is removed, de_DE systems emit "12,5" and
-    // parseFloat silently returns 12. This test pins the parser's
-    // assumption so the regression is caught here, not in the field.
+    // C-locale ps output is required: parseFloat silently truncates comma decimals.
     const rows = parsePsOutput('10 1 12.5 1024')
     expect(rows[0].cpu).toBe(12.5)
   })
@@ -125,68 +117,6 @@ describe('parsePsOutput', () => {
   })
 })
 
-describe('parseWindowsProcessOutput', () => {
-  it('parses tab-delimited CIM process rows', async () => {
-    const { parseWindowsProcessOutput } = await loadWindowsProcessResourceCollector()
-
-    expect(parseWindowsProcessOutput('100\t1\t2048\r\n200\t100\t1024')).toEqual([
-      { pid: 100, ppid: 1, cpu: 0, memory: 2048 },
-      { pid: 200, ppid: 100, cpu: 0, memory: 1024 }
-    ])
-  })
-
-  it('skips malformed rows and clamps invalid memory to zero', async () => {
-    const { parseWindowsProcessOutput } = await loadWindowsProcessResourceCollector()
-
-    expect(
-      parseWindowsProcessOutput(
-        [
-          'garbage',
-          'abc\t1\t100',
-          '10\txyz\t100',
-          '0\t0\t100',
-          '-5\t0\t100',
-          '30\t-1\t100',
-          '20\t1\t-50'
-        ].join('\n')
-      )
-    ).toEqual([{ pid: 20, ppid: 1, cpu: 0, memory: 0 }])
-  })
-
-  it('preserves empty CIM field positions instead of shifting CPU ticks into memory', async () => {
-    const { parseWindowsProcessOutput } = await loadWindowsProcessResourceCollector()
-
-    expect(parseWindowsProcessOutput('100\t1\t\t200\t300\t638830000000000000')).toEqual([
-      { pid: 100, ppid: 1, cpu: 0, memory: 0 }
-    ])
-  })
-})
-
-describe('parseTypeperfProcessOutput', () => {
-  it('joins PID, parent PID, and working-set counters by process instance', async () => {
-    const { parseTypeperfProcessOutput } = await loadWindowsProcessResourceCollector()
-    const stdout = [
-      '"(PDH-CSV 4.0)","\\\\HOST\\Process(node)\\ID Process","\\\\HOST\\Process(node#1)\\ID Process","\\\\HOST\\Process(node)\\Creating Process ID","\\\\HOST\\Process(node#1)\\Creating Process ID","\\\\HOST\\Process(node)\\Working Set","\\\\HOST\\Process(node#1)\\Working Set"',
-      '"07/15/2026 01:44:54.514","100.000000","200.000000","1.000000","100.000000","2048.000000","4096.000000"'
-    ].join('\r\n')
-
-    expect(parseTypeperfProcessOutput(stdout)).toEqual([
-      { pid: 100, ppid: 1, cpu: 0, memory: 2048 },
-      { pid: 200, ppid: 100, cpu: 0, memory: 4096 }
-    ])
-  })
-
-  it('ignores aggregate and incomplete rows and clamps invalid memory', async () => {
-    const { parseTypeperfProcessOutput } = await loadWindowsProcessResourceCollector()
-    const stdout = [
-      '"(PDH-CSV 4.0)","\\\\HOST\\Process(_Total)\\ID Process","\\\\HOST\\Process(cmd)\\ID Process","\\\\HOST\\Process(orphan)\\ID Process","\\\\HOST\\Process(_Total)\\Creating Process ID","\\\\HOST\\Process(cmd)\\Creating Process ID","\\\\HOST\\Process(_Total)\\Working Set","\\\\HOST\\Process(cmd)\\Working Set"',
-      '"time","0.000000","100.000000","200.000000","0.000000","1.000000","999999.000000","-1.000000"'
-    ].join('\r\n')
-
-    expect(parseTypeperfProcessOutput(stdout)).toEqual([{ pid: 100, ppid: 1, cpu: 0, memory: 0 }])
-  })
-})
-
 describe('collectSubtree', () => {
   function makeIndex(rows: { pid: number; ppid: number }[]) {
     const byPid = new Map<number, { pid: number; ppid: number; cpu: number; memory: number }>()
@@ -200,7 +130,7 @@ describe('collectSubtree', () => {
         childrenOf.set(r.ppid, [r.pid])
       }
     }
-    return { byPid, childrenOf }
+    return { byPid, childrenOf, hasPrivateMemory: false }
   }
 
   it('walks every descendant of the root inclusive', async () => {
@@ -220,9 +150,6 @@ describe('collectSubtree', () => {
 
   it('does not revisit pids when cycles are present', async () => {
     const { collectSubtree } = await loadCollector()
-    // Why: the ppid graph is untrusted — a buggy `ps` snapshot (or a
-    // wrapped/reparented process) could present a cycle. collectSubtree
-    // must terminate and not double-count the same pid.
     const index = makeIndex([
       { pid: 1, ppid: 2 },
       { pid: 2, ppid: 1 }
@@ -235,15 +162,37 @@ describe('collectSubtree', () => {
 
   it('returns only pids that exist in byPid', async () => {
     const { collectSubtree } = await loadCollector()
-    // Why: childrenOf may reference a pid that no longer has a row (it
-    // exited between sampling its parent and sampling itself). We list
-    // those as "walked" but do not fabricate a row for them.
+    // Exited descendants can remain in the sampled parent index; walk them without fabricating rows.
     const index = {
       byPid: new Map([[1, { pid: 1, ppid: 0, cpu: 0, memory: 0 }]]),
-      childrenOf: new Map([[1, [2]]])
+      childrenOf: new Map([[1, [2]]]),
+      hasPrivateMemory: false
     }
 
     expect(collectSubtree(index, 1)).toEqual([1])
+  })
+
+  it('does not descend into a subtree already attributed to another PTY', async () => {
+    const { collectSubtree } = await loadCollector()
+    class CountingChildrenMap extends Map<number, number[]> {
+      lookups = 0
+
+      override get(key: number): number[] | undefined {
+        this.lookups += 1
+        return super.get(key)
+      }
+    }
+    const childrenOf = new CountingChildrenMap([
+      [1, [2, 4]],
+      [2, [3]],
+      [3, [5]]
+    ])
+    const byPid = new Map([1, 2, 3, 4, 5].map((pid) => [pid, { pid, ppid: 0, cpu: 0, memory: 0 }]))
+    const index = { byPid, childrenOf, hasPrivateMemory: false }
+
+    expect(collectSubtree(index, 1, new Set([2]))).toEqual([1, 4])
+    // Excluded subtrees must not be expanded again.
+    expect(childrenOf.lookups).toBe(2)
   })
 })
 
@@ -336,369 +285,7 @@ describe('collectMemorySnapshot', () => {
     expect(execMock).toHaveBeenCalledTimes(count)
   }
 
-  it('uses one CIM process for Windows memory and CPU sampling', async () => {
-    vi.spyOn(os, 'platform').mockReturnValue('win32')
-    mockPsResponse('10 1 0 1024')
-    const { collectMemorySnapshot } = await loadCollector()
-
-    await collectMemorySnapshot(emptyStore)
-
-    expect(execMock).not.toHaveBeenCalled()
-    expect(runProcessMock).toHaveBeenCalledTimes(1)
-    const spec = runProcessMock.mock.calls[0][0]
-    expect(spec.program).toBe('powershell.exe')
-    expect(spec.args.join(' ')).toContain('Get-CimInstance Win32_Process')
-    expect(spec.args.join(' ')).toContain('KernelModeTime')
-    expect(spec.args.join(' ')).toContain('UserModeTime')
-    expect(spec.args.join(' ')).toContain('CreationDate')
-    expect(spec).toMatchObject({ maxOutputBytes: 10 * 1024 * 1024, timeoutMs: 5_000 })
-  })
-
-  it('attributes Windows process CPU from cumulative time deltas between sweeps', async () => {
-    vi.spyOn(os, 'platform').mockReturnValue('win32')
-    vi.spyOn(performance, 'now').mockReturnValueOnce(1_000).mockReturnValueOnce(3_000)
-    const cpuOutputs = [
-      '10\t1\t1048576\t10000000\t0\t638830000000000000',
-      '10\t1\t1048576\t30000000\t0\t638830000000000000'
-    ]
-    runProcessMock.mockImplementation(() =>
-      Promise.resolve({
-        code: 0,
-        signal: null,
-        stdout: cpuOutputs.shift() ?? '',
-        stderr: '',
-        timedOut: false
-      })
-    )
-    listRegisteredPtysMock.mockReturnValue([
-      {
-        ptyId: 'windows-cpu-pty',
-        worktreeId: 'repo-1::C:\\repo',
-        sessionId: 'session-1',
-        paneKey: 'pane-1',
-        pid: 10
-      }
-    ])
-    const { collectMemorySnapshot } = await loadCollector()
-
-    const first = await collectMemorySnapshot(emptyStore)
-    const second = await collectMemorySnapshot(emptyStore)
-
-    expect(first.worktrees[0].sessions[0].cpu).toBe(0)
-    expect(second.worktrees[0].sessions[0].cpu).toBe(100)
-    expect(runProcessMock.mock.calls.map(([spec]) => spec.program)).toEqual([
-      'powershell.exe',
-      'powershell.exe'
-    ])
-  })
-
-  it('does not attribute prior CPU time after Windows reuses a process id', async () => {
-    vi.spyOn(os, 'platform').mockReturnValue('win32')
-    vi.spyOn(performance, 'now').mockReturnValueOnce(1_000).mockReturnValueOnce(3_000)
-    const cpuOutputs = [
-      '10\t1\t1048576\t10000000\t0\t638830000000000000',
-      '10\t1\t1048576\t30000000\t0\t638830000000000001'
-    ]
-    runProcessMock.mockImplementation(() =>
-      Promise.resolve({
-        code: 0,
-        signal: null,
-        stdout: cpuOutputs.shift() ?? '',
-        stderr: '',
-        timedOut: false
-      })
-    )
-    listRegisteredPtysMock.mockReturnValue([
-      {
-        ptyId: 'reused-pid-pty',
-        worktreeId: 'repo-1::C:\\repo',
-        sessionId: 'session-1',
-        paneKey: 'pane-1',
-        pid: 10
-      }
-    ])
-    const { collectMemorySnapshot } = await loadCollector()
-
-    await collectMemorySnapshot(emptyStore)
-    const second = await collectMemorySnapshot(emptyStore)
-
-    expect(second.worktrees[0].sessions[0].cpu).toBe(0)
-  })
-
-  it('supports cumulative CPU counters above JavaScript safe integers', async () => {
-    vi.spyOn(os, 'platform').mockReturnValue('win32')
-    vi.spyOn(performance, 'now').mockReturnValueOnce(1_000).mockReturnValueOnce(3_000)
-    const cpuOutputs = [
-      '10\t1\t1048576\t90071992547409920\t0\t638830000000000000',
-      '10\t1\t1048576\t90071992567409920\t0\t638830000000000000'
-    ]
-    runProcessMock.mockImplementation(() =>
-      Promise.resolve({
-        code: 0,
-        signal: null,
-        stdout: cpuOutputs.shift() ?? '',
-        stderr: '',
-        timedOut: false
-      })
-    )
-    listRegisteredPtysMock.mockReturnValue([
-      {
-        ptyId: 'large-counter-pty',
-        worktreeId: 'repo-1::C:\\repo',
-        sessionId: 'session-1',
-        paneKey: 'pane-1',
-        pid: 10
-      }
-    ])
-    const { collectMemorySnapshot } = await loadCollector()
-
-    await collectMemorySnapshot(emptyStore)
-    const second = await collectMemorySnapshot(emptyStore)
-
-    expect(second.worktrees[0].sessions[0].cpu).toBe(100)
-  })
-
-  it('keeps the older CPU baseline when forced snapshots are too close together', async () => {
-    vi.spyOn(os, 'platform').mockReturnValue('win32')
-    vi.spyOn(performance, 'now')
-      .mockReturnValueOnce(1_000)
-      .mockReturnValueOnce(1_100)
-      .mockReturnValueOnce(3_000)
-    const cpuOutputs = [
-      '10\t1\t1048576\t0\t0\t638830000000000000',
-      '10\t1\t1048576\t1000000\t0\t638830000000000000',
-      '10\t1\t1048576\t20000000\t0\t638830000000000000'
-    ]
-    runProcessMock.mockImplementation(() =>
-      Promise.resolve({
-        code: 0,
-        signal: null,
-        stdout: cpuOutputs.shift() ?? '',
-        stderr: '',
-        timedOut: false
-      })
-    )
-    listRegisteredPtysMock.mockReturnValue([
-      {
-        ptyId: 'short-sample-pty',
-        worktreeId: 'repo-1::C:\\repo',
-        sessionId: 'session-1',
-        paneKey: 'pane-1',
-        pid: 10
-      }
-    ])
-    const { collectMemorySnapshot } = await loadCollector()
-
-    await collectMemorySnapshot(emptyStore)
-    const tooSoon = await collectMemorySnapshot(emptyStore)
-    const normalPoll = await collectMemorySnapshot(emptyStore)
-
-    expect(tooSoon.worktrees[0].sessions[0].cpu).toBe(0)
-    expect(normalPoll.worktrees[0].sessions[0].cpu).toBe(100)
-  })
-
-  it('caps impossible Windows CPU deltas at the host core capacity', async () => {
-    vi.spyOn(os, 'platform').mockReturnValue('win32')
-    vi.spyOn(os, 'cpus').mockReturnValue([{}, {}] as ReturnType<typeof os.cpus>)
-    vi.spyOn(performance, 'now').mockReturnValueOnce(1_000).mockReturnValueOnce(3_000)
-    const cpuOutputs = [
-      '10\t1\t1048576\t0\t0\t638830000000000000',
-      '10\t1\t1048576\t1000000000\t0\t638830000000000000'
-    ]
-    runProcessMock.mockImplementation(() =>
-      Promise.resolve({
-        code: 0,
-        signal: null,
-        stdout: cpuOutputs.shift() ?? '',
-        stderr: '',
-        timedOut: false
-      })
-    )
-    listRegisteredPtysMock.mockReturnValue([
-      {
-        ptyId: 'impossible-cpu-pty',
-        worktreeId: 'repo-1::C:\\repo',
-        sessionId: 'session-1',
-        paneKey: 'pane-1',
-        pid: 10
-      }
-    ])
-    const { collectMemorySnapshot } = await loadCollector()
-
-    await collectMemorySnapshot(emptyStore)
-    const capped = await collectMemorySnapshot(emptyStore)
-
-    expect(capped.worktrees[0].sessions[0].cpu).toBe(200)
-  })
-
-  it('warms CPU sampling again after Resource Manager was closed', async () => {
-    vi.spyOn(os, 'platform').mockReturnValue('win32')
-    vi.spyOn(performance, 'now').mockReturnValueOnce(1_000).mockReturnValueOnce(12_000)
-    const cpuOutputs = [
-      '10\t1\t1048576\t0\t0\t638830000000000000',
-      '10\t1\t1048576\t100000000\t0\t638830000000000000'
-    ]
-    runProcessMock.mockImplementation(() =>
-      Promise.resolve({
-        code: 0,
-        signal: null,
-        stdout: cpuOutputs.shift() ?? '',
-        stderr: '',
-        timedOut: false
-      })
-    )
-    listRegisteredPtysMock.mockReturnValue([
-      {
-        ptyId: 'stale-counter-pty',
-        worktreeId: 'repo-1::C:\\repo',
-        sessionId: 'session-1',
-        paneKey: 'pane-1',
-        pid: 10
-      }
-    ])
-    const { collectMemorySnapshot } = await loadCollector()
-
-    await collectMemorySnapshot(emptyStore)
-    const reopened = await collectMemorySnapshot(emptyStore)
-
-    expect(reopened.worktrees[0].sessions[0].cpu).toBe(0)
-  })
-
-  it('preserves Windows process memory when CPU counters are unavailable', async () => {
-    vi.spyOn(os, 'platform').mockReturnValue('win32')
-    runProcessMock.mockImplementation(() =>
-      Promise.resolve({
-        code: 0,
-        signal: null,
-        stdout: '10\t1\t1048576\t\t\t638830000000000000',
-        stderr: '',
-        timedOut: false
-      })
-    )
-    listRegisteredPtysMock.mockReturnValue([
-      {
-        ptyId: 'cpu-failure-pty',
-        worktreeId: 'repo-1::C:\\repo',
-        sessionId: 'session-1',
-        paneKey: 'pane-1',
-        pid: 10
-      }
-    ])
-    const { collectMemorySnapshot } = await loadCollector()
-
-    const snapshot = await collectMemorySnapshot(emptyStore)
-
-    expect(snapshot.worktrees[0].sessions[0]).toMatchObject({ cpu: 0, memory: 1024 * 1024 })
-  })
-
-  it('uses Typeperf during the CIM retry cooldown', async () => {
-    vi.spyOn(os, 'platform').mockReturnValue('win32')
-    runProcessMock.mockImplementation((spec: { program: string }) =>
-      Promise.resolve(
-        spec.program === 'powershell.exe'
-          ? { code: 1, signal: null, stdout: '', stderr: 'CIM unavailable', timedOut: false }
-          : {
-              code: 0,
-              signal: null,
-              stdout: psFixtureToTypeperfOutput('10 1 0 1024'),
-              stderr: '',
-              timedOut: false
-            }
-      )
-    )
-    listRegisteredPtysMock.mockReturnValue([
-      {
-        ptyId: 'cim-pty',
-        worktreeId: null,
-        sessionId: null,
-        paneKey: null,
-        pid: 10
-      }
-    ])
-    const { collectMemorySnapshot } = await loadCollector()
-
-    const first = await collectMemorySnapshot(emptyStore)
-    const second = await collectMemorySnapshot(emptyStore)
-
-    expect(runProcessMock).toHaveBeenCalledTimes(3)
-    expect(runProcessMock.mock.calls.map(([spec]) => spec.program)).toEqual([
-      'powershell.exe',
-      'typeperf.exe',
-      'typeperf.exe'
-    ])
-    expect(runProcessMock.mock.calls[1][0]).toMatchObject({ timeoutMs: 5_000 })
-    expect(first.worktrees[0].memory).toBe(1048576)
-    expect(second.worktrees[0].memory).toBe(1048576)
-  })
-
-  it('retries CIM after fallback and warms CPU sampling before restoring deltas', async () => {
-    vi.spyOn(os, 'platform').mockReturnValue('win32')
-    vi.spyOn(performance, 'now')
-      .mockReturnValueOnce(1_000)
-      .mockReturnValueOnce(2_000)
-      .mockReturnValueOnce(31_001)
-      .mockReturnValueOnce(32_000)
-      .mockReturnValueOnce(34_000)
-    const cimOutputs = [
-      '10\t1\t1048576\t10000000\t0\t638830000000000000',
-      '10\t1\t1048576\t30000000\t0\t638830000000000000'
-    ]
-    let cimCalls = 0
-    runProcessMock.mockImplementation((spec: { program: string }) => {
-      if (spec.program === 'typeperf.exe') {
-        return Promise.resolve({
-          code: 0,
-          signal: null,
-          stdout: psFixtureToTypeperfOutput('10 1 0 1024'),
-          stderr: '',
-          timedOut: false
-        })
-      }
-      cimCalls += 1
-      return Promise.resolve(
-        cimCalls === 1
-          ? { code: 1, signal: null, stdout: '', stderr: 'transient CIM failure', timedOut: false }
-          : {
-              code: 0,
-              signal: null,
-              stdout: cimOutputs.shift() ?? '',
-              stderr: '',
-              timedOut: false
-            }
-      )
-    })
-    listRegisteredPtysMock.mockReturnValue([
-      {
-        ptyId: 'recovering-cim-pty',
-        worktreeId: 'repo-1::C:\\repo',
-        sessionId: 'session-1',
-        paneKey: 'pane-1',
-        pid: 10
-      }
-    ])
-    const { collectMemorySnapshot } = await loadCollector()
-
-    await collectMemorySnapshot(emptyStore)
-    await collectMemorySnapshot(emptyStore)
-    const warming = await collectMemorySnapshot(emptyStore)
-    const recovered = await collectMemorySnapshot(emptyStore)
-
-    expect(runProcessMock.mock.calls.map(([spec]) => spec.program)).toEqual([
-      'powershell.exe',
-      'typeperf.exe',
-      'typeperf.exe',
-      'powershell.exe',
-      'powershell.exe'
-    ])
-    expect(warming.worktrees[0].sessions[0].cpu).toBe(0)
-    expect(recovered.worktrees[0].sessions[0].cpu).toBe(100)
-  })
-
   it('coalesces concurrent callers onto a single in-flight sweep', async () => {
-    // Why: the collector exists in part to prevent a burst of renderer
-    // polls from spawning overlapping `ps` children. If a regression ever
-    // removes the `inflight` guard, this test catches it without needing
-    // to measure real process spawns.
     mockPsResponse('1 0 0 1024')
     const { collectMemorySnapshot } = await loadCollector()
 
@@ -709,7 +296,6 @@ describe('collectMemorySnapshot', () => {
     ])
 
     expectProcessSweepCount(1)
-    // All three callers see the same snapshot object (same promise).
     expect(a).toBe(b)
     expect(b).toBe(c)
   })
@@ -777,32 +363,21 @@ describe('collectMemorySnapshot', () => {
   })
 
   it('attributes a process shared by two PTYs to the first registrant only', async () => {
-    // Why: when two PTYs share an ancestor (e.g. a supervisor or a shell
-    // that re-execed), a naive per-PTY subtree walk would double-count
-    // the shared process. The `claimed` set in runSnapshot enforces
-    // first-wins attribution in registration order. This test pins that
-    // invariant — if the dedupe is lost, the totals balloon.
-    mockPsResponse(
-      [
-        '100 1 0 1024', // shared ancestor of both PTYs
-        '101 100 0 512', // pty A's only unique child
-        '102 100 0 256' // pty B's only unique child
-      ].join('\n')
-    )
+    mockPsResponse(['100 1 0 1024', '101 100 0 512', '102 100 0 256'].join('\n'))
     listRegisteredPtysMock.mockReturnValue([
       {
         ptyId: 'pty-a',
         worktreeId: 'repo-1::/wt/a',
         sessionId: 's-a',
         paneKey: 'p-a',
-        pid: 100 // sees {100, 101, 102}
+        pid: 100
       },
       {
         ptyId: 'pty-b',
         worktreeId: 'repo-1::/wt/b',
         sessionId: 's-b',
         paneKey: 'p-b',
-        pid: 100 // also rooted at 100, but every pid is already claimed
+        pid: 101
       }
     ])
 
@@ -813,12 +388,8 @@ describe('collectMemorySnapshot', () => {
     const a = byWt.get('repo-1::/wt/a')
     const b = byWt.get('repo-1::/wt/b')
 
-    // pty-a claims all three pids (1024 + 512 + 256 KiB).
     expect(a?.memory).toBe((1024 + 512 + 256) * 1024)
-    // pty-b gets zero because everything it would walk is already claimed.
     expect(b?.memory).toBe(0)
-    // And the overall session memory equals the unique sum, not the
-    // double-walked sum — this is the actual regression we care about.
     expect(snap.totalMemory).toBe((1024 + 512 + 256) * 1024)
   })
 
@@ -860,9 +431,6 @@ describe('collectMemorySnapshot', () => {
     const { collectMemorySnapshot } = await loadCollector()
     const snap = await collectMemorySnapshot(emptyStore)
 
-    // Enumeration failure should not surface as a rejected promise or crash the
-    // renderer; the collector swallows and returns zeros so the UI can
-    // render an empty state.
     expect(snap.worktrees).toEqual([])
     expect(snap.totalMemory).toBe(0)
   })

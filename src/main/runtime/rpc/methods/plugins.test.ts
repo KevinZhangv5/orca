@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { RpcContext, RpcMethod } from '../core'
+import { eraseRpcMethods, type RpcContext, type RpcMethod } from '../core'
 import type { PluginService } from '../../../plugins/plugin-service'
 import { PLUGIN_METHODS, setPluginServiceForRpc } from './plugins'
 
 const SESSION_TOKEN = 's'.repeat(43)
 
 function method(name: string): RpcMethod {
-  const found = PLUGIN_METHODS.find((entry) => entry.name === name)
+  const found = eraseRpcMethods(PLUGIN_METHODS).find((entry) => entry.name === name)
   if (!found) {
     throw new Error(`missing ${name}`)
   }
@@ -28,7 +28,7 @@ describe('plugin panel serve RPC identity', () => {
 
     expect(
       schema.safeParse({
-        pluginId: 'orca-samples.other',
+        pluginId: 'samples.other',
         unexpected: 'x'.repeat(100_000)
       }).success
     ).toBe(true)
@@ -49,13 +49,13 @@ describe('plugin panel serve RPC identity', () => {
 
     await expect(
       method('plugins.readPanelEntry').handler(
-        { pluginKey: 'orca-samples.demo', panelId: 'dashboard' },
+        { pluginKey: 'samples.demo', panelId: 'dashboard' },
         rpcContext
       )
     ).resolves.toEqual({ html: '<p>panel</p>', sessionToken: SESSION_TOKEN })
     expect(service.panels.open).toHaveBeenCalledWith(
       'runtime:connection-one',
-      'orca-samples.demo',
+      'samples.demo',
       'dashboard'
     )
 

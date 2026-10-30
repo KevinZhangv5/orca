@@ -82,10 +82,14 @@ describe('isFileExplorerLocalOpenBlocked', () => {
     ).toBe(true)
   })
 
-  it('blocks whenever a remote runtime is active', () => {
+  it('blocks paths owned by a paired runtime', () => {
     expect(
       isFileExplorerLocalOpenBlocked(
-        stateWith({ settings: { activeRuntimeEnvironmentId: 'runtime-1' } })
+        stateWith({
+          worktreesByRepo: {
+            'repo-1': [{ id: 'wt-1', repoId: 'repo-1', hostId: 'runtime:runtime-1' }]
+          }
+        })
       )
     ).toBe(true)
   })
@@ -98,7 +102,7 @@ describe('openFileExplorerPathWithSystemDefault', () => {
 
     await openFileExplorerPathWithSystemDefault('/repo/src/index.ts')
 
-    expect(openFilePath).toHaveBeenCalledWith('/repo/src/index.ts')
+    expect(openFilePath).toHaveBeenCalledWith('/repo/src/index.ts', 'local')
     expect(toastErrorMock).not.toHaveBeenCalled()
   })
 

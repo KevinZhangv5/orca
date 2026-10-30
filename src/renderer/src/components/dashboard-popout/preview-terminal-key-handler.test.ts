@@ -31,6 +31,7 @@ describe('preview terminal IME action ownership', () => {
       attachCustomKeyEventHandler: (next: (event: KeyboardEvent) => boolean) => {
         handler = next
       },
+      hasSelection: () => true,
       getSelection: () => 'selected'
     } as unknown as Terminal
     installPreviewTerminalKeyHandler({

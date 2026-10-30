@@ -97,6 +97,7 @@ describe('FileExplorerOpenWithMenu', () => {
     expect(mocks.openInExternalEditor).toHaveBeenCalledWith({
       path: '/repo/a.png',
       command: preview.command,
+      ownerHostId: 'local',
       connectionId: null
     })
   })
