@@ -23,15 +23,15 @@
 
 跑法：`pnpm run test:e2e:local-client-window`（6 个用例，45 秒，全绿）。
 
-| # | 标准 | 结果 | 证据 |
-|---|---|---|---|
-| 1 | 开关 20 次，进程数回到基线 | ✅ | `app.getAppMetrics()` 前后都是 4 |
-| 2 | 开关 20 次，窗口数回到基线 | ✅ | `BrowserWindow.getAllWindows()` 前后都是 1；partition 槽位全部释放 |
-| 3 | 开关 20 次，主进程内存回落 | ✅ | RSS 319 MB → 309 MB（不升反降） |
-| 4 | 渲染进程崩溃后注册表不残留 | ✅ | `forcefullyCrashRenderer()` 后注册表和槽位都归零 |
-| 5 | 关掉所有第二窗口后配对记录仍只有一条 | ✅ | 20 轮后 `local-window` scope 记录数 = 1 |
-| 6 | 全程浏览器配对链接不受影响 | ✅ | token 不变、scope 不变，且链接仍能开出可用的网页客户端 |
-| 7 | 两窗口不同 worktree、各开终端、互不干扰 | ✅ | 两窗口 PTY id 集合无交集；主窗口 active worktree 不动 |
+| #   | 标准                                    | 结果 | 证据                                                               |
+| --- | --------------------------------------- | ---- | ------------------------------------------------------------------ |
+| 1   | 开关 20 次，进程数回到基线              | ✅   | `app.getAppMetrics()` 前后都是 4                                   |
+| 2   | 开关 20 次，窗口数回到基线              | ✅   | `BrowserWindow.getAllWindows()` 前后都是 1；partition 槽位全部释放 |
+| 3   | 开关 20 次，主进程内存回落              | ✅   | RSS 319 MB → 309 MB（不升反降）                                    |
+| 4   | 渲染进程崩溃后注册表不残留              | ✅   | `forcefullyCrashRenderer()` 后注册表和槽位都归零                   |
+| 5   | 关掉所有第二窗口后配对记录仍只有一条    | ✅   | 20 轮后 `local-window` scope 记录数 = 1                            |
+| 6   | 全程浏览器配对链接不受影响              | ✅   | token 不变、scope 不变，且链接仍能开出可用的网页客户端             |
+| 7   | 两窗口不同 worktree、各开终端、互不干扰 | ✅   | 两窗口 PTY id 集合无交集；主窗口 active worktree 不动              |
 
 内存基线取在**第一次开关之后**——首个第二窗口要付一次性成本（Chromium session 创建、客户端 bundle 编译缓存），拿它之前的数当基线会把一次性成本误判成泄漏。
 
@@ -64,9 +64,9 @@ RESULT: outage observed, recovered 1682ms after the QR call
 
 ### 要命：缺了第二窗口没意义
 
-| 缺口 | 现象 | 根因 |
-|---|---|---|
-| **系统通知 + 提示音完全无效** | agent 跑完、需要输入、出错——第二窗口一律不提醒 | `notifications.dispatch` 直接返回 `{delivered:false, reason:'not-supported'}`，`playSound` 返回 `{played:false}`。且第二窗口是 http 远程源，通知权限被窗口的权限策略拒了 |
+| 缺口                               | 现象                                                                                                     | 根因                                                                                                                                                                                                                                            |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **系统通知 + 提示音完全无效**      | agent 跑完、需要输入、出错——第二窗口一律不提醒                                                           | `notifications.dispatch` 直接返回 `{delivered:false, reason:'not-supported'}`，`playSound` 返回 `{played:false}`。且第二窗口是 http 远程源，通知权限被窗口的权限策略拒了                                                                        |
 | **设置独立，且每次开窗重置为默认** | 主题、字号、终端外观、语言、自定义快捷键、agent 默认参数——新窗口全是默认值；在第二窗口改了也不回流主窗口 | 网页客户端的设置存在自己的 localStorage；只有 `experimentalNewWorktreeCardStyle`、`compactWorktreeCards`、`minimax*`、`prBotAuthorOverrides` 等**极少数白名单字段**从主机 `settings.get` 拉取。叠加本轮选的内存 partition（不落盘），关窗即清空 |
 
 第二条有两级修法，成本差很多：
@@ -78,14 +78,14 @@ RESULT: outage observed, recovered 1682ms after the QR call
 
 **初版清单漏了这条。** 漏的原因：扫描脚本看到 `shell` 命名空间 14 个方法"都实现了"就标成完整，没检查实现体——里面 10 个是假的。
 
-| 方法 | 网页版实现 | 后果 |
-|---|---|---|
+| 方法                                    | 网页版实现                   | 后果                   |
+| --------------------------------------- | ---------------------------- | ---------------------- |
 | `openInFileManager`（在 Finder 中显示） | `Promise.resolve({ok:true})` | **假成功**，什么都不做 |
-| `openInExternalEditor` | `Promise.resolve({ok:true})` | **假成功** |
-| `openFilePath`（用系统默认应用打开） | `Promise.resolve(false)` | 失败 |
-| `copyFile` | `Promise.resolve()` | **假成功**，文件没复制 |
-| `openPath` / `openFileUri` | `window.open(本地路径)` | 浏览器拒绝或开空白页 |
-| 6 个 `pick*` | `null` | 选择器全失效 |
+| `openInExternalEditor`                  | `Promise.resolve({ok:true})` | **假成功**             |
+| `openFilePath`（用系统默认应用打开）    | `Promise.resolve(false)`     | 失败                   |
+| `copyFile`                              | `Promise.resolve()`          | **假成功**，文件没复制 |
+| `openPath` / `openFileUri`              | `window.open(本地路径)`      | 浏览器拒绝或开空白页   |
+| 6 个 `pick*`                            | `null`                       | 选择器全失效           |
 
 实际表现不是"假成功"而是"明确报错"——渲染层还有一道 guard 挡在前面：`src/renderer/src/lib/local-path-open-guard.ts` 的 `isLocalPathOpenBlocked()` 只要 `activeRuntimeEnvironmentId` 有值就拦，弹 toast「Opening remote paths in the local OS is not available.」。第二窗口一定有这个值。
 
@@ -97,21 +97,21 @@ RESULT: outage observed, recovered 1682ms after the QR call
 
 ### 烦人：常用，但可以切回主窗口做
 
-| 缺口 | 说明 |
-|---|---|
+| 缺口                                       | 说明                                                                                                                                                                                                 |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 应用菜单 / 托盘 / 菜单加速键只作用于主窗口 | `ui.on*` 共 60+ 个推送通道在网页版全是空退订函数。**注意：渲染层自己的快捷键是正常的**——实测 ⌘T 在第二窗口能新建终端。失效的只有走原生菜单栏的那部分（File/Edit/View 菜单项、⌘, 打开设置、托盘菜单） |
-| 本地文件/图片/音频选择器全部返回 null | `shell.pickAttachment/pickImage/pickAudio/pickDirectory`、`repos.pickFolder/pickFolders`。聊天贴附件、换仓库图标这类操作在第二窗口是死路。（"添加项目"的目录浏览有单独的宿主路由，不受影响） |
-| 文件下载到本地抛异常 | `fs.downloadFile / downloadFolder / saveDownloadedFile` 等 7 个方法直接 throw |
-| AI 生成 commit message / PR 描述 | `git.generateCommitMessage`、`discoverCommitMessageModels`、`generatePullRequestFields` 三个都不可用 |
-| 用量 / 额度面板空白 | `rateLimits` 返回全空 state，Claude/Codex/Gemini 额度和限流状态看不到 |
-| Automations 页面 | `automations` 命名空间整个缺失（16 个方法）。`automation-host-client.ts` 里有一半走了 RPC，但 `AutomationsPage.tsx` 有 7 处直调 `window.api.automations.*`，这些会静默失效 |
-| Plugins 设置页与插件面板 | `plugins` 命名空间缺失（21 个方法）。runtime 侧其实有 6 个 `plugins.*` RPC，但渲染层从不路由过去 |
-| 语音听写 / Voice 设置 | `speech` 命名空间缺失（17 个方法）。runtime 侧有 8 个 `speech.*` RPC，同样没路由 |
-| SSH 目标增删改 / 端口转发管理 | `ssh.addTarget/updateTarget/addPortForward/updatePortForward` 抛异常，`listPortForwards/listDetectedPorts` 返回空。**已有 SSH 连接本身可用** |
-| Jira 少数路径 | 绝大部分已按 target 路由到 `jira.*` RPC；`searchIssues/cancelSearchIssues/lookupIssueSummary/cancelIssueSummary` 走的是本地路径 |
-| 崩溃报告 / 诊断包 / 反馈提交 | `collectBundle`、`uploadBundle`、`feedback.submit`、`copyLatestDiagnostics` 全部不可用 |
-| 更新检查与安装 | `updater` 桌面专属，第二窗口不显示更新状态 |
-| Linux 选区剪贴板（primary selection） | `readSelectionClipboardText` / `writeSelectionClipboardText` 抛异常 |
+| 本地文件/图片/音频选择器全部返回 null      | `shell.pickAttachment/pickImage/pickAudio/pickDirectory`、`repos.pickFolder/pickFolders`。聊天贴附件、换仓库图标这类操作在第二窗口是死路。（"添加项目"的目录浏览有单独的宿主路由，不受影响）         |
+| 文件下载到本地抛异常                       | `fs.downloadFile / downloadFolder / saveDownloadedFile` 等 7 个方法直接 throw                                                                                                                        |
+| AI 生成 commit message / PR 描述           | `git.generateCommitMessage`、`discoverCommitMessageModels`、`generatePullRequestFields` 三个都不可用                                                                                                 |
+| 用量 / 额度面板空白                        | `rateLimits` 返回全空 state，Claude/Codex/Gemini 额度和限流状态看不到                                                                                                                                |
+| Automations 页面                           | `automations` 命名空间整个缺失（16 个方法）。`automation-host-client.ts` 里有一半走了 RPC，但 `AutomationsPage.tsx` 有 7 处直调 `window.api.automations.*`，这些会静默失效                           |
+| Plugins 设置页与插件面板                   | `plugins` 命名空间缺失（21 个方法）。runtime 侧其实有 6 个 `plugins.*` RPC，但渲染层从不路由过去                                                                                                     |
+| 语音听写 / Voice 设置                      | `speech` 命名空间缺失（17 个方法）。runtime 侧有 8 个 `speech.*` RPC，同样没路由                                                                                                                     |
+| SSH 目标增删改 / 端口转发管理              | `ssh.addTarget/updateTarget/addPortForward/updatePortForward` 抛异常，`listPortForwards/listDetectedPorts` 返回空。**已有 SSH 连接本身可用**                                                         |
+| Jira 少数路径                              | 绝大部分已按 target 路由到 `jira.*` RPC；`searchIssues/cancelSearchIssues/lookupIssueSummary/cancelIssueSummary` 走的是本地路径                                                                      |
+| 崩溃报告 / 诊断包 / 反馈提交               | `collectBundle`、`uploadBundle`、`feedback.submit`、`copyLatestDiagnostics` 全部不可用                                                                                                               |
+| 更新检查与安装                             | `updater` 桌面专属，第二窗口不显示更新状态                                                                                                                                                           |
+| Linux 选区剪贴板（primary selection）      | `readSelectionClipboardText` / `writeSelectionClipboardText` 抛异常                                                                                                                                  |
 
 ### 能忍：偏门，第二窗口没有无所谓
 
@@ -136,25 +136,25 @@ RESULT: outage observed, recovered 1682ms after the QR call
 
 ### 新增
 
-| 文件 | 作用 |
-|---|---|
-| `src/main/window/local-client-window.ts` | 正式实现：拿身份 / 开窗口 / partition 槽位分配回收 / 统一清理 |
-| `src/main/window/local-client-window-debug-trigger.ts` | **临时调试入口**，正式菜单项落地后整个文件删掉 |
-| `tests/e2e/local-client-window-lifecycle.spec.ts` | 7 条验收标准的 e2e |
+| 文件                                                   | 作用                                                          |
+| ------------------------------------------------------ | ------------------------------------------------------------- |
+| `src/main/window/local-client-window.ts`               | 正式实现：拿身份 / 开窗口 / partition 槽位分配回收 / 统一清理 |
+| `src/main/window/local-client-window-debug-trigger.ts` | **临时调试入口**，正式菜单项落地后整个文件删掉                |
+| `tests/e2e/local-client-window-lifecycle.spec.ts`      | 7 条验收标准的 e2e                                            |
 
 ### 上游文件
 
-| 文件 | 改了什么 | 行数 |
-|---|---|---|
-| `src/main/runtime/runtime-rpc.ts` | 新增 `createLocalWindowPairingOffer()`；新增一个 unavailable reason；`clientKind` 映射 | +73 / −1 |
-| `src/main/index.ts` | 2 行 import + 装调试入口 + 主窗口关闭时销毁子窗口 | +8 |
-| `src/shared/runtime-types.ts` | `DeviceScope` 加 `'local-window'` | +5 / −1 |
-| `src/renderer/src/web/web-pairing.ts` | 新 scope 走自动保存路径 | +4 / −2 |
-| `src/shared/mobile-relay-pairing-offer.ts` | zod enum 加成员 + relay 互斥 | +2 / −2 |
-| `src/main/runtime/device-registry.ts` | `load()` 保留新 scope（否则会被降级成 mobile） | +2 / −1 |
-| `src/main/runtime/rpc/e2ee-channel.ts` | 局部 scope 字面量改用 `DeviceScope` | +2 / −1 |
-| `src/shared/remote-pairing-verification.ts` | status 形状校验接受新 scope | +2 / −1 |
-| `package.json` | 加一条 e2e 脚本 | +1 |
+| 文件                                        | 改了什么                                                                               | 行数     |
+| ------------------------------------------- | -------------------------------------------------------------------------------------- | -------- |
+| `src/main/runtime/runtime-rpc.ts`           | 新增 `createLocalWindowPairingOffer()`；新增一个 unavailable reason；`clientKind` 映射 | +73 / −1 |
+| `src/main/index.ts`                         | 2 行 import + 装调试入口 + 主窗口关闭时销毁子窗口                                      | +8       |
+| `src/shared/runtime-types.ts`               | `DeviceScope` 加 `'local-window'`                                                      | +5 / −1  |
+| `src/renderer/src/web/web-pairing.ts`       | 新 scope 走自动保存路径                                                                | +4 / −2  |
+| `src/shared/mobile-relay-pairing-offer.ts`  | zod enum 加成员 + relay 互斥                                                           | +2 / −2  |
+| `src/main/runtime/device-registry.ts`       | `load()` 保留新 scope（否则会被降级成 mobile）                                         | +2 / −1  |
+| `src/main/runtime/rpc/e2ee-channel.ts`      | 局部 scope 字面量改用 `DeviceScope`                                                    | +2 / −1  |
+| `src/shared/remote-pairing-verification.ts` | status 形状校验接受新 scope                                                            | +2 / −1  |
+| `package.json`                              | 加一条 e2e 脚本                                                                        | +1       |
 
 **没碰** `register-app-menu.ts` 和 `keybindings.ts`。
 

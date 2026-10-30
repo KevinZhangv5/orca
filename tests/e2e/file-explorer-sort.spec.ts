@@ -29,13 +29,7 @@ test.describe('file explorer sort', () => {
     expect(worktreePath).toBeTruthy()
 
     const listing = await orcaPage.evaluate(
-      async (root) =>
-        (await window.api.fs.readDir({ dirPath: root })) as {
-          name: string
-          isDirectory: boolean
-          mtimeMs?: number
-          birthtimeMs?: number
-        }[],
+      async (root) => window.api.fs.readDir({ dirPath: root }),
       worktreePath!
     )
     expect(listing.length).toBeGreaterThan(0)

@@ -53,6 +53,7 @@ beforeEach(() => {
   mocks.openInExternalEditor.mockReset().mockResolvedValue({ ok: true })
   mocks.openFilePath.mockReset().mockResolvedValue(true)
   mocks.pickApplication.mockReset()
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture replaces only the browser API members exercised by this test.
   ;(globalThis as unknown as { window: { api: unknown } }).window = {
     api: {
       shell: {

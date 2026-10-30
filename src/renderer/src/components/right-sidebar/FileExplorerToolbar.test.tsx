@@ -186,6 +186,7 @@ describe('FileExplorerToolbar', () => {
     const element = makeToolbar({ refresh: makeRefreshState({ handleRefresh: onRefresh }) })
 
     const button = findRefreshButton(element)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
     ;(button.props.onClick as () => void)()
 
     expect(onRefresh).toHaveBeenCalledTimes(1)
@@ -228,6 +229,7 @@ describe('FileExplorerToolbar', () => {
     })
 
     const button = findRefreshButton(element)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
     ;(button.props.onClick as (event: { preventDefault: () => void }) => void)({ preventDefault })
 
     expect(button.props.disabled).toBe(false)
@@ -244,6 +246,7 @@ describe('FileExplorerToolbar', () => {
     })
 
     const button = findCollapseAllButton(element)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
     ;(button.props.onClick as () => void)()
 
     expect(onCollapseAll).toHaveBeenCalledTimes(1)
@@ -270,6 +273,7 @@ describe('FileExplorerToolbar', () => {
     const element = makeToolbar({ canCollapseAll: false, onCollapseAll })
 
     const button = findCollapseAllButton(element)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
     ;(button.props.onClick as (event: { preventDefault: () => void }) => void)({ preventDefault })
 
     expect(preventDefault).toHaveBeenCalledTimes(1)
@@ -282,6 +286,7 @@ describe('FileExplorerToolbar', () => {
 
     const button = findMoreActionsButton(element)
     const menuItem = findGitIgnoredMenuItem(element)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
     ;(menuItem.props.onCheckedChange as () => void)()
 
     expect(onToggleGitIgnoredFiles).toHaveBeenCalledTimes(1)
@@ -294,6 +299,7 @@ describe('FileExplorerToolbar', () => {
     const element = makeToolbar({ onToggleDotfiles, showDotfiles: false })
 
     const menuItem = findDotfilesMenuItem(element)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
     ;(menuItem.props.onCheckedChange as () => void)()
 
     expect(onToggleDotfiles).toHaveBeenCalledTimes(1)

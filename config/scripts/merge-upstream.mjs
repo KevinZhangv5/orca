@@ -183,7 +183,7 @@ export function parseCliArgs(argv) {
     } else if (options.target === undefined) {
       options.target = arg
     } else {
-      throw new Error(`只能指定一个合并目标（已有 "${options.target}"，又收到 "${arg}"）`)
+      throw new Error(`只能指定一个合并目标（已有 "${String(options.target)}"，又收到 "${arg}"）`)
     }
   }
   if (options.landExplicit) {

@@ -19486,6 +19486,42 @@
       }
     },
     "settings": {
+      "TerminalInteraction": {
+        "copyTrimsGutter": "修剪副本上的装订线",
+        "copyTrimsGutterDescription": "将左侧装订线智能体输出绘制在后面，因此复制的文本不会缩进。仅删除每个选定行共享的缩进。",
+        "copyOnSelectDescription": "自动将在终端或聊天中选择的文本复制到剪贴板。"
+      },
+      "terminal": {
+        "clipboard": {
+          "search": {
+            "gutter": "排水沟",
+            "indent": "缩进",
+            "margin": "利润",
+            "leading": "领导",
+            "whitespace": "空白",
+            "spaces": "空间",
+            "copyOnSelectDescription": "在终端或聊天中选择文本后，立即自动将其复制到剪贴板。",
+            "highlight": "高亮",
+            "chat": "聊天"
+          }
+        }
+      },
+      "nativeChat": {
+        "queueFollowUpsTitle": "将后续消息加入队列",
+        "queueFollowUpsCopy": "智能体工作时发送的消息会以卡片形式等待，你可以立即发送、编辑或删除。带图片的消息会立即发送。",
+        "queueFollowUpsToggleLabel": "切换后续消息队列",
+        "inlineVisualsTitle": "内联可视化",
+        "inlineVisualsCopy": "允许智能体在其回复中显示图表、示意图和原型图。适用于新启动的聊天。",
+        "inlineVisualsToggleLabel": "切换内联可视化",
+        "behaviorTitle": "行为",
+        "resumeSearchUpdate": "更新",
+        "resumeSearchRelaunch": "重新启动",
+        "queueSearchQueue": "队列",
+        "queueSearchSteer": "立即发送",
+        "shellEnvSearchVariables": "环境变量",
+        "shellEnvSearchPath": "PATH",
+        "shellEnvSearchProxy": "代理"
+      },
       "openWithApplications": {
         "title": "打开方式应用",
         "description": "从资源管理器注册的应用，以及固定给它们的文件类型。",
@@ -21729,7 +21765,10 @@
       "terminalSplitRight": "向右拆分终端",
       "terminalSplitDown": "向下拆分终端",
       "terminalSwitchInputSource": "切换输入法/语言（原生）",
-      "newAgentTab": "新建 {{agent}} 标签页"
+      "newAgentTab": "新建 {{agent}} 标签页",
+      "fileExplorerOpenWithSystemDefault": "用默认应用打开",
+      "terminalJumpPreviousTurn": "跳转到上一条提问",
+      "terminalJumpNextTurn": "跳转到下一条提问"
     },
     "group": {
       "global": "全局",

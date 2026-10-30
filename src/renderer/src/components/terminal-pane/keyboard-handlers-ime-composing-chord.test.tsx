@@ -67,6 +67,7 @@ function createHarness(): {
   document.body.append(scope)
 
   const wire: string[] = []
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
   const transport = {
     getPtyId: () => 'pty-1',
     sendInput: (data: string) => {
@@ -83,6 +84,7 @@ function createHarness(): {
       getSelection: vi.fn(() => '')
     }
   }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
   const manager = {
     getActivePane: () => pane,
     getPanes: () => [pane]

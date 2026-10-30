@@ -19485,6 +19485,42 @@
       }
     },
     "settings": {
+      "TerminalInteraction": {
+        "copyTrimsGutter": "복사 시 여백 자르기",
+        "copyTrimsGutterDescription": "복사한 텍스트에서 에이전트 출력의 왼쪽 여백을 제거합니다. 선택한 모든 줄에 공통된 들여쓰기만 제거됩니다.",
+        "copyOnSelectDescription": "터미널이나 채팅에서 선택한 내용을 클립보드에 자동으로 복사합니다."
+      },
+      "terminal": {
+        "clipboard": {
+          "search": {
+            "gutter": "여백",
+            "indent": "들여쓰기",
+            "margin": "여유",
+            "leading": "선행",
+            "whitespace": "공백",
+            "spaces": "공백",
+            "copyOnSelectDescription": "터미널이나 채팅에서 텍스트를 선택하는 즉시 자동으로 클립보드에 복사합니다.",
+            "highlight": "강조",
+            "chat": "채팅"
+          }
+        }
+      },
+      "nativeChat": {
+        "queueFollowUpsTitle": "후속 메시지 대기열에 추가",
+        "queueFollowUpsCopy": "Agent가 작업하는 동안 보낸 메시지는 지금 보내기, 편집, 삭제할 수 있는 카드로 대기합니다. 이미지가 포함된 메시지는 바로 전송됩니다.",
+        "queueFollowUpsToggleLabel": "후속 메시지 대기열 전환",
+        "inlineVisualsTitle": "인라인 시각 자료",
+        "inlineVisualsCopy": "에이전트가 답변 안에 차트, 다이어그램, 목업을 표시하도록 합니다. 새로 시작한 채팅에 적용됩니다.",
+        "inlineVisualsToggleLabel": "인라인 시각 자료 전환",
+        "behaviorTitle": "동작",
+        "resumeSearchUpdate": "업데이트",
+        "resumeSearchRelaunch": "다시 시작",
+        "queueSearchQueue": "대기열",
+        "queueSearchSteer": "지금 보내기",
+        "shellEnvSearchVariables": "환경 변수",
+        "shellEnvSearchPath": "PATH",
+        "shellEnvSearchProxy": "프록시"
+      },
       "openWithApplications": {
         "title": "연결 프로그램 앱",
         "description": "파일 탐색기에서 등록한 앱과 고정된 파일 형식입니다.",
@@ -21675,7 +21711,10 @@
       "terminalSplitRight": "터미널 오른쪽으로 분할",
       "terminalSplitDown": "터미널 아래로 분할",
       "terminalSwitchInputSource": "입력 소스/언어 전환(네이티브)",
-      "newAgentTab": "새 {{agent}} 탭"
+      "newAgentTab": "새 {{agent}} 탭",
+      "fileExplorerOpenWithSystemDefault": "기본 앱으로 열기",
+      "terminalJumpPreviousTurn": "이전 프롬프트로 이동",
+      "terminalJumpNextTurn": "다음 프롬프트로 이동"
     },
     "group": {
       "global": "글로벌",

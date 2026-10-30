@@ -3,6 +3,7 @@ import type { Terminal } from '@xterm/xterm'
 import { releaseXtermKeyDownOwnership } from './xterm-ime-keydown-ownership'
 
 function terminalWithCore(core: unknown): Terminal {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
   return { _core: core } as unknown as Terminal
 }
 
@@ -29,6 +30,7 @@ describe('releaseXtermKeyDownOwnership', () => {
   })
 
   it('survives a terminal with no core at all', () => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This widens fixture fields so tests can change their initially empty values.
     expect(() => releaseXtermKeyDownOwnership({} as Terminal)).not.toThrow()
   })
 })

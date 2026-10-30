@@ -18,6 +18,7 @@ const hoverCardContentVariants = cva('', {
   variants: {
     variant: {
       default: 'w-64 p-4',
+      'conversation-outline': 'w-80 p-1',
       'workspace-details':
         'w-[360px] max-w-[calc(100vw-2rem)] max-h-[28rem] overflow-y-auto p-3 text-xs scrollbar-sleek'
     }

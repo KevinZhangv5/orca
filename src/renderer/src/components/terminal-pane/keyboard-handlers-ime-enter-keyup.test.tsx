@@ -46,6 +46,7 @@ function createHarness(options: { staleActivePane?: boolean } = {}): {
   document.body.append(scope)
 
   const sendInput = vi.fn(() => true)
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
   const transport = {
     getPtyId: () => 'pty-1',
     sendInput
@@ -73,6 +74,7 @@ function createHarness(options: { staleActivePane?: boolean } = {}): {
   const setActivePane = vi.fn((paneId: number) => {
     activePane = panes.find((candidate) => candidate.id === paneId) ?? activePane
   })
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
   const manager = {
     getActivePane: () => activePane,
     getPanes: () => panes,

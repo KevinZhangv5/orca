@@ -4,6 +4,7 @@
 分支：`feat/multi-window-local-client`（**代码未提交**）
 状态：**可行性已验证通过，正式化未做**
 相关文档：
+
 - 设计：[`2026-08-20-multi-window-local-client-design.md`](./2026-08-20-multi-window-local-client-design.md)
 - 验证 + 缺口全表：[`2026-08-20-multi-window-local-client-verification.md`](./2026-08-20-multi-window-local-client-verification.md)
 
@@ -36,40 +37,40 @@ SKIP_BUILD=1 pnpm run test:e2e:local-client-window  # 后续
 
 ### 新增文件
 
-| 文件 | 作用 | 性质 |
-|---|---|---|
-| `src/main/window/local-client-window.ts` | 拿配对身份 / 开窗 / partition 槽位分配回收 / 统一清理 | 正式代码 |
-| `src/main/window/local-client-window-debug-trigger.ts` | 临时调试入口（`⌘⌥⇧N` + 两个 `globalThis` 钩子） | **正式入口落地后整个文件删掉** |
-| `tests/e2e/local-client-window-lifecycle.spec.ts` | 7 条验收标准的 e2e，6 个用例 | 正式代码 |
-| `config/scripts/run-local-client-window-e2e.mjs` | e2e 运行脚本（带 `ORCA_E2E_WEB_CLIENT=1`） | 正式代码 |
+| 文件                                                   | 作用                                                  | 性质                           |
+| ------------------------------------------------------ | ----------------------------------------------------- | ------------------------------ |
+| `src/main/window/local-client-window.ts`               | 拿配对身份 / 开窗 / partition 槽位分配回收 / 统一清理 | 正式代码                       |
+| `src/main/window/local-client-window-debug-trigger.ts` | 临时调试入口（`⌘⌥⇧N` + 两个 `globalThis` 钩子）       | **正式入口落地后整个文件删掉** |
+| `tests/e2e/local-client-window-lifecycle.spec.ts`      | 7 条验收标准的 e2e，6 个用例                          | 正式代码                       |
+| `config/scripts/run-local-client-window-e2e.mjs`       | e2e 运行脚本（带 `ORCA_E2E_WEB_CLIENT=1`）            | 正式代码                       |
 
 ### 改过的上游文件（共 +100 / −10 行）
 
-| 文件 | 改了什么 |
-|---|---|
-| `src/main/runtime/runtime-rpc.ts` | 新增 `createLocalWindowPairingOffer()`；新增 `web_client_unavailable` reason；`clientKind` 映射 local-window→runtime |
-| `src/main/index.ts` | 2 行 import + 装调试入口 + 主窗口 `closed` 时销毁全部子窗口 |
-| `src/shared/runtime-types.ts` | `DeviceScope` 加 `'local-window'` |
-| `src/renderer/src/web/web-pairing.ts` | 新 scope 走自动保存路径 + 解析白名单 |
-| `src/shared/mobile-relay-pairing-offer.ts` | zod enum 加成员 + relay 互斥判断 |
-| `src/main/runtime/device-registry.ts` | `load()` 保留新 scope |
-| `src/main/runtime/rpc/e2ee-channel.ts` | 局部 scope 字面量改用 `DeviceScope` |
-| `src/shared/remote-pairing-verification.ts` | status 形状校验接受新 scope |
-| `package.json` | 加一条 e2e 脚本 |
+| 文件                                        | 改了什么                                                                                                             |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `src/main/runtime/runtime-rpc.ts`           | 新增 `createLocalWindowPairingOffer()`；新增 `web_client_unavailable` reason；`clientKind` 映射 local-window→runtime |
+| `src/main/index.ts`                         | 2 行 import + 装调试入口 + 主窗口 `closed` 时销毁全部子窗口                                                          |
+| `src/shared/runtime-types.ts`               | `DeviceScope` 加 `'local-window'`                                                                                    |
+| `src/renderer/src/web/web-pairing.ts`       | 新 scope 走自动保存路径 + 解析白名单                                                                                 |
+| `src/shared/mobile-relay-pairing-offer.ts`  | zod enum 加成员 + relay 互斥判断                                                                                     |
+| `src/main/runtime/device-registry.ts`       | `load()` 保留新 scope                                                                                                |
+| `src/main/runtime/rpc/e2ee-channel.ts`      | 局部 scope 字面量改用 `DeviceScope`                                                                                  |
+| `src/shared/remote-pairing-verification.ts` | status 形状校验接受新 scope                                                                                          |
+| `package.json`                              | 加一条 e2e 脚本                                                                                                      |
 
 **没碰** `register-app-menu.ts` 和 `keybindings.ts`。
 
 ### 验收结果（6 用例 45 秒全绿）
 
-| # | 标准 | 结果 |
-|---|---|---|
-| 1 | 开关 20 次进程数回基线 | ✅ 4 → 4 |
-| 2 | 窗口数回基线 | ✅ 1 → 1，partition 槽位全释放 |
-| 3 | 主进程内存回落 | ✅ RSS 319 MB → 309 MB |
-| 4 | 崩溃后注册表不残留 | ✅ |
-| 5 | 配对记录不累积 | ✅ 20 轮后仍 1 条 |
-| 6 | 浏览器配对链接不受影响 | ✅ token/scope 不变，链接仍可用 |
-| 7 | 两窗口不同 worktree + 各自终端 | ✅ PTY id 无交集 |
+| #   | 标准                           | 结果                            |
+| --- | ------------------------------ | ------------------------------- |
+| 1   | 开关 20 次进程数回基线         | ✅ 4 → 4                        |
+| 2   | 窗口数回基线                   | ✅ 1 → 1，partition 槽位全释放  |
+| 3   | 主进程内存回落                 | ✅ RSS 319 MB → 309 MB          |
+| 4   | 崩溃后注册表不残留             | ✅                              |
+| 5   | 配对记录不累积                 | ✅ 20 轮后仍 1 条               |
+| 6   | 浏览器配对链接不受影响         | ✅ token/scope 不变，链接仍可用 |
+| 7   | 两窗口不同 worktree + 各自终端 | ✅ PTY id 无交集                |
 
 **手机二维码风险已实测**（E2E 测不出来，见坑 4）：重绑真的发生（`127.0.0.1:6769` → `0.0.0.0:6769`），连接真的断（278 次采样中 3 次失败），**1.7 秒后自动恢复**，不需要刷新。结论：可接受的闪断。
 
@@ -87,12 +88,12 @@ SKIP_BUILD=1 pnpm run test:e2e:local-client-window  # 后续
 
 缺口因此分四类，修复代价天差地别：
 
-| 类型 | 断在哪 | 怎么修 | 代价 |
-|---|---|---|---|
-| **甲** | 口子有，网页版没用 | 改 `web-preload-api.ts` 几十行 | 小 |
-| **乙** | 口子没有，主进程会做 | 加 RPC 方法 + 网页版调用 | 中 |
-| **丙** | 网页天生做不到且无法代劳 | 基本没法修 | — |
-| **丁** | 本来就不该在第二窗口有 | 不用修 | — |
+| 类型   | 断在哪                   | 怎么修                         | 代价 |
+| ------ | ------------------------ | ------------------------------ | ---- |
+| **甲** | 口子有，网页版没用       | 改 `web-preload-api.ts` 几十行 | 小   |
+| **乙** | 口子没有，主进程会做     | 加 RPC 方法 + 网页版调用       | 中   |
+| **丙** | 网页天生做不到且无法代劳 | 基本没法修                     | —    |
+| **丁** | 本来就不该在第二窗口有   | 不用修                         | —    |
 
 **真正的成本不是技术难度，是合并债。** 这是 fork，改动落在上游文件里，以后每次合上游都可能冲突（见 `docs/reference/upstream-release-tag-lineage.md`）。所以"能不能改"技术上答案几乎都是能，真问题是"值不值得为它欠一笔合并债"。
 
@@ -111,43 +112,43 @@ SKIP_BUILD=1 pnpm run test:e2e:local-client-window  # 后续
 `旧#` = 首次汇报时用的编号，用户是按那套编号拍的板。
 `类型` 见第 2 节：甲=口子现成改网页版 / 乙=要加口子 / 丙=改不了 / 丁=本来就不该有。
 
-| 旧# | 缺口 | 档 | 类型 | **做吗** | 落到哪 |
-|---|---|---|---|---|---|
-| — | 用量额度面板全空 | 烦人 | 乙 | ✅ **做** | P0-1 |
-| — | 文件管理：Finder 显示 / 默认应用打开 / 外部编辑器 / 复制文件 | **要命** | 甲+乙 | ✅ **做** | P0-2 |
-| — | 正式入口：菜单项 + `⌘⌥N` + 删临时调试入口 | — | — | ✅ **做** | P1 |
-| — | 系统通知 + 提示音 | **要命** | 甲 | ⏳ **待定** | P2 |
-| — | 设置不共享 + 每次开窗重置 | **要命** | 甲 | ⏳ **待定** | P2 |
-| 4 | 选文件 / 选图片 / 选音频（贴附件、换项目图标） | 烦人 | 乙 | ⏳ **待定** | P2 |
-| 5 | 文件下载到本地 | 烦人 | 乙 | ⏳ **待定** | P2 |
-| 3 | 原生菜单栏 / 托盘只作用主窗口 | 烦人 | 乙+丙 | ❌ 不做 | 渲染层快捷键正常，够用 |
-| 6 | AI 生成 commit message / PR 描述 | 烦人 | 甲 | ❌ 不做 | 口子现成，用户不需要 |
-| 8 | Automations 页面 | 烦人 | 甲+乙 | ❌ 不做 | |
-| 9 | Plugins 设置页与插件市场 | 烦人 | 甲+乙 | ❌ 不做 | |
-| 10 | 语音听写 | 烦人 | 甲 | ❌ 不做 | |
-| 11 | SSH 目标增删改 / 端口转发管理 | 烦人 | 乙 | ❌ 不做 | 已有 SSH 连接本身可用 |
-| 12 | 崩溃报告 / 诊断包 / 反馈提交 | 烦人 | 乙 | ❌ 不做 | |
-| 13 | 更新检查与安装 | 烦人 | 丁 | ❌ 不做 | 更新是整个 app 的事 |
-| 14 | Linux 选区剪贴板 | 烦人 | 乙 | ❌ 不做 | |
-| — | 仪表盘弹出窗 + 终端预览 | 能忍 | 丁 | ❌ 不做 | 主窗口伴生窗口，主窗口里照常可用 |
-| — | Mobile Emulator 标签页 | 能忍 | 丁 | ❌ 不做 | 网页版本来就隐藏入口 |
-| — | 浏览器 Grab / 选区截图 / hover 提取 / DevTools / Cookie 导入 | 能忍 | **丙** | ❌ 不做 | **真改不了**。浏览器标签页本身可用 |
-| — | Ephemeral VM | 能忍 | 乙 | ❌ 不做 | |
-| — | 宠物 / 稀疏检出预设 / 工作区清理 / 磁盘占用 | 能忍 | 乙 | ❌ 不做 | |
-| — | Bitbucket 连接 / notebook Python cell / 本地端口标签 | 能忍 | 乙 | ❌ 不做 | |
-| — | agentTrust 预信任 | 能忍 | 乙 | ❌ 不做 | 退化成 agent 自己弹信任提示，手动按一下 |
-| — | CLI 安装 / Windows 防火墙 / macOS TCC 提示 | 能忍 | 丁 | ❌ 不做 | 一次性机器级设置 |
-| — | 本地日志 tail / 本地 PTY spawn | 能忍 | 丁 | ❌ 不做 | 终端走 runtime，不受影响 |
+| 旧# | 缺口                                                         | 档       | 类型   | **做吗**    | 落到哪                                  |
+| --- | ------------------------------------------------------------ | -------- | ------ | ----------- | --------------------------------------- |
+| —   | 用量额度面板全空                                             | 烦人     | 乙     | ✅ **做**   | P0-1                                    |
+| —   | 文件管理：Finder 显示 / 默认应用打开 / 外部编辑器 / 复制文件 | **要命** | 甲+乙  | ✅ **做**   | P0-2                                    |
+| —   | 正式入口：菜单项 + `⌘⌥N` + 删临时调试入口                    | —        | —      | ✅ **做**   | P1                                      |
+| —   | 系统通知 + 提示音                                            | **要命** | 甲     | ⏳ **待定** | P2                                      |
+| —   | 设置不共享 + 每次开窗重置                                    | **要命** | 甲     | ⏳ **待定** | P2                                      |
+| 4   | 选文件 / 选图片 / 选音频（贴附件、换项目图标）               | 烦人     | 乙     | ⏳ **待定** | P2                                      |
+| 5   | 文件下载到本地                                               | 烦人     | 乙     | ⏳ **待定** | P2                                      |
+| 3   | 原生菜单栏 / 托盘只作用主窗口                                | 烦人     | 乙+丙  | ❌ 不做     | 渲染层快捷键正常，够用                  |
+| 6   | AI 生成 commit message / PR 描述                             | 烦人     | 甲     | ❌ 不做     | 口子现成，用户不需要                    |
+| 8   | Automations 页面                                             | 烦人     | 甲+乙  | ❌ 不做     |                                         |
+| 9   | Plugins 设置页与插件市场                                     | 烦人     | 甲+乙  | ❌ 不做     |                                         |
+| 10  | 语音听写                                                     | 烦人     | 甲     | ❌ 不做     |                                         |
+| 11  | SSH 目标增删改 / 端口转发管理                                | 烦人     | 乙     | ❌ 不做     | 已有 SSH 连接本身可用                   |
+| 12  | 崩溃报告 / 诊断包 / 反馈提交                                 | 烦人     | 乙     | ❌ 不做     |                                         |
+| 13  | 更新检查与安装                                               | 烦人     | 丁     | ❌ 不做     | 更新是整个 app 的事                     |
+| 14  | Linux 选区剪贴板                                             | 烦人     | 乙     | ❌ 不做     |                                         |
+| —   | 仪表盘弹出窗 + 终端预览                                      | 能忍     | 丁     | ❌ 不做     | 主窗口伴生窗口，主窗口里照常可用        |
+| —   | Mobile Emulator 标签页                                       | 能忍     | 丁     | ❌ 不做     | 网页版本来就隐藏入口                    |
+| —   | 浏览器 Grab / 选区截图 / hover 提取 / DevTools / Cookie 导入 | 能忍     | **丙** | ❌ 不做     | **真改不了**。浏览器标签页本身可用      |
+| —   | Ephemeral VM                                                 | 能忍     | 乙     | ❌ 不做     |                                         |
+| —   | 宠物 / 稀疏检出预设 / 工作区清理 / 磁盘占用                  | 能忍     | 乙     | ❌ 不做     |                                         |
+| —   | Bitbucket 连接 / notebook Python cell / 本地端口标签         | 能忍     | 乙     | ❌ 不做     |                                         |
+| —   | agentTrust 预信任                                            | 能忍     | 乙     | ❌ 不做     | 退化成 agent 自己弹信任提示，手动按一下 |
+| —   | CLI 安装 / Windows 防火墙 / macOS TCC 提示                   | 能忍     | 丁     | ❌ 不做     | 一次性机器级设置                        |
+| —   | 本地日志 tail / 本地 PTY spawn                               | 能忍     | 丁     | ❌ 不做     | 终端走 runtime，不受影响                |
 
 ### 工程决策（非缺口）
 
-| 决策 | 结论 | 状态 |
-|---|---|---|
-| 正式快捷键 | `⌘⌥N` / `Ctrl+Alt+N` | 已定案，未实现（`⌘N`、`⌘⇧N` 被 `workspace.create` 占用，见 `keybindings.ts:267`） |
-| 生命周期 | 主窗口关闭 → 所有第二窗口一起关 | 已实现 |
-| 配对身份 | 专属 `local-window` scope，永久复用一条记录，`reach: 'this-computer'` | 已实现 |
-| 窗口数量上限 | 不设 | 已定 |
-| 记住上次 worktree | 不做，新窗口开出来是空白 | 已定（若采纳 P2 的设置半步方案会与之冲突，需重拍） |
+| 决策              | 结论                                                                  | 状态                                                                              |
+| ----------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 正式快捷键        | `⌘⌥N` / `Ctrl+Alt+N`                                                  | 已定案，未实现（`⌘N`、`⌘⇧N` 被 `workspace.create` 占用，见 `keybindings.ts:267`） |
+| 生命周期          | 主窗口关闭 → 所有第二窗口一起关                                       | 已实现                                                                            |
+| 配对身份          | 专属 `local-window` scope，永久复用一条记录，`reach: 'this-computer'` | 已实现                                                                            |
+| 窗口数量上限      | 不设                                                                  | 已定                                                                              |
+| 记住上次 worktree | 不做，新窗口开出来是空白                                              | 已定（若采纳 P2 的设置半步方案会与之冲突，需重拍）                                |
 
 ---
 
@@ -160,6 +161,7 @@ SKIP_BUILD=1 pnpm run test:e2e:local-client-window  # 后续
 **类型**：乙。主进程有 `RateLimitService`，但没开 RPC 口子。
 
 **做法**：
+
 1. `RateLimitService.getState()` 是同步的，现成。加一个 `rateLimits.get` RPC 方法拿快照——这一步最小，先做这个就能看到数
 2. 要实时更新，再加 `rateLimits.subscribe` 流式方法。**照抄 `accounts.subscribe`**（`src/main/runtime/rpc/methods/accounts.ts:179`），那是最接近的模板：`defineStreamingMethod` + `registerSubscriptionCleanup(subscriptionId, ..., connectionId)`
 3. 网页版 `createRateLimitsApi` 接上
@@ -176,14 +178,14 @@ SKIP_BUILD=1 pnpm run test:e2e:local-client-window  # 后续
 
 **现状**（`web-preload-api.ts:3214` `createShellApi`）：
 
-| 方法 | 网页版实现 | 后果 |
-|---|---|---|
-| `openInFileManager`（在 Finder 中显示） | `Promise.resolve({ok:true})` | **假成功**，什么都不做，UI 不报错 |
-| `openInExternalEditor`（在外部编辑器打开） | `Promise.resolve({ok:true})` | **假成功** |
-| `openFilePath`（用系统默认应用打开） | `Promise.resolve(false)` | 失败 |
-| `copyFile` | `Promise.resolve()` | **假成功**，文件没复制 |
-| `openPath` / `openFileUri` | `window.open(本地路径)` | 浏览器拒绝或开空白页 |
-| `pickApplication` / `pickAttachment` / `pickImage` / `pickRepoIconImage` / `pickAudio` / `pickDirectory` | `null` | 选择器全失效 |
+| 方法                                                                                                     | 网页版实现                   | 后果                              |
+| -------------------------------------------------------------------------------------------------------- | ---------------------------- | --------------------------------- |
+| `openInFileManager`（在 Finder 中显示）                                                                  | `Promise.resolve({ok:true})` | **假成功**，什么都不做，UI 不报错 |
+| `openInExternalEditor`（在外部编辑器打开）                                                               | `Promise.resolve({ok:true})` | **假成功**                        |
+| `openFilePath`（用系统默认应用打开）                                                                     | `Promise.resolve(false)`     | 失败                              |
+| `copyFile`                                                                                               | `Promise.resolve()`          | **假成功**，文件没复制            |
+| `openPath` / `openFileUri`                                                                               | `window.open(本地路径)`      | 浏览器拒绝或开空白页              |
+| `pickApplication` / `pickAttachment` / `pickImage` / `pickRepoIconImage` / `pickAudio` / `pickDirectory` | `null`                       | 选择器全失效                      |
 
 **但实际表现不是"假成功"，是"明确报错"**——因为渲染层还有一道 guard：
 
@@ -192,6 +194,7 @@ SKIP_BUILD=1 pnpm run test:e2e:local-client-window  # 后续
 这道 guard 本身是**对的**（真·远程浏览器不该在本地打开远程主机的路径），对第二窗口是**误伤**。
 
 **受影响的 UI 入口**：
+
 - `src/renderer/src/components/right-sidebar/file-explorer-system-open.ts` — 文件浏览器右键"用默认应用打开"（**这个是 fork 自己加的**，commit `10285c13d9`，只在 `fork/feat/file-explorer-open-with-system-default` 上）
 - `src/renderer/src/components/terminal-pane/terminal-file-open-routing.ts` — 终端里 Shift+点文件链接（上游 PR #3525）
 - `src/renderer/src/components/sidebar/WorktreeOpenInMenu.tsx` — 工作区"打开方式"菜单
@@ -228,6 +231,7 @@ if (hasActiveRuntime(store)) {
 ### P2 待用户拍板
 
 **通知（甲类，性价比很高）**
+
 - 口子现成：`notifications.subscribe` / `getMissedSince` / `unsubscribe`（`src/main/runtime/rpc/methods/notifications.ts`）
 - 抄手机端：`mobile/src/notifications/mobile-notifications.ts`
 - 网页版收到后用浏览器 `Notification` API 弹出
@@ -235,6 +239,7 @@ if (hasActiveRuntime(store)) {
 - 提示音：建议让主进程代播（同一台机器，用户一样听得到），比把音频文件送到网页省事
 
 **设置同步**
+
 - 半步：`local-client-window.ts` 的 partition 从 `orca-window-N` 改成 `persist:orca-window-N`（**1 行，我们自己的文件，零合并债**）。效果：设置在关窗后留住，不再每次重置；仍不与主窗口同步。**副作用**：和"新窗口开出来是空白"这条决策冲突，要重新拍板
 - 整步：扩 `getRuntimeBackedStoredSettings()`（`web-preload-api.ts:3802`）的白名单。现在只拉 5 个字段（`experimentalNewWorktreeCardStyle`、`compactWorktreeCards`、`minimaxGroupId`、`minimaxUsageModels`、`prBotAuthorOverrides`）。要挑出**不该**同步的（`activeRuntimeEnvironmentId` 已经被显式删了，别再加回去）
 - 自定义快捷键存在另一个 localStorage key（`KEYBINDINGS_STORAGE_KEY`），要单独做

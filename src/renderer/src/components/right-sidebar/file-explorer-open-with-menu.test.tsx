@@ -21,13 +21,18 @@ const mocks = vi.hoisted(() => ({
   state: {
     keybindings: {},
     settings: {
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This widens fixture fields so tests can change their initially empty values.
       activeRuntimeEnvironmentId: null as string | null,
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This widens fixture fields so tests can change their initially empty values.
       openWithApplications: [] as OpenWithApplication[],
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This widens fixture fields so tests can change their initially empty values.
       openWithDefaults: {} as Record<string, string>,
       openInApplications: [{ id: 'vscode', label: 'VS Code', command: 'code' }]
     },
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This widens fixture fields so tests can change their initially empty values.
     repos: [{ id: 'repo-1', connectionId: null as string | null }],
     worktreesByRepo: { 'repo-1': [{ id: 'wt-1', repoId: 'repo-1' }] },
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
     activeWorktreeId: 'wt-1' as string | null,
     updateSettings: vi.fn()
   }
@@ -68,6 +73,7 @@ beforeEach(() => {
     openInApplications: [{ id: 'vscode', label: 'VS Code', command: 'code' }]
   }
   mocks.state.updateSettings = mocks.updateSettings
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture replaces only the browser API members exercised by this test.
   ;(globalThis as unknown as { window: { api: unknown } }).window.api = {
     shell: {
       openInExternalEditor: mocks.openInExternalEditor,

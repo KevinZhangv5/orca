@@ -56,6 +56,7 @@ const LEAF_ID = '11111111-2222-4333-8444-555555555555'
 const OTHER_LEAF_ID = '99999999-8888-4777-8666-555555555555'
 
 function createTerminal(lines: readonly string[]): Terminal {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
   return {
     rows: 2,
     buffer: {

@@ -114,6 +114,7 @@ function buildFakeTree(
 }
 
 function buildFakeSelection(): ReturnType<typeof useFileExplorerSelection> {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
   return {
     selectedPath: null,
     selectedPaths: new Set<string>(),
@@ -129,6 +130,7 @@ describe('useFileExplorerTreePaneState glue', () => {
   it('passes the tree statPath through to useFileExplorerHandlers by identity', () => {
     const statPathSpy = vi.fn(async () => ({ isDirectory: true, escapesWorktree: false }))
     const tree = buildFakeTree(statPathSpy)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture replaces only the browser API members exercised by this test.
     ;(window as unknown as { api: { fs: { authorizeExternalPath: () => Promise<void> } } }).api = {
       fs: { authorizeExternalPath: vi.fn() }
     }

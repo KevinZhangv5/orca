@@ -11,6 +11,7 @@ const preview: OpenWithApplication = {
 }
 
 function settingsWith(overrides: Partial<GlobalSettings>): GlobalSettings {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Normalization reads only the settings keys supplied by this fixture.
   return {
     openWithApplications: [preview],
     openWithDefaults: {},

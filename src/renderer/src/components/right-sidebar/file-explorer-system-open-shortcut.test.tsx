@@ -14,10 +14,14 @@ const mocks = vi.hoisted(() => ({
     rightSidebarOpen: true,
     rightSidebarTab: 'explorer',
     rightSidebarExplorerView: 'files',
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This widens fixture fields so tests can change their initially empty values.
     keybindings: {} as Record<string, string[]>,
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This widens fixture fields so tests can change their initially empty values.
     settings: { activeRuntimeEnvironmentId: null as string | null },
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This widens fixture fields so tests can change their initially empty values.
     repos: [{ id: 'repo-1', connectionId: null as string | null }],
     worktreesByRepo: { 'repo-1': [{ id: 'wt-1', repoId: 'repo-1' }] },
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
     activeWorktreeId: 'wt-1' as string | null
   }
 }))
@@ -81,7 +85,8 @@ beforeEach(() => {
   mocks.writeClipboardText.mockReset()
   mocks.state.keybindings = {}
   mocks.state.settings = { activeRuntimeEnvironmentId: null }
-  ;(
+  ;// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture replaces only the browser API members exercised by this test.
+  (
     globalThis as unknown as {
       window: {
         api: {

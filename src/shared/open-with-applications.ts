@@ -77,15 +77,17 @@ export function normalizeOpenWithApplications(value: unknown): OpenWithApplicati
     if (!row || typeof row !== 'object') {
       continue
     }
-    const command = normalizeToken((row as { command?: unknown }).command)
+    const command = normalizeToken('command' in row ? row.command : undefined)
     // Why: an entry adopted from the workspace "Open in" list has a command but
     // no bundle path, and it still has to survive normalization or the rule
     // pinned to it gets dropped on the next load.
-    const applicationPath = normalizeToken((row as { applicationPath?: unknown }).applicationPath)
+    const applicationPath = normalizeToken(
+      'applicationPath' in row ? row.applicationPath : undefined
+    )
     if (!command) {
       continue
     }
-    const rawId = normalizeToken((row as { id?: unknown }).id)
+    const rawId = normalizeToken('id' in row ? row.id : undefined)
     const id = rawId && !seenIds.has(rawId) ? rawId : `open-with-${index + 1}`
     if (seenIds.has(id)) {
       continue
@@ -94,7 +96,8 @@ export function normalizeOpenWithApplications(value: unknown): OpenWithApplicati
     normalized.push({
       id,
       label:
-        normalizeToken((row as { label?: unknown }).label) || deriveOpenWithLabel(applicationPath),
+        normalizeToken('label' in row ? row.label : undefined) ||
+        deriveOpenWithLabel(applicationPath),
       command,
       applicationPath
     })
@@ -112,7 +115,7 @@ export function normalizeOpenWithDefaults(
   }
   const knownIds = new Set(applications.map((application) => application.id))
   const normalized: Record<string, string> = {}
-  for (const [rawKey, rawId] of Object.entries(value as Record<string, unknown>)) {
+  for (const [rawKey, rawId] of Object.entries(value)) {
     const key = normalizeToken(rawKey).toLowerCase()
     const id = normalizeToken(rawId)
     if (!key.startsWith('.') || key.length < 2 || !knownIds.has(id)) {

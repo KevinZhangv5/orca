@@ -9,11 +9,15 @@ const mocks = vi.hoisted(() => ({
   openFilePath: vi.fn(),
   openInFileManager: vi.fn(),
   state: {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This widens fixture fields so tests can change their initially empty values.
     settings: { activeRuntimeEnvironmentId: null as string | null },
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This widens fixture fields so tests can change their initially empty values.
     repos: [{ id: 'repo-1', connectionId: null as string | null }],
     worktreesByRepo: {
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This widens fixture fields so tests can change their initially empty values.
       'repo-1': [{ id: 'wt-1', repoId: 'repo-1', runtimeOwnerEnvironmentId: null as string | null }]
     },
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
     activeWorktreeId: 'wt-1' as string | null,
     keybindings: {},
     openMarkdownPreview: vi.fn()
@@ -85,7 +89,8 @@ beforeEach(() => {
   mocks.openInFileManager.mockReset().mockResolvedValue({ ok: true })
   mocks.state.settings = { activeRuntimeEnvironmentId: null }
   mocks.state.repos = [{ id: 'repo-1', connectionId: null }]
-  ;(
+  ;// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture replaces only the browser API members exercised by this test.
+  (
     globalThis as unknown as {
       window: {
         api: {

@@ -41,8 +41,13 @@ import type { Terminal } from '@xterm/xterm'
  * `_inputEvent` learns the composition-less IME commit.
  */
 export function releaseXtermKeyDownOwnership(terminal: Terminal): void {
-  const core = (terminal as unknown as { _core?: { _keyDownSeen?: unknown } })._core
-  if (core && typeof core._keyDownSeen === 'boolean') {
+  const core = '_core' in terminal ? terminal._core : null
+  if (
+    core &&
+    typeof core === 'object' &&
+    '_keyDownSeen' in core &&
+    typeof core._keyDownSeen === 'boolean'
+  ) {
     core._keyDownSeen = false
   }
 }

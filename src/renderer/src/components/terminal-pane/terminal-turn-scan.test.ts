@@ -11,6 +11,7 @@ import {
 
 function createTerminal(lines: readonly (string | undefined)[], rows: number): Terminal {
   const baseY = Math.max(0, lines.length - rows)
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
   return {
     rows,
     buffer: {

@@ -10,10 +10,10 @@ Monitoring) to the bundle's **designated requirement**, not its path or bundle I
 An unsigned or ad-hoc build produces a requirement that cannot serve as a stable
 identity:
 
-| Bundle | Before | Designated requirement |
-| --- | --- | --- |
-| `Orca.app` | linker-signed ad-hoc | `Identifier=Electron`, `Info.plist=not bound`, `Sealed Resources=none` |
-| `Orca Computer Use.app` | ad-hoc | `cdhash H"16f2…" or cdhash H"80b4…"` |
+| Bundle                  | Before               | Designated requirement                                                 |
+| ----------------------- | -------------------- | ---------------------------------------------------------------------- |
+| `Orca.app`              | linker-signed ad-hoc | `Identifier=Electron`, `Info.plist=not bound`, `Sealed Resources=none` |
+| `Orca Computer Use.app` | ad-hoc               | `cdhash H"16f2…" or cdhash H"80b4…"`                                   |
 
 Two distinct failures follow:
 
@@ -63,7 +63,7 @@ recorded against a previous ad-hoc cdhash survive re-signing without matching it
   `Contents/Resources`, so it silently skips `Orca Computer Use.app` — the one
   bundle whose identity matters most here. `NESTED_SIGN_TARGETS` in
   [`sign-mac-local-build.mjs`](../../config/scripts/sign-mac-local-build.mjs)
-  covers it, and it must be signed *before* the outer bundle seals its resources.
+  covers it, and it must be signed _before_ the outer bundle seals its resources.
 - **Do not reuse this on the release path.** `resolveLocalMacCodesignIdentity()`
   returns `null` when `isMacRelease` is set, so a release build still fails on a
   missing Apple identity instead of quietly shipping a self-signed artifact.

@@ -22,7 +22,7 @@ the three-way merge base back to an older common ancestor, so **everything
 `v1.4.183` introduced looks, to Git, like a change this fork made locally.**
 
 The merge itself is fine — the base is computed correctly and the merge always
-completes. What breaks is *judgement*, in two places:
+completes. What breaks is _judgement_, in two places:
 
 ### 1. Git's clean auto-merge can still be wrong
 
@@ -37,18 +37,18 @@ never looks there.
 **Guard:** `merge-upstream.mjs` runs `pnpm exec oxlint` once the tree is
 conflict-free and refuses to commit while it fails; the report goes into the next
 round's brief. `oxlint` reports redeclarations as errors, in seconds. It
-deliberately does *not* run `pnpm run lint`, whose seven further gates carry
+deliberately does _not_ run `pnpm run lint`, whose seven further gates carry
 pre-existing warnings that would keep the check permanently red.
 
 ### 2. "We have it, they don't" is ambiguous
 
 Facing an add/add hunk, three cases look identical:
 
-| Case | Correct handling |
-|---|---|
-| This fork wrote it | keep |
+| Case                                       | Correct handling                                      |
+| ------------------------------------------ | ----------------------------------------------------- |
+| This fork wrote it                         | keep                                                  |
 | It came from another upstream release line | usually keep, then check its references still resolve |
-| Upstream deleted it on purpose | follow the delete |
+| Upstream deleted it on purpose             | follow the delete                                     |
 
 **Guard:** `describeMergeLineage()` compares the tag the branch already carries
 against the merge target before the merge starts, and `buildLineageSection()`

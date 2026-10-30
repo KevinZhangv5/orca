@@ -28,11 +28,11 @@ export type DirEntry = {
 
 而「底层」有三处独立实现，代码结构几乎相同：
 
-| 位置 | 场景 |
-|---|---|
-| `src/main/ipc/filesystem.ts` 的 `fs:readDir` | 本地工作区 |
-| `src/relay/fs-handler.ts` 的 `readDir` | SSH / 远程主机（relay 进程跑在远端） |
-| `src/main/runtime/orca-runtime-files.ts:1384` | remote runtime / paired web |
+| 位置                                          | 场景                                 |
+| --------------------------------------------- | ------------------------------------ |
+| `src/main/ipc/filesystem.ts` 的 `fs:readDir`  | 本地工作区                           |
+| `src/relay/fs-handler.ts` 的 `readDir`        | SSH / 远程主机（relay 进程跑在远端） |
+| `src/main/runtime/orca-runtime-files.ts:1384` | remote runtime / paired web          |
 
 三处都是 `readdir(withFileTypes) → isDirectoryEntry() → sortDirEntries()`。
 
@@ -57,12 +57,12 @@ birthtimeMs?: number
 
 关于 `birthtimeMs` 的可得性——先前一度低估了它：
 
-| 平台 | 创建时间 |
-|---|---|
-| macOS (APFS / HFS+) | 可靠 |
-| Windows (NTFS) | 可靠 |
-| Linux 内核 4.11+ 且 ext4(256B inode) / btrfs / xfs | 可靠（Node 走 `statx`） |
-| 老内核、NFS、部分 overlayfs | 拿不到，Node 会回落成 mtime 或 0 |
+| 平台                                               | 创建时间                         |
+| -------------------------------------------------- | -------------------------------- |
+| macOS (APFS / HFS+)                                | 可靠                             |
+| Windows (NTFS)                                     | 可靠                             |
+| Linux 内核 4.11+ 且 ext4(256B inode) / btrfs / xfs | 可靠（Node 走 `statx`）          |
+| 老内核、NFS、部分 overlayfs                        | 拿不到，Node 会回落成 mtime 或 0 |
 
 因此代码里必须处理「拿不到」的分支，但不必悲观到不做这个功能。
 
@@ -175,9 +175,9 @@ i18n 五种语言（en / es / ja / ko / zh）都要补词条，`verify:localizat
 
 对话模式下，大纲换一套数据源和一套动作；按钮位置、图标、交互完全不变。
 
-| | 控制台模式 | 对话模式 |
-|---|---|---|
-| 数据 | 扫 xterm scrollback | chat 的 user 消息 |
+|      | 控制台模式                | 对话模式           |
+| ---- | ------------------------- | ------------------ |
+| 数据 | 扫 xterm scrollback       | chat 的 user 消息  |
 | 动作 | `terminal.scrollToLine()` | 滚动 chat 消息列表 |
 
 **现成能力已经有了**：`NativeChatMessageList.tsx:313` 的 `scrollMessageToTop(el)`——

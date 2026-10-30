@@ -14,10 +14,12 @@ import {
   type PreviewShortcutContext
 } from './preview-terminal-shortcuts'
 import { isImeOwnedKeyboardEvent } from '@/lib/ime-composition-keyboard-event'
-import { shouldBypassXtermForMacNativeText } from '@/components/terminal-pane/xterm-bypass-policy'
+import {
+  isAppOwnedCopyChord,
+  shouldBypassXtermForMacNativeText
+} from '@/components/terminal-pane/xterm-bypass-policy'
 import { releaseXtermKeyDownOwnership } from '@/components/terminal-pane/xterm-ime-keydown-ownership'
 import { readTerminalClipboardSelection } from '@/components/terminal-pane/terminal-clipboard-selection-text'
-import { isAppOwnedCopyChord } from '@/components/terminal-pane/xterm-bypass-policy'
 
 /** Compose IME, clipboard and pane policy in xterm’s single custom handler; defer macOS Cmd+V to its menu accelerator to avoid double paste. Dispose Option-location listeners on teardown. */
 export function installPreviewTerminalKeyHandler(args: {

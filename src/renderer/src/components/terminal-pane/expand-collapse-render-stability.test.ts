@@ -37,6 +37,7 @@ describe('useExpandCollapseActions render stability', () => {
     hook.rerender()
     hook.rerender()
 
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
     const actionNames = Object.keys(first) as (keyof typeof first)[]
     expect(actionNames).toHaveLength(5)
     for (const name of actionNames) {
@@ -66,6 +67,7 @@ describe('terminal keyboard effect registration stability', () => {
       leafId: '00000000-0000-4000-8000-000000000001',
       terminal: { element: scope, focus: vi.fn(), getSelection: vi.fn(() => '') }
     }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
     const manager = {
       getActivePane: () => pane,
       getPanes: () => [pane]
@@ -79,6 +81,7 @@ describe('terminal keyboard effect registration stability', () => {
       keyboardScopeRef: { current: scope },
       managerRef: { current: manager },
       paneTransportsRef: {
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
         current: new Map([[pane.id, transport as unknown as PtyTransport]])
       },
       panePtyBindingsRef: { current: new Map() },
@@ -105,6 +108,7 @@ describe('terminal keyboard effect registration stability', () => {
     const hook = renderHook(() => {
       // Same wiring shape as TerminalPane: both dep objects are rebuilt every render.
       const actions = useExpandCollapseActions({ ...fields, tabId: stableDeps.tabId })
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
       useTerminalKeyboardShortcuts({
         ...stableDeps,
         setExpandedPane: actions.setExpandedPane,

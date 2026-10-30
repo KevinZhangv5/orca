@@ -43,6 +43,7 @@ const CHAT_LEAF_ID = '11111111-2222-4333-8444-555555555555'
 
 function createTerminal(lines: readonly string[], rows: number): Terminal {
   const baseY = Math.max(0, lines.length - rows)
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
   return {
     rows,
     buffer: {
@@ -76,7 +77,7 @@ function renderOutline(
         tabId="tab-1"
         leafId={options.leafId ?? 'not-a-uuid'}
         isChatViewMode={options.isChatViewMode ?? false}
-        onSelectTurnLine={onSelectTurnLine as (terminal: Terminal, line: number) => void}
+        onSelectTurnLine={onSelectTurnLine}
       />
     )
   })

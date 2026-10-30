@@ -53,20 +53,21 @@ export function TerminalTurnOutline({
   return (
     <HoverCard open={open} onOpenChange={handleOpenChange} openDelay={150} closeDelay={100}>
       <HoverCardTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          // Same class as split so it shares the hover/active reveal and sits as
-          // a peer in the header button cluster.
-          className="pane-title-split-trigger"
-          aria-label={label}
-          onClick={(event) => event.stopPropagation()}
-        >
-          <ListTree className="size-3" />
-        </Button>
+        <span className="pane-title-split-trigger">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            // Same class as split so it shares the hover/active reveal and sits as
+            // a peer in the header button cluster.
+            aria-label={label}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <ListTree className="size-3" />
+          </Button>
+        </span>
       </HoverCardTrigger>
-      <HoverCardContent side="bottom" align="end" sideOffset={4} className="w-80 p-1">
+      <HoverCardContent side="bottom" align="end" sideOffset={4} variant="conversation-outline">
         {snapshot.entries.length === 0 && !snapshot.hasMore ? (
           <p className="px-2 py-1.5 text-xs text-muted-foreground">
             {translate('components.terminalTurnOutline.empty', 'No conversation turns yet')}

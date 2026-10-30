@@ -16,7 +16,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { WorktreeOpenInMenuItems } from '@/components/sidebar/WorktreeOpenInMenu'
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
-import type { FileExplorerSort, FileExplorerSortKey } from './file-explorer-sort'
+import {
+  isFileExplorerSortKey,
+  type FileExplorerSort,
+  type FileExplorerSortKey
+} from './file-explorer-sort'
 
 type FileExplorerToolbarProps = {
   repoName: string
@@ -215,7 +219,11 @@ export function FileExplorerToolbar({
           </DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={sort.key}
-            onValueChange={(value) => onSelectSortKey(value as FileExplorerSortKey)}
+            onValueChange={(value) => {
+              if (isFileExplorerSortKey(value)) {
+                onSelectSortKey(value)
+              }
+            }}
           >
             {SORT_KEY_LABELS.map(({ key, token, fallback }) => (
               <DropdownMenuRadioItem key={key} value={key}>

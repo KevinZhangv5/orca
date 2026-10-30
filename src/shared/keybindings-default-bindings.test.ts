@@ -311,6 +311,7 @@ describe('keybindings', () => {
   })
 
   it('assigns the floating workspace maximize default only on macOS', () => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
     const maximizeAction = 'floatingWorkspace.maximize' as KeybindingActionId
 
     expect(getEffectiveKeybindingsForAction(maximizeAction, 'darwin')).toEqual(['Mod+Alt+Shift+A'])
@@ -319,6 +320,7 @@ describe('keybindings', () => {
   })
 
   it('captures and round-trips the macOS Option-composed maximize chord', () => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
     const maximizeAction = 'floatingWorkspace.maximize' as KeybindingActionId
 
     // Option+A produces å; capture and matching must share physical fallback so overrides round-trip.

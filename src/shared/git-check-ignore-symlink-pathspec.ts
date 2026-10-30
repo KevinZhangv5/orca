@@ -13,12 +13,6 @@ const SYMLINK_PATHSPEC_PATTERN = /pathspec '(.+)' is beyond a symbolic link/
 // Backstop for the degenerate case where each retry can only drop one path.
 const SYMLINK_RETRY_LIMIT = 16
 
-type GitCheckIgnoreExecError = Error & {
-  code?: number | string
-  stdout?: string
-  stderr?: string
-}
-
 export function parseSymlinkPathspecFromGitStderr(stderr: string): string | null {
   return SYMLINK_PATHSPEC_PATTERN.exec(stderr)?.[1] ?? null
 }
@@ -73,12 +67,16 @@ export async function collectIgnoredPathsForChunk(
     try {
       return parseGitCheckIgnorePaths(await run(remaining))
     } catch (error) {
-      const execError = error as GitCheckIgnoreExecError
-      // Exit 1 means "nothing matched", not a failure.
-      if (execError.code === 1) {
-        return parseGitCheckIgnorePaths(execError.stdout ?? '')
+      if (!error || typeof error !== 'object') {
+        throw error
       }
-      const offending = parseSymlinkPathspecFromGitStderr(execError.stderr ?? '')
+      const stdout = 'stdout' in error && typeof error.stdout === 'string' ? error.stdout : ''
+      const stderr = 'stderr' in error && typeof error.stderr === 'string' ? error.stderr : ''
+      // Exit 1 means "nothing matched", not a failure.
+      if ('code' in error && error.code === 1) {
+        return parseGitCheckIgnorePaths(stdout)
+      }
+      const offending = parseSymlinkPathspecFromGitStderr(stderr)
       if (offending === null) {
         throw error
       }

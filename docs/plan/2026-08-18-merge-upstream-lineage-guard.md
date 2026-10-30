@@ -43,11 +43,11 @@ merge-base 会退到更早的共同祖先，`v1.4.183` 独有的改动在 Git �
 
 面对一个 add/add 冲突，AI 需要区分三种情况：
 
-| 情况 | 正确处理 |
-|---|---|
-| 本 fork 自己写的 | 必须保留 |
+| 情况                                        | 正确处理                     |
+| ------------------------------------------- | ---------------------------- |
+| 本 fork 自己写的                            | 必须保留                     |
 | 上游另一条 release 线上的（本次目标线没有） | 通常保留，但要检查引用完整性 |
-| 上游主动删除的 | 跟随删除 |
+| 上游主动删除的                              | 跟随删除                     |
 
 当前的 conflict brief 里**没有任何信息能区分这三种**，AI 只能靠冲突块的形状猜。
 这次 `package.json` 的 e2e 脚本冲突就属于第二种，取并集是对的，但那是人工判断的结果。
@@ -97,13 +97,13 @@ localization 等七八道门禁，耗时太长，而且其中的既有告警（�
 
 ## 落地位置
 
-| 文件 | 作用 |
-|---|---|
-| `config/scripts/merge-tree-guards.mjs` | 新模块：`describeMergeLineage()`（谱系比对，git 调用注入以便测试）、`reportLineage()`（合并前的终端警告）、`runMergedTreeLint()`（oxlint 自检） |
-| `config/scripts/merge-conflict-brief.mjs` | `buildLineageSection()` + brief 新增「合并谱系」和「合并后自检失败」两节 |
-| `config/scripts/merge-upstream.mjs` | 合并前算谱系并打印；`inspectMergedTree()` 把 lint 失败纳入「未收敛」；无冲突合并也过一次自检，失败则不构建不落地；解决冲突的工具白名单加 `pnpm exec oxlint` |
-| `docs/reference/upstream-release-tag-lineage.md` | 背景与人工合并时的做法 |
-| `AGENTS.md` | Considerations 新增一节，让每个读它的 agent 常驻知道这件事 |
+| 文件                                             | 作用                                                                                                                                                        |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config/scripts/merge-tree-guards.mjs`           | 新模块：`describeMergeLineage()`（谱系比对，git 调用注入以便测试）、`reportLineage()`（合并前的终端警告）、`runMergedTreeLint()`（oxlint 自检）             |
+| `config/scripts/merge-conflict-brief.mjs`        | `buildLineageSection()` + brief 新增「合并谱系」和「合并后自检失败」两节                                                                                    |
+| `config/scripts/merge-upstream.mjs`              | 合并前算谱系并打印；`inspectMergedTree()` 把 lint 失败纳入「未收敛」；无冲突合并也过一次自检，失败则不构建不落地；解决冲突的工具白名单加 `pnpm exec oxlint` |
+| `docs/reference/upstream-release-tag-lineage.md` | 背景与人工合并时的做法                                                                                                                                      |
+| `AGENTS.md`                                      | Considerations 新增一节，让每个读它的 agent 常驻知道这件事                                                                                                  |
 
 三层覆盖：脚本自动检测 → brief 当场提示 → AGENTS.md 常驻。人工让 AI 合并时走第三层，无人值守时三层都在。
 

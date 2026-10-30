@@ -19485,6 +19485,42 @@
       }
     },
     "settings": {
+      "TerminalInteraction": {
+        "copyTrimsGutter": "コピー時に余白をトリミングする",
+        "copyTrimsGutterDescription": "左側のガターをドロップすると、Agent の出力が後ろに描画されるため、コピーされたテキストはインデントされません。選択した行ごとに共有されるインデントのみが削除されます。",
+        "copyOnSelectDescription": "ターミナルやチャットで選択したテキストをクリップボードに自動的にコピーします。"
+      },
+      "terminal": {
+        "clipboard": {
+          "search": {
+            "gutter": "側溝",
+            "indent": "インデント",
+            "margin": "マージン",
+            "leading": "先頭",
+            "whitespace": "空白",
+            "spaces": "スペース",
+            "copyOnSelectDescription": "ターミナルやチャットでテキストを選択するとすぐに、その内容をクリップボードに自動的にコピーします。",
+            "highlight": "ハイライト",
+            "chat": "チャット"
+          }
+        }
+      },
+      "nativeChat": {
+        "queueFollowUpsTitle": "フォローアップをキューに入れる",
+        "queueFollowUpsCopy": "Agent の作業中に送信したメッセージは、今すぐ送信・編集・削除できるカードとして待機します。画像付きのメッセージはすぐに送信されます。",
+        "queueFollowUpsToggleLabel": "フォローアップのキューを切り替え",
+        "inlineVisualsTitle": "インライン表示",
+        "inlineVisualsCopy": "Agent が返信内でグラフ、図、モックアップを表示できるようにします。新しく開始したチャットに適用されます。",
+        "inlineVisualsToggleLabel": "インライン表示を切り替え",
+        "behaviorTitle": "動作",
+        "resumeSearchUpdate": "更新",
+        "resumeSearchRelaunch": "再起動",
+        "queueSearchQueue": "キュー",
+        "queueSearchSteer": "今すぐ送信",
+        "shellEnvSearchVariables": "環境変数",
+        "shellEnvSearchPath": "PATH",
+        "shellEnvSearchProxy": "プロキシ"
+      },
       "openWithApplications": {
         "title": "「このアプリで開く」のアプリ",
         "description": "ファイルエクスプローラーから登録したアプリと、割り当てたファイルタイプ。",
@@ -21675,7 +21711,10 @@
       "terminalSplitRight": "ターミナルを右に分割",
       "terminalSplitDown": "ターミナルを下に分割",
       "terminalSwitchInputSource": "入力ソース / 言語を切り替え（ネイティブ）",
-      "newAgentTab": "新規 {{agent}} タブ"
+      "newAgentTab": "新規 {{agent}} タブ",
+      "fileExplorerOpenWithSystemDefault": "デフォルトのアプリで開く",
+      "terminalJumpPreviousTurn": "前のプロンプトへ移動",
+      "terminalJumpNextTurn": "次のプロンプトへ移動"
     },
     "group": {
       "global": "グローバル",

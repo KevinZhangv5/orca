@@ -49,6 +49,7 @@ function createHarness(bindings?: Map<number, ShortcutBinding>): {
   document.body.append(scope)
 
   const sendInput = vi.fn(() => true)
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
   const transport = {
     getPtyId: () => 'pty-1',
     sendInput
@@ -62,6 +63,7 @@ function createHarness(bindings?: Map<number, ShortcutBinding>): {
       getSelection: vi.fn(() => '')
     }
   }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
   const manager = {
     getActivePane: () => pane,
     getPanes: () => [pane]
@@ -79,6 +81,7 @@ function createHarness(bindings?: Map<number, ShortcutBinding>): {
     keyboardScopeRef: { current: scope },
     managerRef: { current: manager },
     paneTransportsRef: { current: new Map([[pane.id, transport]]) },
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
     panePtyBindingsRef: { current: (bindings ?? new Map()) as never },
     paneCwdRef: { current: new Map() },
     fallbackCwd: '',
@@ -199,6 +202,7 @@ describe('Windows IME keyboard ownership', () => {
     const replacement = { markShortcutTerminalInputSent: vi.fn() }
     const bindings = new Map([[1, captured]])
     let reads = 0
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
     bindings.get = ((paneId: number) =>
       paneId === 1 ? (reads++ === 0 ? captured : replacement) : undefined) as never
     const harness = createHarness(bindings)

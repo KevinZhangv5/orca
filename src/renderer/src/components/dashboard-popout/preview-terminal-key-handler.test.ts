@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Terminal } from '@xterm/xterm'
 import { installPreviewTerminalKeyHandler } from './preview-terminal-key-handler'
 
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
 const shortcutPlatform = vi.hoisted(() => ({ value: 'linux' as 'darwin' | 'linux' }))
 vi.mock('@/lib/shortcut-platform', () => ({ getShortcutPlatform: () => shortcutPlatform.value }))
 vi.mock('@/store', () => ({
@@ -27,6 +28,7 @@ describe('preview terminal IME action ownership', () => {
   })
 
   function install(kittyKeyboardFlags = 0): void {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture supplies only the interface members exercised by this test.
     const terminal = {
       attachCustomKeyEventHandler: (next: (event: KeyboardEvent) => boolean) => {
         handler = next

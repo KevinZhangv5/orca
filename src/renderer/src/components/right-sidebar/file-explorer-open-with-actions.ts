@@ -1,5 +1,6 @@
 import { createBrowserUuid } from '@/lib/browser-uuid'
 import {
+  showLocalPathOpenBlockedToast,
   getLocalPathOpenOwnerHostId,
   isRevealOrEditorOpenBlocked,
   type LocalPathOpenOwner
@@ -20,7 +21,6 @@ import {
   resolveActiveWorkspaceConnectionId,
   resolveActiveWorkspacePathOwner
 } from './file-explorer-system-open'
-import { showLocalPathOpenBlockedToast } from '@/lib/local-path-open-guard'
 
 export const NO_OPEN_WITH_APPLICATIONS: readonly OpenWithApplication[] = []
 

@@ -16,13 +16,13 @@ Pinyin, Cangjie, Wubi, and any IME that rewrites ASCII punctuation.
 
 Every Chinese punctuation mark reaches the PTY as its Latin key instead:
 
-| Typed | Expected | Actual |
-| ----- | -------- | ------ |
-| `/`   | 、       | `/`    |
-| `\`   | 、       | `\`    |
-| `,`   | ，       | `,`    |
-| `.`   | 。       | `.`    |
-| `?` (Shift+/) | ？ | `?`  |
+| Typed         | Expected | Actual |
+| ------------- | -------- | ------ |
+| `/`           | 、       | `/`    |
+| `\`           | 、       | `\`    |
+| `,`           | ，       | `,`    |
+| `.`           | 。       | `.`    |
+| `?` (Shift+/) | ？       | `?`    |
 
 Reproduces in a plain shell and inside Claude Code alike. Switching between
 Chinese input methods does not help — the input method is never consulted.
@@ -66,13 +66,13 @@ Two things to read off it:
    input method never saw the key.
 2. **No `keydown:bubble` row** — the keydown was stopped between capture and
    bubble, i.e. xterm claimed and preventDefaulted it. (A `Shift` keydown
-   recorded in the same session *does* have its bubble row, because the policy
+   recorded in the same session _does_ have its bubble row, because the policy
    already yields modifier keys.)
 
 ## Why Upstream Missed It
 
-`17b3dff3c4` — *refactor(terminal): return IME composition ownership to xterm
-(#13128)* — deleted Orca's own composition layer, which had been absorbing this
+`17b3dff3c4` — _refactor(terminal): return IME composition ownership to xterm
+(#13128)_ — deleted Orca's own composition layer, which had been absorbing this
 case. The refactor was driven by Korean and Japanese defects: #12164 (Korean
 glyph doubling), the Windows MS-Korean Shift family (#12179, #11878, #12151,
 #11946, #12152), #11919 (WSL shifted-jamo newline), and the Korean TUI
@@ -130,7 +130,7 @@ the same fix.
 
 ## Second Defect: xterm Swallows the Commit It Was Handed
 
-Bypassing gets the keystroke to the input method. Getting the IME's *commit*
+Bypassing gets the keystroke to the input method. Getting the IME's _commit_
 back out needs a second fix, in
 `terminal-pane/xterm-ime-keydown-ownership.ts`.
 
@@ -172,15 +172,15 @@ move it there anyway.
 
 ## Resolving a Merge Conflict
 
-| Upstream change | What to do |
-| --------------- | ---------- |
-| Widens its own special case — more `code` values, a Sogou branch, an input-source probe | **Keep ours.** The class test is strictly broader and needs no per-IME table. Take any unrelated hunks from theirs. |
-| Fixes it inside xterm's `evaluateKeyboardEvent` (via `config/patches/xterm-src`) | **Theirs supersedes ours.** Reproduce the trace above first; if the IME now receives the key, delete `isAsciiPunctuationText` and its tests. |
-| Re-introduces a `shiftKey` early return | **Reject it.** Shift+/ ？, Shift+\ ｜, Shift+- 破折号 are all reached only past that guard. |
-| Extends the class to letters or digits | **Reject it.** That is the typing hot path; see above. |
-| Touches the kitty gate | Keep `& 0b1000`. Any "is kitty on" boolean reintroduces the Claude-Code and stale-flags cases. |
+| Upstream change                                                                                                  | What to do                                                                                                                                                                                                                                                                              |
+| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Widens its own special case — more `code` values, a Sogou branch, an input-source probe                          | **Keep ours.** The class test is strictly broader and needs no per-IME table. Take any unrelated hunks from theirs.                                                                                                                                                                     |
+| Fixes it inside xterm's `evaluateKeyboardEvent` (via `config/patches/xterm-src`)                                 | **Theirs supersedes ours.** Reproduce the trace above first; if the IME now receives the key, delete `isAsciiPunctuationText` and its tests.                                                                                                                                            |
+| Re-introduces a `shiftKey` early return                                                                          | **Reject it.** Shift+/ ？, Shift+\ ｜, Shift+- 破折号 are all reached only past that guard.                                                                                                                                                                                             |
+| Extends the class to letters or digits                                                                           | **Reject it.** That is the typing hot path; see above.                                                                                                                                                                                                                                  |
+| Touches the kitty gate                                                                                           | Keep `& 0b1000`. Any "is kitty on" boolean reintroduces the Claude-Code and stale-flags cases.                                                                                                                                                                                          |
 | Moves the preview's IME ownership into a bridge/forwarder (`preview-terminal-ime-bridge.ts`, `claimImeKeyEvent`) | **Keep both.** Let the bridge claim first, then fall through to this policy — the forwarder only claims input sources on its allowlist, which is exactly the case this patch exists for. `preview-terminal-key-handler.test.ts` is fork-local for the same reason; upstream deleted it. |
-| Bumps `@xterm/xterm` | Re-check `_keyDownSeen` in `_keyDown` / `_inputEvent`. If upstream now clears it on a false handler return, delete `xterm-ime-keydown-ownership.ts` and its call sites. Its unit test pins the no-op path for a renamed field, so a bump alone will not fail loudly — verify by hand. |
+| Bumps `@xterm/xterm`                                                                                             | Re-check `_keyDownSeen` in `_keyDown` / `_inputEvent`. If upstream now clears it on a false handler return, delete `xterm-ime-keydown-ownership.ts` and its call sites. Its unit test pins the no-op path for a renamed field, so a bump alone will not fail loudly — verify by hand.   |
 
 ## Verifying
 
