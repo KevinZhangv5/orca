@@ -19140,6 +19140,10 @@
     }
   },
   "components": {
+    "fileExplorer": {
+      "sortByName": "Имя (сначала папки)",
+      "sortByNameMixed": "Имя (файлы и папки вместе)"
+    },
     "onboarding": {
       "flow": {
         "stepTooltip": {

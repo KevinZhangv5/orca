@@ -29,6 +29,9 @@ export function getRenderRowOptionId(
       : null
     return getWorktreeOptionId((targetRow ?? row.rows[0])?.rowKey ?? row.key)
   }
+  if (row.type === 'header' && row.singleWorktree) {
+    return getWorktreeOptionId(row.singleWorktree.rowKey)
+  }
   if (row.type === 'item') {
     return getWorktreeOptionId(row.rowKey)
   }

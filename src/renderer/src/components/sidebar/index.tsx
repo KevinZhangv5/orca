@@ -1,3 +1,5 @@
+import { Popover, PopoverAnchor } from '@/components/ui/popover'
+import { ActivityPopoutContent, ActivityPopoutTrigger } from './activity-popout'
 import React, { useEffect, useMemo } from 'react'
 import { useAppStore } from '@/store'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -67,6 +69,11 @@ function Sidebar({
   const setAgentReadFilter = useAppStore((s) => s.setAgentsReadFilter)
   const agentGroupBy = useAppStore((s) => s.agentsGroupBy)
   const setAgentGroupBy = useAppStore((s) => s.setAgentsGroupBy)
+  const activityPopoutOpen = useAppStore((s) => s.activityPopoutOpen)
+  const setActivityPopoutOpen = useAppStore((s) => s.setActivityPopoutOpen)
+  const [agentListTarget, setAgentListTarget] = React.useState<HTMLDivElement | null>(null)
+  const sidebarActivityVisible = sidebarOpen && sidebarBody === 'agents'
+  const activityVisible = sidebarActivityVisible || activityPopoutOpen
   const [agentQuery, setAgentQuery] = React.useState('')
   const [agentOptionsTarget, setAgentOptionsTarget] = React.useState<HTMLDivElement | null>(null)
   const agentsScrollTopRef = React.useRef(0)
@@ -158,99 +165,113 @@ function Sidebar({
 
   return (
     <TooltipProvider delayDuration={400}>
-      <div
-        ref={sidebarRef}
-        className="relative min-h-0 flex-shrink-0 bg-worktree-sidebar flex flex-col overflow-hidden scrollbar-sleek-parent"
-        style={leftSidebarStyle}
-        {...dropHandlers}
-      >
-        {sidebarOpen && (
-          <>
-            <SidebarNav />
-            <SidebarHeader
-              onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen}
-              activityOptionsTarget={setAgentOptionsTarget}
-            />
-            <SeveredTerminalDaemonBanner />
-            <StalledTerminalDaemonBanner />
-            {sidebarBody === 'agents' ? (
-              <React.Suspense fallback={<div className="min-h-0 flex-1" />}>
-                <ActivityThreadCollapseContext.Provider value={agentsCollapseState}>
-                  <SidebarAgentsList
-                    readFilter={agentReadFilter}
-                    setReadFilter={setAgentReadFilter}
-                    groupBy={agentGroupBy}
-                    setGroupBy={setAgentGroupBy}
-                    query={agentQuery}
-                    setQuery={setAgentQuery}
-                    optionsTarget={agentOptionsTarget}
-                    scrollTopRef={agentsScrollTopRef}
-                  />
-                </ActivityThreadCollapseContext.Provider>
-              </React.Suspense>
-            ) : (
-              <>
-                <LocalGitToolchainScanBanner />
-                <StartupWorktreeRefreshStatus />
-                <WorktreeList
-                  scrollOffsetRef={worktreeScrollOffsetRef}
-                  scrollAnchorRef={worktreeScrollAnchorRef}
-                  workspaceBoardOpen={workspaceBoardOpen}
-                  onWorktreeCardClick={closeWorkspaceBoard}
-                  onWorkspaceBoardDragPreviewStart={previewWorkspaceBoardFromDrag}
-                  onWorkspaceBoardDragPreviewCommit={solidifyWorkspaceBoardFromDrag}
-                  onWorkspaceBoardDragPreviewCancel={cancelWorkspaceBoardDragPreview}
-                />
-                <WslMovedProjectsSection />
-              </>
-            )}
-
-            <div className="relative shrink-0">
-              <SetupScriptPromptCard />
-
-              <SidebarToolbar
-                workspaceBoardOpen={workspaceBoardOpen}
-                workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
-                onWorkspaceBoardToggle={toggleWorkspaceBoard}
+      <Popover open={activityPopoutOpen} onOpenChange={setActivityPopoutOpen}>
+        <div
+          ref={sidebarRef}
+          className="relative min-h-0 flex-shrink-0 bg-worktree-sidebar flex flex-col overflow-hidden scrollbar-sleek-parent"
+          style={leftSidebarStyle}
+          {...dropHandlers}
+        >
+          {sidebarOpen && (
+            <>
+              <SidebarNav />
+              <SidebarHeader
+                onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen}
+                activityOptionsTarget={setAgentOptionsTarget}
+                activityPopoutTrigger={<ActivityPopoutTrigger />}
               />
-            </div>
-          </>
-        )}
+              <SeveredTerminalDaemonBanner />
+              <StalledTerminalDaemonBanner />
+              {sidebarBody === 'agents' ? (
+                <div ref={setAgentListTarget} className="flex min-h-0 flex-1 flex-col" />
+              ) : (
+                <>
+                  <LocalGitToolchainScanBanner />
+                  <StartupWorktreeRefreshStatus />
+                  <WorktreeList
+                    scrollOffsetRef={worktreeScrollOffsetRef}
+                    scrollAnchorRef={worktreeScrollAnchorRef}
+                    workspaceBoardOpen={workspaceBoardOpen}
+                    onWorktreeCardClick={closeWorkspaceBoard}
+                    onWorkspaceBoardDragPreviewStart={previewWorkspaceBoardFromDrag}
+                    onWorkspaceBoardDragPreviewCommit={solidifyWorkspaceBoardFromDrag}
+                    onWorkspaceBoardDragPreviewCancel={cancelWorkspaceBoardDragPreview}
+                  />
+                  <WslMovedProjectsSection />
+                </>
+              )}
 
-        {sidebarOpen && affordance.visible ? (
-          <div
-            className={cn(
-              'pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-1.5 rounded-md border bg-worktree-sidebar-accent/95 px-4 text-center text-worktree-sidebar-accent-foreground shadow-xs',
-              affordance.tone === 'blocked'
-                ? 'border-destructive/70'
-                : 'border-worktree-sidebar-ring/70'
-            )}
-          >
-            {affordance.tone === 'busy' ? (
-              <Loader2 className="size-5 animate-spin text-muted-foreground" />
-            ) : (
-              <FolderPlus className="size-5 text-muted-foreground" />
-            )}
-            <div className="text-sm font-medium">{affordance.label}</div>
-            <div className="text-xs text-muted-foreground">{affordance.description}</div>
-          </div>
-        ) : null}
+              <div className="relative shrink-0">
+                <SetupScriptPromptCard />
 
-        {sidebarOpen && (
-          <div
-            data-sidebar-resize-handle=""
-            className={cn(WORKTREE_SIDEBAR_RESIZE_HANDLE_CLASS_NAME, isResizing && 'bg-ring/10')}
-            onMouseDown={onResizeStart}
-          >
+                <SidebarToolbar
+                  workspaceBoardOpen={workspaceBoardOpen}
+                  workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
+                  onWorkspaceBoardToggle={toggleWorkspaceBoard}
+                />
+              </div>
+            </>
+          )}
+
+          {sidebarOpen && affordance.visible ? (
             <div
               className={cn(
-                WORKTREE_SIDEBAR_RESIZE_HANDLE_LINE_CLASS_NAME,
-                isResizing && 'bg-ring'
+                'pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-1.5 rounded-md border bg-worktree-sidebar-accent/95 px-4 text-center text-worktree-sidebar-accent-foreground shadow-xs',
+                affordance.tone === 'blocked'
+                  ? 'border-destructive/70'
+                  : 'border-worktree-sidebar-ring/70'
               )}
-            />
-          </div>
+            >
+              {affordance.tone === 'busy' ? (
+                <Loader2 className="size-5 animate-spin text-muted-foreground" />
+              ) : (
+                <FolderPlus className="size-5 text-muted-foreground" />
+              )}
+              <div className="text-sm font-medium">{affordance.label}</div>
+              <div className="text-xs text-muted-foreground">{affordance.description}</div>
+            </div>
+          ) : null}
+
+          {sidebarOpen && (
+            <div
+              data-sidebar-resize-handle=""
+              className={cn(WORKTREE_SIDEBAR_RESIZE_HANDLE_CLASS_NAME, isResizing && 'bg-ring/10')}
+              onMouseDown={onResizeStart}
+            >
+              <div
+                className={cn(
+                  WORKTREE_SIDEBAR_RESIZE_HANDLE_LINE_CLASS_NAME,
+                  isResizing && 'bg-ring'
+                )}
+              />
+            </div>
+          )}
+        </div>
+
+        <PopoverAnchor
+          className="pointer-events-none fixed top-12"
+          style={{ left: sidebarOpen ? sidebarWidth + 12 : 12 }}
+          aria-hidden
+        />
+        {activityVisible && (
+          <React.Suspense fallback={null}>
+            <ActivityThreadCollapseContext.Provider value={agentsCollapseState}>
+              <SidebarAgentsList
+                readFilter={agentReadFilter}
+                setReadFilter={setAgentReadFilter}
+                groupBy={agentGroupBy}
+                setGroupBy={setAgentGroupBy}
+                query={agentQuery}
+                setQuery={setAgentQuery}
+                optionsTarget={agentOptionsTarget}
+                scrollTopRef={agentsScrollTopRef}
+                sidebarTarget={sidebarActivityVisible ? agentListTarget : null}
+                renderPopout={(view) => <ActivityPopoutContent>{view}</ActivityPopoutContent>}
+              />
+            </ActivityThreadCollapseContext.Provider>
+          </React.Suspense>
         )}
-      </div>
+      </Popover>
 
       {/* Render dialogs outside the sidebar to avoid clipping; mount each flow only while its modal is active. */}
       <React.Suspense fallback={null}>

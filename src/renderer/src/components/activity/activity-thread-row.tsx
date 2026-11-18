@@ -9,7 +9,7 @@ import { translate } from '@/i18n/i18n'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { FilledBellIcon } from '../sidebar/WorktreeCardHelpers'
 import CommentMarkdown from '../sidebar/CommentMarkdown'
-import { EventTime, ThreadAgentStateIndicator } from './activity-thread-controls'
+import { EventRepoBadge, EventTime, ThreadAgentStateIndicator } from './activity-thread-controls'
 import { ActivityThreadHoverCard } from './activity-thread-hover-card'
 import { activityThreadRowCopy } from './activity-thread-presentation'
 import type { AgentPaneThread } from './activity-thread-types'
@@ -89,6 +89,7 @@ export const ActivityThreadRow = React.memo(function ActivityThreadRow({
     activityThreadRowCopy(thread)
   const showMarkdownStatus = statusKind === 'message'
   const agentLabel = formatAgentTypeLabel(thread.agentType)
+  const project = thread.repo
 
   return (
     <ActivityThreadHoverCard
@@ -117,18 +118,21 @@ export const ActivityThreadRow = React.memo(function ActivityThreadRow({
             <button
               type="button"
               aria-label={taskTitle}
+              aria-description={project?.displayName}
               aria-keyshortcuts="Enter Space"
               onClick={(event) => {
                 event.stopPropagation()
                 onSelect(thread, event)
               }}
               className={cn(
-                'block min-w-0 w-full cursor-pointer text-left text-[13px] leading-5 outline-none focus-visible:ring-1 focus-visible:ring-ring',
-                compactMode ? 'truncate' : 'line-clamp-2 break-words',
+                'flex min-w-0 w-full items-center gap-1.5 cursor-pointer text-left text-[13px] leading-5 outline-none focus-visible:ring-1 focus-visible:ring-ring',
                 thread.unread ? 'font-semibold text-foreground' : 'font-medium text-foreground'
               )}
             >
-              {taskTitle}
+              <EventRepoBadge repo={project} compact className="max-w-[45%]" />
+              <span className="min-w-0 truncate" title={taskTitle}>
+                {taskTitle}
+              </span>
             </button>
 
             {statusLine ? (
@@ -157,7 +161,7 @@ export const ActivityThreadRow = React.memo(function ActivityThreadRow({
               )
             ) : null}
 
-            <div className="flex min-w-0 items-center gap-1.5 pt-0.5 text-[11px] text-muted-foreground">
+            <div className="flex min-w-0 items-center gap-1 pt-0.5 text-2xs text-muted-foreground">
               <span className="inline-flex shrink-0" title={agentLabel}>
                 <AgentTypeIcon agentType={thread.agentType} size={13} />
               </span>

@@ -35,6 +35,8 @@ const STATIC_TITLE_COPY = {
   'workspace.delete': () => translate('keybindings.title.workspaceDelete', 'Delete Workspace'),
   'workspace.openBoard': () =>
     translate('keybindings.title.workspaceOpenBoard', 'Toggle Workspace Board'),
+  'activity.togglePopout': () =>
+    translate('keybindings.title.activityTogglePopout', 'Toggle Activity Popout'),
   'dashboard.toggle': () =>
     translate('keybindings.title.dashboardToggle', 'Toggle Agent Dashboard'),
   'workspace.selectByIndex': () =>

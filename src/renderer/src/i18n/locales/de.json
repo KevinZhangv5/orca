@@ -18570,6 +18570,10 @@
     }
   },
   "components": {
+    "fileExplorer": {
+      "sortByName": "Name (Ordner zuerst)",
+      "sortByNameMixed": "Name (Dateien und Ordner gemischt)"
+    },
     "onboarding": {
       "flow": {
         "stepTooltip": {

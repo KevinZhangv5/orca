@@ -27,6 +27,19 @@ describe('getNextNameFilterCollapsedPaths', () => {
 })
 
 describe('name-filter filename identity', () => {
+  it('keeps mixed descending name order while filtering', () => {
+    const rows = createNameFilteredFileExplorerProjection({
+      worktreePath: '/repo',
+      nameFilter: { query: 'txt', relativePaths: ['a.txt', 'b/nested.txt', 'c.txt'] },
+      ignoredSet: new Set(),
+      showDotfiles: true,
+      showGitIgnoredFiles: false,
+      sort: { key: 'name-mixed', direction: 'desc' }
+    }).getVisibleSlice(0, 100)
+
+    expect(rows.map((row) => row.relativePath)).toEqual(['c.txt', 'b', 'b/nested.txt', 'a.txt'])
+  })
+
   function project(
     worktreePath: string,
     relativePaths: string[],

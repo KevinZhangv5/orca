@@ -265,6 +265,8 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
         return { statusBarItems: updated }
       }),
 
+    activityPopoutOpen: false,
+    setActivityPopoutOpen: (open) => set({ activityPopoutOpen: open }),
     agentDashboardDrawerOpen: false,
     setAgentDashboardDrawerOpen: (open) => set({ agentDashboardDrawerOpen: open }),
     statusBarVisible: true,

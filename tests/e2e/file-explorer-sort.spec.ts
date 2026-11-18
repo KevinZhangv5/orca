@@ -79,32 +79,39 @@ test.describe('file explorer sort', () => {
       .toBeNull()
   })
 
-  test('the explorer overflow menu offers all three sort keys', async ({ orcaPage }) => {
+  test('the explorer overflow menu offers grouped and mixed name sorts alongside date sorts', async ({
+    orcaPage
+  }) => {
     await waitForSessionReady(orcaPage)
     await waitForActiveWorktree(orcaPage)
     await openFileExplorer(orcaPage)
 
-    // Labels come from the running locale, which this profile renders in Chinese.
+    await orcaPage.evaluate(() => window.__store?.getState().updateSettings({ uiLanguage: 'zh' }))
     await orcaPage.getByRole('button', { name: '更多文件管理器操作' }).click()
 
     const menu = orcaPage.getByRole('menu')
-    await expect(menu.getByRole('menuitemradio', { name: '名称' })).toBeVisible()
+    const groupedName = menu.getByRole('menuitemradio', { name: '名称（文件夹优先）' })
+    const mixedName = menu.getByRole('menuitemradio', { name: '名称（文件和文件夹混排）' })
+    await expect(groupedName).toHaveAttribute('aria-checked', 'true')
+    await expect(mixedName).toBeVisible()
     await expect(menu.getByRole('menuitemradio', { name: '修改时间' })).toBeVisible()
     await expect(menu.getByRole('menuitemradio', { name: '创建时间' })).toBeVisible()
     // Name-ascending is the default, so the direction row reads "升序".
     await expect(menu.getByRole('menuitem', { name: '升序' })).toBeVisible()
 
-    await menu.getByRole('menuitemradio', { name: '修改时间' }).click()
-
     const worktreeId = await getActiveWorktreeId(orcaPage)
-    await expect
-      .poll(async () =>
-        orcaPage.evaluate((id) => {
-          const sort = window.__store?.getState().fileExplorerSortByWorktree?.[id]
-          return sort ? `${sort.key}:${sort.direction}` : null
-        }, worktreeId!)
-      )
-      // Switching to a time key flips the direction to newest-first.
-      .toBe('modified:desc')
+    const readSort = async () =>
+      orcaPage.evaluate((id) => {
+        const sort = window.__store?.getState().fileExplorerSortByWorktree?.[id]
+        return sort ? `${sort.key}:${sort.direction}` : null
+      }, worktreeId!)
+
+    await mixedName.click()
+    await expect.poll(readSort).toBe('name-mixed:asc')
+
+    await orcaPage.getByRole('button', { name: '更多文件管理器操作' }).click()
+    await expect(mixedName).toHaveAttribute('aria-checked', 'true')
+    await menu.getByRole('menuitemradio', { name: '修改时间' }).click()
+    await expect.poll(readSort).toBe('modified:desc')
   })
 })

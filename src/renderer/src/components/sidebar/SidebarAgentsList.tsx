@@ -26,6 +26,8 @@ export type SidebarAgentsListProps = {
   setQuery: (query: string) => void
   optionsTarget?: HTMLElement | null
   scrollTopRef?: React.MutableRefObject<number>
+  sidebarTarget?: HTMLElement | null
+  renderPopout?: (view: React.ReactNode) => React.ReactNode
 }
 
 export default function SidebarAgentsList({
@@ -36,7 +38,9 @@ export default function SidebarAgentsList({
   query,
   setQuery,
   optionsTarget,
-  scrollTopRef
+  scrollTopRef,
+  sidebarTarget,
+  renderPopout
 }: SidebarAgentsListProps): React.JSX.Element {
   // Subscribe here because the translated search row mounts conditionally.
   useTranslation()
@@ -47,17 +51,19 @@ export default function SidebarAgentsList({
   const showChildAgents = useAppStore((s) => s.agentsShowChildAgents)
   const setShowChildAgents = useAppStore((s) => s.setAgentsShowChildAgents)
   const [selectedPaneKey, setSelectedPaneKey] = useState<string | null>(null)
-  const activityFilterInputRef = useRef<HTMLInputElement | null>(null)
+  const sidebarInputRef = useRef<HTMLInputElement | null>(null)
+  const popoutInputRef = useRef<HTMLInputElement | null>(null)
+  const popoutScrollTopRef = useRef(0)
 
   const handleShowSearchChange = useCallback(
-    (visible: boolean) => {
+    (visible: boolean, inputRef: React.RefObject<HTMLInputElement | null>) => {
       setShowSearch(visible)
       if (!visible) {
         setQuery('')
         return
       }
       // Focus after the newly visible input mounts.
-      requestAnimationFrame(() => activityFilterInputRef.current?.focus())
+      requestAnimationFrame(() => inputRef.current?.focus())
     },
     [setQuery, setShowSearch]
   )
@@ -118,85 +124,101 @@ export default function SidebarAgentsList({
     ]
   )
 
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {showSearch ? (
-        <div className="shrink-0 border-b border-border px-2 py-1.5">
-          <Input
-            ref={activityFilterInputRef}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                handleShowSearchChange(false)
-              }
-            }}
-            placeholder={translate(
-              'auto.components.activity.ActivityPrototypePage.795cbf26e2',
-              'Filter...'
-            )}
-            className="h-7 w-full text-[11px] shadow-none focus-visible:ring-0"
-            aria-label={translate(
-              'auto.components.activity.ActivityPrototypePage.search',
-              'Search'
-            )}
-          />
-        </div>
-      ) : null}
-      <ActivityThreadListPane
-        activityFilterInputRef={activityFilterInputRef}
-        query={query}
-        onQueryChange={setQuery}
+  const renderView = (
+    activityFilterInputRef: React.RefObject<HTMLInputElement | null>,
+    viewScrollTopRef: React.MutableRefObject<number> | undefined,
+    isPopout: boolean
+  ): React.JSX.Element => {
+    const options = (
+      <ActivityThreadOptionsMenu
         groupBy={groupBy}
         onGroupByChange={setGroupBy}
-        readFilter={readFilter}
-        onReadFilterChange={setReadFilter}
         compactMode={compactMode}
         showChildAgents={showChildAgents}
         hasUnreadThreads={hasUnreadThreads}
+        hasCompletedThreads={hasCompletedThreads}
         onCompactModeChange={setCompactMode}
         onShowChildAgentsChange={setShowChildAgents}
         onMarkAllThreadsRead={markAllThreadsRead}
-        hasCompletedThreads={hasCompletedThreads}
         onClearCompleted={handleClearCompleted}
-        visibleThreadGroups={visibleThreadGroups}
-        visibleThreadCount={visibleThreads.length}
-        selectedPaneKey={effectiveSelectedPaneKey}
-        onSelectThread={selectThread}
-        onJumpToWorkspace={jumpToWorkspace}
-        onMarkThreadRead={markThreadRead}
-        onMarkThreadUnread={markThreadUnread}
-        onMarkThreadsRead={markThreadsRead}
-        onMarkThreadsUnread={markThreadsUnread}
-        canJumpToWorkspace={canJumpToWorkspace}
-        allowMarkUnreadWhenSelected
-        showJumpAction={false}
-        showFilterControls={false}
-        showOptionsMenu={false}
-        showInlineActions={false}
-        scrollTopRef={scrollTopRef}
+        showSearch={showSearch}
+        onShowSearchChange={(visible) => handleShowSearchChange(visible, activityFilterInputRef)}
+        unreadOnly={readFilter === 'unread'}
+        onUnreadOnlyChange={(unreadOnly) => setReadFilter(unreadOnly ? 'unread' : 'all')}
       />
-      {optionsTarget
-        ? createPortal(
-            <ActivityThreadOptionsMenu
-              groupBy={groupBy}
-              onGroupByChange={setGroupBy}
-              compactMode={compactMode}
-              showChildAgents={showChildAgents}
-              hasUnreadThreads={hasUnreadThreads}
-              hasCompletedThreads={hasCompletedThreads}
-              onCompactModeChange={setCompactMode}
-              onShowChildAgentsChange={setShowChildAgents}
-              onMarkAllThreadsRead={markAllThreadsRead}
-              onClearCompleted={handleClearCompleted}
-              showSearch={showSearch}
-              onShowSearchChange={handleShowSearchChange}
-              unreadOnly={readFilter === 'unread'}
-              onUnreadOnlyChange={(unreadOnly) => setReadFilter(unreadOnly ? 'unread' : 'all')}
-            />,
-            optionsTarget
-          )
-        : null}
-    </div>
+    )
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        {showSearch || isPopout ? (
+          <div className="flex shrink-0 items-center justify-end gap-1 border-b border-border px-2 py-1.5">
+            {showSearch ? (
+              <Input
+                ref={activityFilterInputRef}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && !isPopout) {
+                    handleShowSearchChange(false, activityFilterInputRef)
+                  }
+                }}
+                placeholder={translate(
+                  'auto.components.activity.ActivityPrototypePage.795cbf26e2',
+                  'Filter...'
+                )}
+                className="h-7 w-full text-[11px] shadow-none focus-visible:ring-0"
+                aria-label={translate(
+                  'auto.components.activity.ActivityPrototypePage.search',
+                  'Search'
+                )}
+              />
+            ) : null}
+            {isPopout ? options : null}
+          </div>
+        ) : null}
+        <ActivityThreadListPane
+          activityFilterInputRef={activityFilterInputRef}
+          query={query}
+          onQueryChange={setQuery}
+          groupBy={groupBy}
+          onGroupByChange={setGroupBy}
+          readFilter={readFilter}
+          onReadFilterChange={setReadFilter}
+          compactMode={compactMode}
+          showChildAgents={showChildAgents}
+          hasUnreadThreads={hasUnreadThreads}
+          onCompactModeChange={setCompactMode}
+          onShowChildAgentsChange={setShowChildAgents}
+          onMarkAllThreadsRead={markAllThreadsRead}
+          hasCompletedThreads={hasCompletedThreads}
+          onClearCompleted={handleClearCompleted}
+          visibleThreadGroups={visibleThreadGroups}
+          visibleThreadCount={visibleThreads.length}
+          selectedPaneKey={effectiveSelectedPaneKey}
+          onSelectThread={selectThread}
+          onJumpToWorkspace={jumpToWorkspace}
+          onMarkThreadRead={markThreadRead}
+          onMarkThreadUnread={markThreadUnread}
+          onMarkThreadsRead={markThreadsRead}
+          onMarkThreadsUnread={markThreadsUnread}
+          canJumpToWorkspace={canJumpToWorkspace}
+          allowMarkUnreadWhenSelected
+          showJumpAction={false}
+          showFilterControls={false}
+          showOptionsMenu={false}
+          showInlineActions={false}
+          scrollTopRef={viewScrollTopRef}
+        />
+        {!isPopout && optionsTarget ? createPortal(options, optionsTarget) : null}
+      </div>
+    )
+  }
+
+  const sidebarView =
+    sidebarTarget === null ? null : renderView(sidebarInputRef, scrollTopRef, false)
+  return (
+    <>
+      {sidebarTarget && sidebarView ? createPortal(sidebarView, sidebarTarget) : sidebarView}
+      {renderPopout?.(renderView(popoutInputRef, popoutScrollTopRef, true))}
+    </>
   )
 }

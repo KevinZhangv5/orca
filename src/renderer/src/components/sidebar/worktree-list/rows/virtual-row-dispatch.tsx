@@ -29,6 +29,7 @@ import {
   type WorktreeItemRowContext
 } from './item-row'
 import { renderWorktreeSectionHeaderRow, type SectionHeaderRowContext } from './SectionHeader'
+import { getSingleWorktreeProjectHeader } from './single-worktree-project-header'
 import type { WorktreeRowDragState } from '../drag/row-state'
 
 export type WorktreeVirtualRowContext = {
@@ -158,6 +159,9 @@ export function renderWorktreeVirtualRow(
   if (row.type === 'header') {
     return renderWorktreeSectionHeaderRow({
       ctx: ctx.header,
+      singleHeader: row.singleWorktree
+        ? getSingleWorktreeProjectHeader(row.singleWorktree, ctx.item)
+        : undefined,
       row,
       vItem,
       isActiveStickyHeader: ctx.activeStickyHeaderIndexRef.current === vItem.index,

@@ -20247,7 +20247,8 @@
     },
     "fileExplorer": {
       "sortBy": "Ordenar por",
-      "sortByName": "Nombre",
+      "sortByName": "Nombre (carpetas primero)",
+      "sortByNameMixed": "Nombre (archivos y carpetas juntos)",
       "sortByModified": "Fecha de modificación",
       "sortByCreated": "Fecha de creación",
       "sortAscending": "Ascendente",

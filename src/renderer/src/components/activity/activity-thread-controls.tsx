@@ -1,11 +1,12 @@
 import React from 'react'
 import { ChevronDown } from 'lucide-react'
 import { AgentStateDot } from '@/components/AgentStateDot'
+import { Badge } from '@/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useNow } from '@/hooks/use-now'
 import { cn } from '@/lib/utils'
 import { formatShortTimeAgo } from '@/lib/short-time-ago'
-import { RepoBadgeMark } from '@/components/repo/RepoBadgeLabel'
+import RepoBadgeLabel, { RepoBadgeMark } from '@/components/repo/RepoBadgeLabel'
 import type { Repo } from '../../../../shared/repo-types'
 import {
   formatAbsoluteDate,
@@ -49,9 +50,24 @@ export function EventTime({
   )
 }
 
-export function EventRepoBadge({ repo }: { repo: Repo | null }): React.JSX.Element | null {
+export function EventRepoBadge({
+  repo,
+  compact = false,
+  className
+}: {
+  repo: Repo | null
+  compact?: boolean
+  className?: string
+}): React.JSX.Element | null {
   if (!repo) {
     return null
+  }
+  if (compact) {
+    return (
+      <Badge variant="project" title={repo.displayName} className={cn('min-w-0 shrink', className)}>
+        <RepoBadgeLabel name={repo.displayName} color={repo.badgeColor} className="gap-1" />
+      </Badge>
+    )
   }
   return (
     <div className="flex min-w-0 shrink-0 items-center gap-1.5 rounded-[4px] border border-border bg-accent px-1.5 py-0.5 dark:border-border/60 dark:bg-accent/50">

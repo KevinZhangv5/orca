@@ -300,6 +300,7 @@ const WorktreeList = React.memo(function WorktreeList({
         clearPendingRevealWorktreeId={clearPendingRevealWorktreeId}
         clearPendingRevealSidebarRow={clearPendingRevealSidebarRow}
         agentSendTargetWorktreeId={agentSendTargetWorktreeId}
+        allWorktrees={allWorktrees}
         worktrees={visibleWorktrees}
         folderWorkspaces={folderWorkspaces}
         selectedWorktreeIds={selection.selectedWorktreeIds}

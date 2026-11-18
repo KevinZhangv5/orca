@@ -18311,6 +18311,10 @@
     }
   },
   "components": {
+    "fileExplorer": {
+      "sortByName": "名稱（資料夾優先）",
+      "sortByNameMixed": "名稱（檔案和資料夾混排）"
+    },
     "onboarding": {
       "flow": {
         "stepTooltip": {
@@ -19821,6 +19825,8 @@
   "dashboard": {
     "sidebar": {
       "dashboardLabel": "代理程式看板",
+      "activityPopout": "活動浮窗",
+      "closeActivityPopout": "關閉活動浮窗",
       "openActivity": "檢視活動",
       "closeActivity": "關閉活動檢視",
       "projects": "專案",
@@ -21338,6 +21344,7 @@
       "workspaceRename": "重新命名工作樹",
       "workspaceDelete": "刪除工作區",
       "workspaceOpenBoard": "顯示或隱藏工作區看板",
+      "activityTogglePopout": "切換活動浮窗",
       "dashboardToggle": "顯示或隱藏代理程式儀表板",
       "workspaceSelectByIndex": "選取工作區 1–9",
       "voiceDictation": "聽寫",

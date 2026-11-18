@@ -1,6 +1,7 @@
 import {
   DEFAULT_FILE_EXPLORER_SORT,
   compareFileExplorerEntries,
+  isFileExplorerNameSortKey,
   type FileExplorerSort
 } from './file-explorer-sort'
 import { getRelativePathInsideRoot, joinPath, normalizeRelativePath } from '@/lib/path'
@@ -212,7 +213,7 @@ export function createNameFilteredFileExplorerProjection({
  * newest-first direction, which would read as an arbitrary Z→A.
  */
 function nameFilterSortFor(sort: FileExplorerSort): FileExplorerSort {
-  return sort.key === 'name' ? sort : { key: 'name', direction: 'asc' }
+  return isFileExplorerNameSortKey(sort.key) ? sort : DEFAULT_FILE_EXPLORER_SORT
 }
 
 function appendNameFilteredEntries(

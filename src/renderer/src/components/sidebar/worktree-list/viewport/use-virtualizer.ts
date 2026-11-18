@@ -86,9 +86,10 @@ export function useWorktreeListVirtualizer(args: {
         )
       }
       const index = getVirtualRowIndex(element)
+      const row = index === null ? undefined : renderRows[index]
       if (
         index !== null &&
-        (renderRows[index]?.type === 'header' || renderRows[index]?.type === 'host-header')
+        (row?.type === 'host-header' || (row?.type === 'header' && !row.singleWorktree))
       ) {
         return estimateRenderRowSize(
           renderRows,

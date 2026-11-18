@@ -7,7 +7,6 @@ import { cn } from '@/lib/utils'
 import { RepoIconGlyph } from '@/components/repo/repo-icon'
 import { RepoForkIndicator } from '@/components/repo/repo-fork-indicator'
 import type { FolderWorkspacePathStatus } from '../../../../../../shared/folder-workspace-path-status'
-import { isConfirmedStaleFolderPathStatus } from '../../../../../../shared/folder-workspace-path-status'
 import type { ProjectGroup } from '../../../../../../shared/project-group-types'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host'
 import { getProjectGroupHostId } from '@/store/slices/project-group-owner-routing'
@@ -17,7 +16,6 @@ import type {
 } from '../../../../../../shared/worktree/types'
 import {
   getHeaderDragRepo,
-  type GroupHeaderRow,
   type WorktreeGroupBy
 } from '../../../../../../shared/sidebar-list/row-types'
 import { PINNED_GROUP_KEY } from '../../../../../../shared/sidebar-list/group-keys'
@@ -33,6 +31,7 @@ import {
 import { FolderPathStatusIndicator } from './FolderPathStatusIndicator'
 import { RepoScanUnavailableIndicator } from './RepoScanUnavailableIndicator'
 import {
+  isFolderWorkspaceCreateDisabled,
   ProjectGroupCreateWorkspaceButton,
   ProjectGroupHeaderMenu
 } from './project-group-header-actions'
@@ -47,6 +46,11 @@ import {
 } from './header-event-guards'
 import type { WorktreeSidebarHeaderDrag } from '../drag/use-header-drag'
 import { getWorktreeOptionId } from './option-dom'
+import type { RenderRow } from '../listing/render-row'
+import {
+  type getSingleWorktreeProjectHeader,
+  SingleWorktreeProjectAgents
+} from './single-worktree-project-header'
 
 export type SectionHeaderRowContext = {
   groupBy: WorktreeGroupBy
@@ -74,29 +78,23 @@ export type SectionHeaderRowContext = {
   onWorkspaceStatusDrop: (event: React.DragEvent, status: WorkspaceStatus) => void
 }
 
-// The folder-scan project group whose parent path is gone can't create new workspaces.
-function isFolderWorkspaceCreateDisabled(status: FolderWorkspacePathStatus | null): boolean {
-  return (
-    status?.exists === false &&
-    (isConfirmedStaleFolderPathStatus(status) || status.reason === 'ambiguous-connection')
-  )
-}
-
 export function renderWorktreeSectionHeaderRow(args: {
   ctx: SectionHeaderRowContext
-  row: GroupHeaderRow
+  row: Extract<RenderRow, { type: 'header' }>
+  singleHeader?: ReturnType<typeof getSingleWorktreeProjectHeader>
   vItem: VirtualItem
   isActiveStickyHeader: boolean
   hasStickyHost: boolean
   hasHeaderTopSpacing: boolean
   measureVirtualRowElement: (element: HTMLDivElement | null) => void
 }): React.JSX.Element {
-  const { ctx, row, vItem, isActiveStickyHeader } = args
+  const { ctx, row, vItem, isActiveStickyHeader, singleHeader } = args
+  const single = row.singleWorktree
   const { headerDrag } = ctx
-  const isRepoHeader = ctx.groupBy === 'repo' && row.repo !== undefined
+  const repo = ctx.groupBy === 'repo' ? row.repo : undefined
   const isProjectGroupHeader = ctx.groupBy === 'repo' && row.projectGroup !== undefined
   // Drag keys on the project's anchor and skips copies an earlier host section already drew.
-  const headerRepo = isRepoHeader ? getHeaderDragRepo(row) : undefined
+  const headerRepo = repo ? getHeaderDragRepo(row) : undefined
   const projectIdForHeader = headerRepo?.id
   const projectGroupIdForHeader =
     isProjectGroupHeader && !row.repo && typeof row.projectGroup?.id === 'string'
@@ -126,7 +124,7 @@ export function renderWorktreeSectionHeaderRow(args: {
       : undefined
   const isDraggableRepoHeader = Boolean(
     headerDrag.canReorderRepoHeaders &&
-    isRepoHeader &&
+    repo &&
     projectIdForHeader &&
     repoHeaderBucketKey &&
     (headerDrag.sidebarRepoHeaderIdsByBucket.get(repoHeaderBucketKey)?.length ?? 0) > 1
@@ -175,11 +173,13 @@ export function renderWorktreeSectionHeaderRow(args: {
       })
     : null
   const collapseKey = row.collapseKey ?? row.key
-  const isHeaderCollapsed = ctx.collapsedGroups.has(collapseKey)
   // Why: repo/project/status/pinned share compact section chrome; flat "All" stays a simple label.
   const showHeaderCollapseAffordance =
+    !single &&
     row.count > 0 &&
-    (isRepoHeader || isProjectGroupHeader || headerWorkspaceStatus !== null || isPinnedHeader)
+    (repo || isProjectGroupHeader || headerWorkspaceStatus !== null || isPinnedHeader)
+  const toggleGroup = () => ctx.toggleGroupWithScrollAnchor(collapseKey)
+  const activateOrToggle = singleHeader?.activate ?? toggleGroup
   return (
     <div
       key={vItem.key}
@@ -187,7 +187,7 @@ export function renderWorktreeSectionHeaderRow(args: {
       data-worktree-virtual-row
       data-worktree-virtual-row-key={String(vItem.key)}
       data-worktree-virtual-row-start={vItem.start}
-      data-worktree-sticky-header=""
+      data-worktree-sticky-header={single ? undefined : ''}
       data-worktree-sticky-header-active={isActiveStickyHeader ? '' : undefined}
       data-index={vItem.index}
       ref={args.measureVirtualRowElement}
@@ -207,11 +207,12 @@ export function renderWorktreeSectionHeaderRow(args: {
     >
       <ProjectHeaderHostTooltip label={label} context={hostContext}>
         <div
-          id={getWorktreeOptionId(row.key)}
-          role="button"
+          {...(singleHeader?.attributes ?? { id: getWorktreeOptionId(row.key), role: 'button' })}
           tabIndex={0}
           aria-label={hostContext ? `${label} — ${hostContext.label}` : undefined}
-          aria-expanded={showHeaderCollapseAffordance ? !isHeaderCollapsed : undefined}
+          aria-expanded={
+            showHeaderCollapseAffordance ? !ctx.collapsedGroups.has(collapseKey) : undefined
+          }
           data-repo-header-id={projectIdForHeader}
           data-repo-header-index={repoHeaderIndex}
           data-repo-header-bucket={repoHeaderBucketKey}
@@ -238,7 +239,9 @@ export function renderWorktreeSectionHeaderRow(args: {
             // Keep grab on the title; action buttons use pointer cursors.
             'group relative flex h-7 w-full items-center gap-1.5 pr-2 text-left transition-all',
             !(isDraggableRepoHeader || isDraggableProjectGroupHeader) && 'cursor-pointer',
-            ctx.highlightedRevealRowKey === row.key &&
+            singleHeader?.className,
+            (ctx.highlightedRevealRowKey === row.key ||
+              (single && ctx.highlightedRevealRowKey === single.rowKey)) &&
               'rounded-md bg-worktree-sidebar-accent ring-1 ring-worktree-sidebar-ring/50',
             (isDraggingThis || isDraggingThisProjectGroup) &&
               'bg-accent/80 ring-1 ring-ring/40 shadow-md rounded-md scale-[1.01]',
@@ -253,7 +256,7 @@ export function renderWorktreeSectionHeaderRow(args: {
           style={{
             // Why: non-project headers like "All" are flat-list labels; don't reserve project hierarchy indent.
             paddingLeft:
-              isRepoHeader || isProjectGroupHeader
+              repo || isProjectGroupHeader
                 ? getProjectGroupHeaderPaddingLeft(row.projectGroupDepth ?? 0)
                 : WORKTREE_SECTION_HEADER_PADDING_LEFT
           }}
@@ -288,18 +291,17 @@ export function renderWorktreeSectionHeaderRow(args: {
                 : undefined
           }
           onClick={(event) => {
-            if (shouldIgnoreRepoHeaderToggle(event)) {
-              return
+            if (!shouldIgnoreRepoHeaderToggle(event) && !singleHeader?.select(event)) {
+              activateOrToggle()
             }
-            ctx.toggleGroupWithScrollAnchor(collapseKey)
           }}
-          onKeyDown={(e) => {
-            if (shouldIgnoreRepoHeaderToggle(e)) {
-              return
-            }
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              ctx.toggleGroupWithScrollAnchor(collapseKey)
+          onKeyDown={(event) => {
+            if (
+              (event.key === 'Enter' || event.key === ' ') &&
+              !shouldIgnoreRepoHeaderToggle(event)
+            ) {
+              event.preventDefault()
+              activateOrToggle()
             }
           }}
         >
@@ -338,7 +340,7 @@ export function renderWorktreeSectionHeaderRow(args: {
                 {hostContext ? <ProjectHeaderHostLabel context={hostContext} /> : null}
                 <RepoForkIndicator upstream={row.repo?.upstream} />
                 <FolderPathStatusIndicator status={projectGroupPathStatus} />
-                {isRepoHeader ? <RepoScanUnavailableIndicator repo={row.repo!} /> : null}
+                {repo ? <RepoScanUnavailableIndicator repo={repo} /> : null}
               </div>
             </div>
           </div>
@@ -353,11 +355,14 @@ export function renderWorktreeSectionHeaderRow(args: {
                 onClick={(event) => {
                   event.preventDefault()
                   event.stopPropagation()
-                  ctx.toggleGroupWithScrollAnchor(collapseKey)
+                  toggleGroup()
                 }}
               >
                 <ChevronDown
-                  className={cn('size-3.5 transition-transform', isHeaderCollapsed && '-rotate-90')}
+                  className={cn(
+                    'size-3.5 transition-transform',
+                    ctx.collapsedGroups.has(collapseKey) && '-rotate-90'
+                  )}
                 />
               </div>
             ) : null}
@@ -382,19 +387,19 @@ export function renderWorktreeSectionHeaderRow(args: {
               />
             ) : null}
 
-            {row.repo && ctx.groupBy === 'repo' ? (
+            {repo ? (
               <RepoHeaderProjectActionsMenu
-                repo={row.repo}
+                repo={repo}
                 label={label}
                 projectGroups={ctx.projectGroups}
                 actions={ctx.projectActions}
               />
             ) : null}
 
-            {row.repo && ctx.groupBy === 'repo' ? (
+            {repo ? (
               <RepoHeaderCreateWorkspaceButton
-                key={`${row.repo.executionHostId ?? 'local'}:${row.repo.connectionId ?? ''}`}
-                repo={row.repo}
+                key={`${repo.executionHostId ?? 'local'}:${repo.connectionId ?? ''}`}
+                repo={repo}
                 label={label}
                 pinHost={row.hostId !== undefined}
                 onCreateForRepo={ctx.projectActions.onCreateForRepo}
@@ -403,6 +408,7 @@ export function renderWorktreeSectionHeaderRow(args: {
           </ProjectHeaderActions>
         </div>
       </ProjectHeaderHostTooltip>
+      {single ? <SingleWorktreeProjectAgents worktreeId={single.worktree.id} /> : null}
     </div>
   )
 }

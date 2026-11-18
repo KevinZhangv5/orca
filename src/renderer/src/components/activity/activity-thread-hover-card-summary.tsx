@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react'
-import { Cloud, Copy, FolderGit2, GitBranch, Laptop, LocateFixed, Server } from 'lucide-react'
+import { Copy, FolderGit2, LocateFixed } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store'
 import { RepoBadgeMark } from '@/components/repo/RepoBadgeLabel'
@@ -19,11 +19,7 @@ import {
 import type { GlobalSettings } from '../../../../shared/global-settings-types'
 import { getHostDisplayLabelOverrides } from '../../../../shared/host-setting-overrides'
 import CommentMarkdown from '../sidebar/CommentMarkdown'
-import { DetailHeader, MetadataActionIcon } from '../sidebar/WorktreeCardMetadataControls'
-import {
-  WorktreeCardDetailSection,
-  WorktreeCardDetailSectionContent
-} from '../sidebar/WorktreeCardDetailSection'
+import { MetadataActionIcon } from '../sidebar/WorktreeCardMetadataControls'
 import { EventTime, ThreadAgentStateIndicator } from './activity-thread-controls'
 import { activityThreadRowCopy, threadAgentStateLabel } from './activity-thread-presentation'
 import { getActivityThreadWorkspaceTitle } from '@/lib/activity-thread-display'
@@ -68,6 +64,18 @@ export function ActivityThreadHoverCardSummary({
   const branchIdentityDisplay = useMemo(() => getWorktreeGitIdentityDisplay(worktree), [worktree])
   const { taskTitle, needsAttention } = activityThreadRowCopy(thread)
   const workspaceTitle = getActivityThreadWorkspaceTitle(worktree)
+  const branchLabel =
+    branchIdentityDisplay?.kind === 'branch'
+      ? branchIdentityDisplay.branchName
+      : branchIdentityDisplay?.sidebarLabel
+  const workspaceDetails = [
+    workspaceTitle,
+    branchLabel === workspaceTitle ? undefined : branchLabel,
+    hostDisplayLabel,
+    worktree.path
+  ]
+    .filter(Boolean)
+    .join('\n')
   const copyPathLabel = translate(
     'auto.components.activity.ActivityThreadHoverCard.copyPath',
     'Copy path'
@@ -162,76 +170,41 @@ export function ActivityThreadHoverCardSummary({
         ) : null}
       </div>
 
-      <WorktreeCardDetailSection>
-        <DetailHeader
-          icon={<FolderGit2 className="size-3 text-muted-foreground" />}
-          label={translate(
-            'auto.components.activity.ActivityThreadHoverCard.workspace',
-            'Workspace'
-          )}
-          actions={
-            canJump ? (
-              <MetadataActionIcon
-                label={translate(
-                  'auto.components.activity.ActivityThreadHoverCard.jumpToWorkspace',
-                  'Jump to workspace'
-                )}
-                onClick={handleJumpToWorkspace}
-              >
-                <LocateFixed className="size-3" />
-              </MetadataActionIcon>
-            ) : null
-          }
-        />
-        <WorktreeCardDetailSectionContent className="space-y-2">
-          <div className="flex min-w-0 items-center gap-1.5">
-            {repo ? (
-              <div className="flex shrink-0 items-center gap-1 rounded-[4px] border border-border bg-accent px-1.5 py-0.5 dark:border-border/60 dark:bg-accent/50">
-                <RepoBadgeMark color={repo.badgeColor} />
-                <span className="max-w-[7rem] truncate text-[10px] font-semibold lowercase text-foreground">
-                  {repo.displayName}
-                </span>
-              </div>
-            ) : null}
-            <span className="truncate text-[12.5px] font-semibold text-foreground">
-              {workspaceTitle}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5 text-xs" title={workspaceDetails}>
+          <FolderGit2 className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="shrink-0 text-2xs font-semibold text-muted-foreground">
+            {translate('auto.components.activity.ActivityThreadHoverCard.workspace', 'Workspace')}
+          </span>
+          {repo && repo.displayName !== workspaceTitle ? (
+            <span className="flex max-w-[50%] min-w-0 items-center gap-1">
+              <RepoBadgeMark color={repo.badgeColor} />
+              <span className="truncate font-semibold" title={repo.displayName}>
+                {repo.displayName}
+              </span>
             </span>
-          </div>
-
-          {branchIdentityDisplay ? (
-            <div className="flex min-w-0 items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
-              <GitBranch className="size-3 shrink-0" />
-              <span className="truncate">
-                {branchIdentityDisplay.kind === 'branch'
-                  ? branchIdentityDisplay.branchName
-                  : branchIdentityDisplay.sidebarLabel}
-              </span>
-            </div>
           ) : null}
-
-          <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-            {parsedHost?.kind === 'runtime' ? (
-              <Cloud className="size-3 shrink-0" />
-            ) : parsedHost?.kind === 'ssh' ? (
-              <Server className="size-3 shrink-0" />
-            ) : (
-              <Laptop className="size-3 shrink-0" />
-            )}
-            <span className="truncate font-medium">{hostDisplayLabel}</span>
-          </div>
-
+          <span className="truncate">{workspaceTitle}</span>
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5">
           {worktree.path ? (
-            <div className="flex items-center justify-between gap-1.5 rounded border border-border/30 bg-accent/40 px-2 py-1 font-mono text-[10.5px] text-muted-foreground">
-              <span className="truncate" title={worktree.path}>
-                {worktree.path}
-              </span>
-              <MetadataActionIcon label={copyPathLabel} onClick={handleCopyPath}>
-                <Copy className="size-2.5" />
-              </MetadataActionIcon>
-            </div>
+            <MetadataActionIcon label={copyPathLabel} onClick={handleCopyPath}>
+              <Copy className="size-3" />
+            </MetadataActionIcon>
           ) : null}
-        </WorktreeCardDetailSectionContent>
-      </WorktreeCardDetailSection>
+          {canJump ? (
+            <MetadataActionIcon
+              label={translate(
+                'auto.components.activity.ActivityThreadHoverCard.jumpToWorkspace',
+                'Jump to workspace'
+              )}
+              onClick={handleJumpToWorkspace}
+            >
+              <LocateFixed className="size-3" />
+            </MetadataActionIcon>
+          ) : null}
+        </div>
+      </div>
     </>
   )
 }

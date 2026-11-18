@@ -29,3 +29,22 @@ describe('agent dashboard toggle shortcut', () => {
     ).toEqual({ type: 'toggleAgentDashboard' })
   })
 })
+
+describe('activity popout shortcut', () => {
+  it.each(['darwin', 'linux', 'win32'] as const)(
+    'is unbound by default and uses a configured binding in a terminal on %s',
+    (platform) => {
+      const event = { ...input, meta: platform === 'darwin', control: platform !== 'darwin' }
+      const context = { context: 'terminal', terminalShortcutPolicy: 'terminal-first' } as const
+      expect(resolveWindowShortcutAction(event, platform, {}, context)).toBeNull()
+      expect(
+        resolveWindowShortcutAction(
+          event,
+          platform,
+          { 'activity.togglePopout': ['Mod+Alt+D'] },
+          context
+        )
+      ).toEqual({ type: 'toggleActivityPopout' })
+    }
+  )
+})

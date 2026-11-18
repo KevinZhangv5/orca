@@ -58,6 +58,17 @@ export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void
     )
   }
 
+  if (window.api.ui.onToggleActivityPopout) {
+    unsubs.push(
+      window.api.ui.onToggleActivityPopout(() => {
+        const store = useAppStore.getState()
+        if (store.activeView !== 'settings' && store.activeModal === 'none') {
+          store.setActivityPopoutOpen(!store.activityPopoutOpen)
+        }
+      })
+    )
+  }
+
   if (window.api.ui.onToggleAgentDashboard) {
     unsubs.push(
       window.api.ui.onToggleAgentDashboard(() => {

@@ -27,6 +27,9 @@ export function buildLineageRowRekeyMap(rows: readonly RenderRow[]): ReadonlyMap
       }
       continue
     }
+    if (row.type === 'header' && row.singleWorktree) {
+      rekeyed.set(`wt:${row.singleWorktree.rowKey}`, getRenderRowKey(row))
+    }
     if (row.type !== 'item') {
       continue
     }
@@ -143,7 +146,7 @@ export function getStickyHeaderIndexes(rows: readonly RenderRow[]): number[] {
     // Pin top-level project groups rather than nested repo headers.
     if (
       row.type === 'host-header' ||
-      (row.type === 'header' && (row.projectGroupDepth ?? 0) === 0)
+      (row.type === 'header' && !row.singleWorktree && (row.projectGroupDepth ?? 0) === 0)
     ) {
       indexes.push(index)
     }

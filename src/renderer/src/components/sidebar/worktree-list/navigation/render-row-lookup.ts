@@ -37,6 +37,9 @@ export function getRenderRowSidebarKey(row: RenderRow): string | null {
 }
 
 export function rowKeyMatchesRenderRow(row: RenderRow, rowKey: string): boolean {
+  if (row.type === 'header' && row.singleWorktree?.rowKey === rowKey) {
+    return true
+  }
   if (row.type === 'lineage-group') {
     return row.rows.some((item) => item.rowKey === rowKey)
   }
@@ -78,7 +81,7 @@ export function renderRowContainsWorktree(
   if (row.type === 'lineage-group') {
     return row.rows.some((item) => itemMatchesWorktree(item, worktreeId, executionHostId))
   }
-  return row.type === 'item' && itemMatchesWorktree(row, worktreeId, executionHostId)
+  return getRenderRowWorktreeItem(row, worktreeId, executionHostId) !== null
 }
 
 export function getRenderRowWorktreeItem(
@@ -89,7 +92,8 @@ export function getRenderRowWorktreeItem(
   if (row.type === 'lineage-group') {
     return row.rows.find((item) => itemMatchesWorktree(item, worktreeId, executionHostId)) ?? null
   }
-  return row.type === 'item' && itemMatchesWorktree(row, worktreeId, executionHostId) ? row : null
+  const item = row.type === 'header' ? row.singleWorktree : row.type === 'item' ? row : undefined
+  return item && itemMatchesWorktree(item, worktreeId, executionHostId) ? item : null
 }
 
 // Prefer the worktree's natural group row over its pinned duplicate when both are rendered.
@@ -135,7 +139,8 @@ export function findPreferredRenderRowIndexForWorktreeIdentity(
       }
       continue
     }
-    const itemRows = row.type === 'lineage-group' ? row.rows : row.type === 'item' ? [row] : []
+    const item = getRenderRowWorktreeItem(row, worktree.id, worktree.hostId)
+    const itemRows = row.type === 'lineage-group' ? row.rows : item ? [item] : []
     const itemRow = itemRows.find(
       (candidate) => getWorktreeHostIdentity(candidate.worktree) === identity
     )

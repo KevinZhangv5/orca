@@ -1,10 +1,6 @@
-// The File Explorer's user-selectable ordering. Directories stay ahead of files
-// in every mode (Finder / VS Code do the same), so only the within-group
-// comparison changes.
-
 import { compareFileNames } from '../../../../shared/file-name-sort'
 
-export type FileExplorerSortKey = 'name' | 'modified' | 'created'
+export type FileExplorerSortKey = 'name' | 'name-mixed' | 'modified' | 'created'
 export type FileExplorerSortDirection = 'asc' | 'desc'
 
 export type FileExplorerSort = {
@@ -17,11 +13,15 @@ export const DEFAULT_FILE_EXPLORER_SORT: FileExplorerSort = { key: 'name', direc
 /** Time sorts read newest-first by default; name reads A→Z. Applied when the key
  *  changes, so a direction the user picked by hand is never overwritten. */
 export function defaultDirectionForSortKey(key: FileExplorerSortKey): FileExplorerSortDirection {
-  return key === 'name' ? 'asc' : 'desc'
+  return isFileExplorerNameSortKey(key) ? 'asc' : 'desc'
+}
+
+export function isFileExplorerNameSortKey(key: unknown): key is 'name' | 'name-mixed' {
+  return key === 'name' || key === 'name-mixed'
 }
 
 export function isFileExplorerSortKey(value: unknown): value is FileExplorerSortKey {
-  return value === 'name' || value === 'modified' || value === 'created'
+  return isFileExplorerNameSortKey(value) || value === 'modified' || value === 'created'
 }
 
 export function isFileExplorerSortDirection(value: unknown): value is FileExplorerSortDirection {
@@ -35,24 +35,26 @@ export type FileExplorerSortableEntry = {
   birthtimeMs?: number
 }
 
-function timestampFor(entry: FileExplorerSortableEntry, key: FileExplorerSortKey): number | null {
+function timestampFor(
+  entry: FileExplorerSortableEntry,
+  key: 'modified' | 'created'
+): number | null {
   const value = key === 'created' ? entry.birthtimeMs : entry.mtimeMs
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-/** Compares two entries already known to be in the same directory/file group.
- *  Entries missing the requested timestamp sink below the ones that have it —
+/** Entries missing the requested timestamp sink below the ones that have it —
  *  an older remote host sends none, which degrades the whole listing to name order. */
 export function compareFileExplorerEntries(
   a: FileExplorerSortableEntry,
   b: FileExplorerSortableEntry,
   sort: FileExplorerSort
 ): number {
-  if (a.isDirectory !== b.isDirectory) {
+  if (sort.key !== 'name-mixed' && a.isDirectory !== b.isDirectory) {
     return a.isDirectory ? -1 : 1
   }
   const byName = compareFileNames(a.name, b.name)
-  if (sort.key === 'name') {
+  if (isFileExplorerNameSortKey(sort.key)) {
     return sort.direction === 'desc' ? -byName : byName
   }
   const left = timestampFor(a, sort.key)

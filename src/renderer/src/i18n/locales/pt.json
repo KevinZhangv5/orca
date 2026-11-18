@@ -19561,6 +19561,10 @@
     }
   },
   "components": {
+    "fileExplorer": {
+      "sortByName": "Nome (pastas primeiro)",
+      "sortByNameMixed": "Nome (arquivos e pastas juntos)"
+    },
     "onboarding": {
       "flow": {
         "stepTooltip": {

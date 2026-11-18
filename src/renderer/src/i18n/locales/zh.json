@@ -19664,7 +19664,8 @@
     },
     "fileExplorer": {
       "sortBy": "排序方式",
-      "sortByName": "名称",
+      "sortByName": "名称（文件夹优先）",
+      "sortByNameMixed": "名称（文件和文件夹混排）",
       "sortByModified": "修改时间",
       "sortByCreated": "创建时间",
       "sortAscending": "升序",
@@ -19753,6 +19754,8 @@
   "dashboard": {
     "sidebar": {
       "dashboardLabel": "智能体仪表盘",
+      "activityPopout": "活动浮窗",
+      "closeActivityPopout": "关闭活动浮窗",
       "openActivity": "查看活动",
       "closeActivity": "关闭活动视图",
       "projects": "项目",
@@ -21688,6 +21691,7 @@
       "workspaceRename": "重命名工作树",
       "workspaceDelete": "删除工作区",
       "workspaceOpenBoard": "切换工作区看板",
+      "activityTogglePopout": "切换活动浮窗",
       "dashboardToggle": "切换智能体仪表盘",
       "workspaceSelectByIndex": "选择工作区 1–9",
       "voiceDictation": "听写",

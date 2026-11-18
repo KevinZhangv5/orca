@@ -112,7 +112,7 @@ describe('ActivityThreadHoverCard and ActivityThreadRow', () => {
     document.body.replaceChildren()
   })
 
-  it('renders the thread row with task title and workspace label', async () => {
+  it('renders the thread row with task title, project badge and workspace label', async () => {
     const thread = createTestThread()
 
     await act(async () => {
@@ -126,6 +126,9 @@ describe('ActivityThreadHoverCard and ActivityThreadRow', () => {
       card?.querySelector('button[aria-label="Audit current HEAD on m4air environment"]')
     ).not.toBeNull()
     expect(card?.textContent).toContain('Audit current HEAD on m4air environment')
+    expect(card?.querySelector('button[aria-keyshortcuts] [data-slot="badge"]')?.textContent).toBe(
+      'Repo'
+    )
     expect(card?.textContent).toContain('m4air-audit')
   })
 
@@ -197,12 +200,16 @@ describe('ActivityThreadHoverCard and ActivityThreadRow', () => {
       )
     })
 
-    const content = container.querySelector('[data-testid="hover-card-content"]')?.textContent ?? ''
+    const card = container.querySelector('[data-testid="hover-card-content"]')
+    const content = card?.textContent ?? ''
+    const workspaceLine = card?.querySelector('[title^="m4air-audit"]')
 
-    expect(content).toContain('Workspace')
-    expect(content).toContain('m4air-audit')
-    expect(content).toContain('feat/m4air-performance')
-    expect(content).toContain('/Users/test/projects/orca/worktrees/m4air-audit')
+    expect(workspaceLine?.textContent).toBe('WorkspaceRepom4air-audit')
+    expect(workspaceLine?.getAttribute('title')).toContain('feat/m4air-performance')
+    expect(workspaceLine?.getAttribute('title')).toContain(
+      '/Users/test/projects/orca/worktrees/m4air-audit'
+    )
+    expect(card?.querySelector('button[aria-label="Copy path"]')).not.toBeNull()
 
     expect(content).toContain('Claude')
     expect(content).toContain('Audit current HEAD on m4air environment')

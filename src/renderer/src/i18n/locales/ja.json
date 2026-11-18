@@ -19663,7 +19663,8 @@
     },
     "fileExplorer": {
       "sortBy": "並び替え",
-      "sortByName": "名前",
+      "sortByName": "名前（フォルダー優先）",
+      "sortByNameMixed": "名前（ファイルとフォルダーを混在）",
       "sortByModified": "更新日時",
       "sortByCreated": "作成日時",
       "sortAscending": "昇順",

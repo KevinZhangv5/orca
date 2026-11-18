@@ -29,11 +29,12 @@ describe('file explorer sort', () => {
 
   it('reads time newest-first and name A→Z when the key changes', () => {
     expect(defaultDirectionForSortKey('name')).toBe('asc')
+    expect(defaultDirectionForSortKey('name-mixed')).toBe('asc')
     expect(defaultDirectionForSortKey('modified')).toBe('desc')
     expect(defaultDirectionForSortKey('created')).toBe('desc')
   })
 
-  it('keeps directories ahead of files in every mode', () => {
+  it('keeps directories ahead of files in the grouped name and date modes', () => {
     const entries = [
       entry('zzz-dir', { isDirectory: true, mtimeMs: 1 }),
       entry('aaa-file', { mtimeMs: 999 })
@@ -47,6 +48,22 @@ describe('file explorer sort', () => {
     ] as const) {
       expect(sortFileExplorerEntries(entries, sort).map((e) => e.name)[0]).toBe('zzz-dir')
     }
+  })
+
+  it('sorts files and directories together by natural name in both directions', () => {
+    const entries = [
+      entry('item20', { isDirectory: true }),
+      entry('item2'),
+      entry('item3', { isDirectory: true }),
+      entry('item10')
+    ]
+
+    expect(
+      sortFileExplorerEntries(entries, sortBy('name-mixed', 'asc')).map((e) => e.name)
+    ).toEqual(['item2', 'item3', 'item10', 'item20'])
+    expect(
+      sortFileExplorerEntries(entries, sortBy('name-mixed', 'desc')).map((e) => e.name)
+    ).toEqual(['item20', 'item10', 'item3', 'item2'])
   })
 
   it('orders names naturally in both directions', () => {
@@ -153,6 +170,7 @@ describe('file explorer sort', () => {
 
   it('rejects persisted values outside the known enums', () => {
     expect(isFileExplorerSortKey('modified')).toBe(true)
+    expect(isFileExplorerSortKey('name-mixed')).toBe(true)
     expect(isFileExplorerSortKey('size')).toBe(false)
     expect(isFileExplorerSortKey(null)).toBe(false)
     expect(isFileExplorerSortDirection('desc')).toBe(true)

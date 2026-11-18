@@ -1,3 +1,4 @@
+import { isConfirmedStaleFolderPathStatus } from '../../../../../../shared/folder-workspace-path-status'
 import React from 'react'
 import { Ellipsis, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -132,5 +133,13 @@ export function ProjectGroupCreateWorkspaceButton({
           : createLabel}
       </TooltipContent>
     </Tooltip>
+  )
+}
+
+// The folder-scan project group whose parent path is gone can't create new workspaces.
+export function isFolderWorkspaceCreateDisabled(status: FolderWorkspacePathStatus | null): boolean {
+  return (
+    status?.exists === false &&
+    (isConfirmedStaleFolderPathStatus(status) || status.reason === 'ambiguous-connection')
   )
 }

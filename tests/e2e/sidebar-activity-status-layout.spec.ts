@@ -1,5 +1,7 @@
+import { writeFile } from 'node:fs/promises'
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { expect, test } from './helpers/orca-app'
+import { addRepoWithWorkspaces } from './helpers/repo-with-workspaces'
 import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 
 type ActivityState = 'idle' | 'working' | 'blocked'
@@ -192,7 +194,9 @@ for (const theme of ['dark', 'light'] as const) {
         if (!store) {
           throw new Error('window.__store is unavailable')
         }
-        await store.getState().updateSettings({ theme, agentsSidebarIntroShown: true })
+        await store
+          .getState()
+          .updateSettings({ theme, uiLanguage: 'en', agentsSidebarIntroShown: true })
         store.getState().setSidebarBody('workspaces')
         store.setState({
           worktreesByRepo: Object.fromEntries(
@@ -276,3 +280,158 @@ for (const theme of ['dark', 'light'] as const) {
     }
   })
 }
+
+test('activity popout shares the sidebar filter and opens with the sidebar collapsed', async ({
+  orcaPage,
+  electronApp
+}, testInfo) => {
+  await waitForSessionReady(orcaPage)
+  const worktreeId = await waitForActiveWorktree(orcaPage)
+  await orcaPage.evaluate(async () => {
+    const state = window.__store?.getState()
+    await state?.updateSettings({ uiLanguage: 'en', agentsSidebarIntroShown: true })
+    state?.setSidebarWidth(220)
+    state?.setSidebarOpen(true)
+    state?.setSidebarBody('workspaces')
+    state?.setAgentsShowSearch(true)
+    await state?.setKeybindingOverride('activity.togglePopout', ['Mod+Alt+Shift+Y'])
+  })
+  await seedActivity(orcaPage, worktreeId, 'working', 2)
+  const trigger = orcaPage.getByRole('button', { name: 'Activity popout', exact: true })
+  const popout = orcaPage.getByRole('dialog', { name: 'View activity' })
+  await trigger.click()
+  await expect(popout.getByRole('button', { name: 'Activity layout 0', exact: true })).toBeVisible()
+  await expect(
+    orcaPage.getByRole('button', { name: 'View activity', exact: true })
+  ).toHaveAttribute('aria-pressed', 'false')
+  await orcaPage.keyboard.press('Escape')
+  await expect(popout).toBeHidden()
+
+  await orcaPage.getByRole('button', { name: 'View activity', exact: true }).click()
+  await trigger.click()
+  const sidebarSearch = orcaPage.getByRole('textbox', { name: 'Search', exact: true }).first()
+  await popout.getByRole('textbox', { name: 'Search', exact: true }).fill('Activity layout 1')
+  await expect(sidebarSearch).toHaveValue('Activity layout 1')
+  await expect(
+    orcaPage.getByRole('button', { name: 'Activity layout 1', exact: true })
+  ).toHaveCount(2)
+  await expect(
+    orcaPage.getByRole('button', { name: 'Activity layout 0', exact: true })
+  ).toHaveCount(0)
+  await popout.getByRole('button', { name: 'Thread list options' }).click()
+  await expect(orcaPage.getByRole('menuitemcheckbox', { name: 'Show search' })).toBeVisible()
+  await orcaPage.keyboard.press('Escape')
+  await expect(popout).toBeVisible()
+  await popout.getByRole('button', { name: 'Close activity popout' }).click()
+  await expect(popout).toBeHidden()
+  await expect(sidebarSearch).toHaveValue('Activity layout 1')
+
+  await orcaPage.evaluate(() => window.__store?.getState().setSidebarOpen(false))
+  // Hidden CDP keystrokes bypass Electron's before-input-event listener.
+  const pressShortcut = () =>
+    electronApp.evaluate(({ BrowserWindow }) => {
+      const contents = BrowserWindow.getAllWindows()[0]?.webContents
+      let claimed = false
+      const primaryIsMeta = process.platform === 'darwin'
+      contents?.emit(
+        'before-input-event',
+        {
+          preventDefault: () => {
+            claimed = true
+          }
+        },
+        {
+          type: 'keyDown',
+          code: 'KeyY',
+          key: 'Y',
+          meta: primaryIsMeta,
+          control: !primaryIsMeta,
+          alt: true,
+          shift: true,
+          isAutoRepeat: false
+        }
+      )
+      return claimed
+    })
+  expect(await pressShortcut()).toBe(true)
+  await expect(popout.getByRole('textbox', { name: 'Search', exact: true })).toHaveValue(
+    'Activity layout 1'
+  )
+  expect(
+    await electronApp.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows().every((window) => !window.isVisible())
+    )
+  ).toBe(true)
+  if (process.env.ORCA_CAPTURE_EVIDENCE === '1') {
+    const cdp = await orcaPage.context().newCDPSession(orcaPage)
+    try {
+      for (const theme of ['light', 'dark'] as const) {
+        await orcaPage.evaluate(
+          (theme) => window.__store?.getState().updateSettings({ theme }),
+          theme
+        )
+        await expect(orcaPage.locator('html')).toHaveClass(new RegExp(`\\b${theme}\\b`))
+        await expect(popout).toHaveCSS('opacity', '1')
+        const bounds = await popout.boundingBox()
+        if (!bounds) {
+          throw new Error('Activity popout geometry is unavailable')
+        }
+        const shot = await cdp.send('Page.captureScreenshot', {
+          format: 'png',
+          clip: { ...bounds, scale: 1 }
+        })
+        await writeFile(
+          testInfo.outputPath(`activity-popout-${theme}.png`),
+          Buffer.from(shot.data, 'base64')
+        )
+      }
+    } finally {
+      await cdp.detach()
+    }
+  }
+  expect(await pressShortcut()).toBe(true)
+  await expect(popout).toBeHidden()
+})
+
+test('single-worktree project titles activate and honor the card’s Agent setting', async ({
+  orcaPage
+}, testInfo) => {
+  await waitForSessionReady(orcaPage)
+  const originalId = await waitForActiveWorktree(orcaPage)
+  const { repoId, mainId } = await addRepoWithWorkspaces(orcaPage, testInfo, 0)
+  await orcaPage.evaluate(async () => {
+    const state = window.__store?.getState()
+    await state?.updateSettings({
+      uiLanguage: 'en',
+      compactWorktreeCards: false,
+      experimentalNewWorktreeCardStyle: false
+    })
+    state?.setSidebarBody('workspaces')
+    state?.setSidebarOpen(true)
+    state?.setGroupBy('repo')
+    state?.setWorktreeCardProperties(['inline-agents'])
+  })
+  const project = orcaPage.locator(`[role="option"][data-repo-header-id=${JSON.stringify(repoId)}]`)
+  await expect(project).toBeVisible()
+  await expect(project).not.toHaveAttribute('aria-expanded')
+  await project.press('Enter')
+  await expect(project).toHaveAttribute('aria-current', 'page')
+  await expect(project).toHaveAttribute('data-worktree-id', mainId)
+  await expect
+    .poll(() =>
+      orcaPage.evaluate((id) => window.__store?.getState().tabsByWorktree[id]?.length ?? 0, mainId)
+    )
+    .toBeGreaterThan(0)
+  await seedActivity(orcaPage, mainId, 'working', 1)
+  const projectRow = project.locator('xpath=ancestor::*[@data-worktree-virtual-row]')
+  await expect(projectRow.getByText('Activity layout 0')).toBeVisible()
+  await orcaPage.evaluate(() =>
+    window.__store?.getState().updateSettings({ compactWorktreeCards: true })
+  )
+  await expect(projectRow.getByText('Activity layout 0')).toBeHidden()
+
+  await orcaPage.evaluate((id) => window.__store?.getState().setActiveWorktree(id), originalId)
+  await expect(project).not.toHaveAttribute('aria-current')
+  await project.press('Space')
+  await expect(project).toHaveAttribute('aria-current', 'page')
+})

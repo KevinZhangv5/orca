@@ -1443,7 +1443,8 @@
     "fileExplorer": {
       "sortByCreated": "Date Created",
       "sortByModified": "Date Modified",
-      "sortByName": "Name"
+      "sortByName": "Name (Folders First)",
+      "sortByNameMixed": "Name (Files and Folders Together)"
     },
     "native-chat": {
       "approval": {

@@ -3,6 +3,15 @@ import { platformBindings } from './definitions-support'
 
 export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
   {
+    id: 'activity.togglePopout',
+    title: 'Toggle Activity Popout',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['activity', 'notification', 'popout', 'window'],
+    defaultBindings: platformBindings([]),
+    allowInTerminal: true
+  },
+  {
     id: 'fileExplorer.openWithSystemDefault',
     title: 'Open with default app',
     group: 'File Explorer',

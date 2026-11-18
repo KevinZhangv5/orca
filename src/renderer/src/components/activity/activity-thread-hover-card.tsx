@@ -18,7 +18,6 @@ import { WorktreeCardIssueDetailSection } from '../sidebar/WorktreeCardIssueDeta
 import { WorktreeCardReviewDetailSection } from '../sidebar/WorktreeCardReviewDetailSection'
 import { WorktreeCardAutomationDetailSection } from '../sidebar/WorktreeCardAutomationDetailSection'
 import { WorktreeCardCliDetailSection } from '../sidebar/WorktreeCardCliDetailSection'
-import { WorktreeCardPortsDetails } from '../sidebar/WorktreeCardPorts'
 import { WORKTREE_NATIVE_CONTEXT_MENU_ATTR } from '../sidebar/WorktreeContextMenu'
 import { useWorktreeCardDetailsHoverControl } from '../sidebar/worktree-card-details-hover-state'
 import { useWorktreeCardFoundation } from '../sidebar/use-worktree-card-foundation'
@@ -160,7 +159,7 @@ function ActivityThreadHoverCardContent({
     showAutomation: true,
     showCli: true,
     showComment: true,
-    showPorts: true,
+    showPorts: false,
     issueDisplay: linked.issueDisplay,
     linearIssue: linked.linearIssue,
     linearIssueDisplay: linked.linearIssueDisplay,
@@ -407,11 +406,6 @@ function ActivityThreadHoverCardContent({
               />
             </WorktreeCardDetailSectionContent>
           </WorktreeCardDetailSection>
-        )}
-
-        {/* Ports */}
-        {foundation.workspacePorts.length > 0 && (
-          <WorktreeCardPortsDetails ports={foundation.workspacePorts} />
         )}
       </SelectedTextCopyMenu>
     </HoverCardContent>

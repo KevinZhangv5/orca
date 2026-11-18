@@ -40,6 +40,7 @@ export type WindowShortcutAction =
   | { type: 'deleteCurrentWorkspace' }
   | { type: 'openWorkspaceBoard' }
   | { type: 'openTasks' }
+  | { type: 'toggleActivityPopout' }
   | { type: 'toggleAgentDashboard' }
   | { type: 'switchRecentTab' }
   | { type: 'jumpToWorktreeIndex'; index: number }
@@ -244,6 +245,9 @@ export function resolveWindowShortcutAction(
     return { type: 'openTasks' }
   }
 
+  if (actionMatches('activity.togglePopout', input, platform, keybindings, options)) {
+    return { type: 'toggleActivityPopout' }
+  }
   if (actionMatches('dashboard.toggle', input, platform, keybindings, options)) {
     return { type: 'toggleAgentDashboard' }
   }
@@ -284,51 +288,42 @@ export function resolveWindowShortcutAction(
 }
 
 export function getWindowShortcutActionId(action: WindowShortcutAction): KeybindingActionId | null {
-  switch (action.type) {
-    case 'zoom':
-      return action.direction === 'in'
-        ? 'zoom.in'
-        : action.direction === 'out'
-          ? 'zoom.out'
-          : 'zoom.reset'
-    case 'openSettings':
-      return 'app.settings'
-    case 'forceReload':
-      return 'app.forceReload'
-    case 'toggleWorktreePalette':
-      return 'worktree.palette'
-    case 'toggleFloatingTerminal':
-      return 'floatingTerminal.toggle'
-    case 'toggleLeftSidebar':
-      return 'sidebar.left.toggle'
-    case 'toggleRightSidebar':
-      return 'sidebar.right.toggle'
-    case 'openQuickOpen':
-      return 'worktree.quickOpen'
-    case 'toggleQuickCommandsMenu':
-      return 'tab.openQuickCommandsMenu'
-    case 'openNewWorkspace':
-      return 'workspace.create'
-    case 'deleteCurrentWorkspace':
-      return 'workspace.delete'
-    case 'openWorkspaceBoard':
-      return 'workspace.openBoard'
-    case 'openTasks':
-      return 'view.tasks'
-    case 'toggleAgentDashboard':
-      return 'dashboard.toggle'
-    case 'switchRecentTab':
-      return 'tab.previousRecent'
-    case 'worktreeHistoryNavigate':
-      return action.direction === 'back' ? 'worktree.history.back' : 'worktree.history.forward'
-    case 'dictationKeyDown':
-      return 'voice.dictation'
-    case 'jumpToWorktreeIndex':
-      return 'workspace.selectByIndex'
-    case 'jumpToTabIndex':
-      return 'tab.selectByIndex'
+  if (action.type === 'zoom') {
+    return action.direction === 'in'
+      ? 'zoom.in'
+      : action.direction === 'out'
+        ? 'zoom.out'
+        : 'zoom.reset'
   }
+  if (action.type === 'worktreeHistoryNavigate') {
+    return action.direction === 'back' ? 'worktree.history.back' : 'worktree.history.forward'
+  }
+  return WINDOW_SHORTCUT_ACTION_IDS[action.type]
 }
+
+const WINDOW_SHORTCUT_ACTION_IDS = {
+  openSettings: 'app.settings',
+  forceReload: 'app.forceReload',
+  toggleWorktreePalette: 'worktree.palette',
+  toggleFloatingTerminal: 'floatingTerminal.toggle',
+  toggleLeftSidebar: 'sidebar.left.toggle',
+  toggleRightSidebar: 'sidebar.right.toggle',
+  openQuickOpen: 'worktree.quickOpen',
+  toggleQuickCommandsMenu: 'tab.openQuickCommandsMenu',
+  openNewWorkspace: 'workspace.create',
+  deleteCurrentWorkspace: 'workspace.delete',
+  openWorkspaceBoard: 'workspace.openBoard',
+  openTasks: 'view.tasks',
+  toggleActivityPopout: 'activity.togglePopout',
+  toggleAgentDashboard: 'dashboard.toggle',
+  switchRecentTab: 'tab.previousRecent',
+  dictationKeyDown: 'voice.dictation',
+  jumpToWorktreeIndex: 'workspace.selectByIndex',
+  jumpToTabIndex: 'tab.selectByIndex'
+} as const satisfies Record<
+  Exclude<WindowShortcutAction['type'], 'zoom' | 'worktreeHistoryNavigate'>,
+  KeybindingActionId
+>
 
 export function windowShortcutActionCapturesTerminal(action: WindowShortcutAction): boolean {
   const actionId = getWindowShortcutActionId(action)

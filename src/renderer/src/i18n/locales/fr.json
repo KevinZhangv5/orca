@@ -18897,6 +18897,10 @@
     }
   },
   "components": {
+    "fileExplorer": {
+      "sortByName": "Nom (dossiers d’abord)",
+      "sortByNameMixed": "Nom (fichiers et dossiers ensemble)"
+    },
     "native-chat": {
       "imagePreview": {
         "fileActions": "Actions sur le fichier",

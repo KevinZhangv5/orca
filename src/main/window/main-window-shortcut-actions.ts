@@ -51,6 +51,9 @@ export function sendResolvedWindowShortcutAction(
     case 'openTasks':
       mainWindow.webContents.send('ui:openTasks')
       return
+    case 'toggleActivityPopout':
+      mainWindow.webContents.send('ui:toggleActivityPopout')
+      return
     case 'toggleAgentDashboard':
       mainWindow.webContents.send('ui:toggleAgentDashboard')
       return

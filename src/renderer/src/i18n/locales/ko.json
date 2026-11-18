@@ -19663,7 +19663,8 @@
     },
     "fileExplorer": {
       "sortBy": "정렬 기준",
-      "sortByName": "이름",
+      "sortByName": "이름(폴더 우선)",
+      "sortByNameMixed": "이름(파일과 폴더 함께)",
       "sortByModified": "수정한 날짜",
       "sortByCreated": "만든 날짜",
       "sortAscending": "오름차순",

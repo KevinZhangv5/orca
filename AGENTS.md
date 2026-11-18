@@ -1,3 +1,11 @@
+# 开发规范
+
+新功能使用新分支开发，一个分支可以有多个功能，就是按照次，建分支一次就用一个分支
+
+新开分支之前，先把旧的分支，询问用户建议要提交
+
+构建复用已有的命令，还有之前的经验，不要不看经验的情况下，直接构建
+
 # Useful Commands
 
 - **Before handoff**: `pnpm check:changed --maxWorkers=2` (format, lint, typecheck, affected tests, ratchets; cached when nothing changed)

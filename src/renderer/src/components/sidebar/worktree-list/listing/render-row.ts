@@ -2,7 +2,8 @@ import type { HostSectionRow } from '../../../../../../shared/sidebar-list/host-
 
 type WorktreeItemRow = Extract<HostSectionRow, { type: 'item' }>
 export type RenderRow =
-  | HostSectionRow
+  | Exclude<HostSectionRow, { type: 'header' }>
+  | (Extract<HostSectionRow, { type: 'header' }> & { singleWorktree?: WorktreeItemRow })
   | { type: 'lineage-group'; key: string; rows: WorktreeItemRow[] }
 
 export function getRenderRowKey(row: RenderRow): string {

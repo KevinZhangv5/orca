@@ -21,6 +21,7 @@ const badgeVariants = cva(
         /** Workspace execution-host context, quieter and squarer than status chips. */
         hostContext:
           'h-4 rounded border-border bg-accent px-1.5 text-[10px] leading-none text-muted-foreground dark:border-border/50 dark:bg-accent/80',
+        project: 'h-4 border-border bg-accent/50 px-1 py-0 text-2xs font-semibold text-foreground',
         /** A skill or file sitting inline in the chat message box, ringed while selected. */
         promptPill:
           'max-w-full border-border bg-secondary px-1.5 py-0 align-baseline text-muted-foreground data-[selected=true]:ring-1 data-[selected=true]:ring-ring'

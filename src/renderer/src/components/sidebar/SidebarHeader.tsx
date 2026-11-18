@@ -13,11 +13,13 @@ import { useAgentBucketCounts } from '@/components/dashboard/useAgentBucketCount
 
 type SidebarHeaderProps = {
   onWorkspaceBoardMenuOpenChange: (open: boolean) => void
+  activityPopoutTrigger?: React.ReactNode
   activityOptionsTarget?: React.Ref<HTMLDivElement>
 }
 
 const SidebarHeader = React.memo(function SidebarHeader({
   onWorkspaceBoardMenuOpenChange,
+  activityPopoutTrigger,
   activityOptionsTarget
 }: SidebarHeaderProps) {
   // Subscribe this memoized header to locale changes before using translate().
@@ -164,6 +166,7 @@ const SidebarHeader = React.memo(function SidebarHeader({
             </div>
           </PopoverContent>
         </Popover>
+        {activityPopoutTrigger}
         <SidebarHeaderActions
           onWorkspaceBoardMenuOpenChange={onWorkspaceBoardMenuOpenChange}
           agentsViewActive={agentsViewActive}

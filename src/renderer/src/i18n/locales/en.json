@@ -20584,7 +20584,8 @@
     },
     "fileExplorer": {
       "sortBy": "Sort By",
-      "sortByName": "Name",
+      "sortByName": "Name (Folders First)",
+      "sortByNameMixed": "Name (Files and Folders Together)",
       "sortByModified": "Date Modified",
       "sortByCreated": "Date Created",
       "sortAscending": "Ascending",
@@ -20669,6 +20670,8 @@
   "dashboard": {
     "sidebar": {
       "dashboardLabel": "Agent Dashboard",
+      "activityPopout": "Activity popout",
+      "closeActivityPopout": "Close activity popout",
       "openActivity": "View activity",
       "closeActivity": "Turn off activity view",
       "projects": "Projects",
@@ -22361,6 +22364,7 @@
       "workspaceRename": "Rename worktree",
       "workspaceDelete": "Delete Workspace",
       "workspaceOpenBoard": "Toggle Workspace Board",
+      "activityTogglePopout": "Toggle Activity Popout",
       "dashboardToggle": "Toggle Agent Dashboard",
       "workspaceSelectByIndex": "Select Workspace 1–9",
       "voiceDictation": "Dictation",

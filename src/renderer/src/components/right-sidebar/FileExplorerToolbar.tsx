@@ -52,7 +52,16 @@ const SORT_KEY_LABELS: readonly {
   token: string
   fallback: string
 }[] = [
-  { key: 'name', token: 'components.fileExplorer.sortByName', fallback: 'Name' },
+  {
+    key: 'name',
+    token: 'components.fileExplorer.sortByName',
+    fallback: 'Name (Folders First)'
+  },
+  {
+    key: 'name-mixed',
+    token: 'components.fileExplorer.sortByNameMixed',
+    fallback: 'Name (Files and Folders Together)'
+  },
   { key: 'modified', token: 'components.fileExplorer.sortByModified', fallback: 'Date Modified' },
   { key: 'created', token: 'components.fileExplorer.sortByCreated', fallback: 'Date Created' }
 ]

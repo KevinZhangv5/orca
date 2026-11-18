@@ -18556,6 +18556,10 @@
     }
   },
   "components": {
+    "fileExplorer": {
+      "sortByName": "Ad (önce klasörler)",
+      "sortByNameMixed": "Ad (dosyalar ve klasörler birlikte)"
+    },
     "onboarding": {
       "flow": {
         "stepTooltip": {
