@@ -1,11 +1,11 @@
-import type { Dispatch, RefObject, SetStateAction } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
 import { useEffect, useMemo, useRef } from 'react'
 import { useAppStore } from '@/store'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/worktree-runtime-owner'
 import { useWorkspaceFileBrowserActionPredicate } from '@/lib/file-preview'
-import type { RuntimeFileOperationArgs } from '@/runtime/runtime-file-client-types'
 import type { OpenFile } from '@/store/slices/editor'
 import type { Repo } from '../../../../shared/repo-types'
+import { isInLinkedDirectory } from './file-explorer-directory-listing'
 import type { FileExplorerRowProjection } from './file-explorer-row-projection'
 import type { TreeNode } from './file-explorer-types'
 import { buildFolderStatusMap, buildStatusMap } from './status-display'
@@ -47,22 +47,6 @@ type UseFileExplorerTreePaneStateParams = {
   pathOwner: LocalPathOpenOwner
 }
 
-type UseFileExplorerTreePaneStateResult = {
-  scrollRef: RefObject<HTMLDivElement | null>
-  runtimeDownloadContext: RuntimeFileOperationArgs | null
-  supportsFolderDownload: boolean
-  canOpenWorkspaceFileBrowserForPath: ReturnType<typeof useWorkspaceFileBrowserActionPredicate>
-  statusByRelativePath: ReturnType<typeof buildStatusMap>
-  folderStatusByRelativePath: ReturnType<typeof buildFolderStatusMap>
-  deletion: ReturnType<typeof useFileDeletion>
-  dragDrop: ReturnType<typeof useFileExplorerDragDrop>
-  inlineInputState: ReturnType<typeof useFileExplorerInlineInput>
-  rowScrolling: ReturnType<typeof useFileExplorerRowScrolling>
-  handlers: ReturnType<typeof useFileExplorerHandlers>
-  nodeCommands: ReturnType<typeof useFileExplorerNodeCommands>
-  fileDropOwnerRef: (root: HTMLElement | null) => void
-}
-
 /** Call above FileExplorer’s null-worktree return; losing reset/SSH refs for one render would discard the returning workspace’s directory cache. */
 export function useFileExplorerTreePaneState({
   onRevealOutsideRoot,
@@ -85,7 +69,7 @@ export function useFileExplorerTreePaneState({
   rowExpandedPaths,
   visibleRowCount,
   pathOwner
-}: UseFileExplorerTreePaneStateParams): UseFileExplorerTreePaneStateResult {
+}: UseFileExplorerTreePaneStateParams) {
   const {
     dirCache,
     setDirCache,
@@ -264,6 +248,7 @@ export function useFileExplorerTreePaneState({
     toggleDir: hasNameFilter ? handleToggleNameFilterDir : toggleDir,
     loadDir,
     statPath,
+    isInLinkedDirectory: (path) => isInLinkedDirectory(path, visibleFilesWorktreePath, dirCache),
     markPathAsDirectory,
     setSelectedPath: setSingleSelectedPath,
     scrollRef

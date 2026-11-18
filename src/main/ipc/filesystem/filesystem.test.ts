@@ -193,13 +193,13 @@ describe('registerFilesystemHandlers', () => {
 
     await expect(
       handlers.get('fs:readDir')!(null, { dirPath: aliasWorktreePath })
-    ).resolves.toEqual([{ name: 'README.md', isDirectory: false, isSymlink: false }])
+    ).resolves.toMatchObject([{ name: 'README.md', isDirectory: false, isSymlink: false }])
 
     expect(readdirMock).toHaveBeenCalledWith(canonicalWorktreePath, { withFileTypes: true })
     expect(listWorktreesMock).not.toHaveBeenCalled()
   })
 
-  it('does not follow symlinks when classifying readDir entries', async () => {
+  it('classifies linked directories before activation', async () => {
     const modelLinkPath = path.join(REPO_PATH, 'Model')
     readdirMock.mockResolvedValue([
       dirEntry({ name: 'README.md', file: true }),
@@ -213,16 +213,16 @@ describe('registerFilesystemHandlers', () => {
 
     registerFilesystemHandlers(store as never)
 
-    await expect(handlers.get('fs:readDir')!(null, { dirPath: REPO_PATH })).resolves.toEqual([
-      { name: 'Model', isDirectory: false, isSymlink: true },
+    await expect(handlers.get('fs:readDir')!(null, { dirPath: REPO_PATH })).resolves.toMatchObject([
+      { name: 'Model', isDirectory: true, isSymlink: true },
       { name: 'README.md', isDirectory: false, isSymlink: false }
     ])
-    expect(statMock).not.toHaveBeenCalledWith(modelLinkPath)
+    expect(statMock).toHaveBeenCalledWith(modelLinkPath)
   })
 
-  it('authorizes opted-in links through the workspace spelling when its root is canonicalized', async () => {
+  it('classifies links when the workspace root is canonicalized', async () => {
     const canonicalRoot = path.resolve('/private/canonical-fixture')
-    const linkPath = path.join(REPO_PATH, 'linked')
+    const linkPath = path.join(canonicalRoot, 'linked')
     realpathMock.mockImplementation(async (targetPath: string) =>
       targetPath === REPO_PATH ? canonicalRoot : targetPath
     )
@@ -238,6 +238,27 @@ describe('registerFilesystemHandlers', () => {
     ).resolves.toEqual([{ name: 'linked', isDirectory: true, isSymlink: true }])
     expect(readdirMock).toHaveBeenCalledWith(canonicalRoot, { withFileTypes: true })
     expect(statMock).toHaveBeenCalledWith(linkPath)
+  })
+
+  it('lists an external directory only through an explicit workspace alias', async () => {
+    const linkPath = path.join(REPO_PATH, 'linked-folder')
+    const targetPath = path.resolve('/outside/linked-folder')
+    realpathMock.mockImplementation(async (target: string) =>
+      target === linkPath ? targetPath : target
+    )
+    readdirMock.mockResolvedValue([dirEntry({ name: 'note.md', file: true })])
+    registerFilesystemHandlers(store as never)
+
+    const readDir = handlers.get('fs:readDir')!
+    await expect(readDir(null, { dirPath: linkPath })).rejects.toThrow('Access denied')
+    await expect(
+      readDir(null, { dirPath: targetPath, workspaceLinkRoot: REPO_PATH })
+    ).rejects.toThrow('Access denied')
+    await expect(
+      readDir(null, { dirPath: linkPath, workspaceLinkRoot: REPO_PATH })
+    ).resolves.toMatchObject([{ name: 'note.md', isDirectory: false }])
+    expect(readdirMock).toHaveBeenCalledOnce()
+    expect(readdirMock).toHaveBeenCalledWith(targetPath, { withFileTypes: true })
   })
 
   it('returns false from pathExists when a local authorized path is missing', async () => {

@@ -727,6 +727,11 @@
     "agents": {
       "permissionsTitle": "İzinler",
       "permissionsChoiceExplanation": "Her ajanın izin istemeden yapabilecekleri. Aşağıda bir ajan için farklı bir ayar seçebilirsiniz.",
+      "staleTabClose": {
+        "title": "Etkin olmayan ajan sekmelerini otomatik kapat",
+        "description": "Görevini tamamlamış arka plandaki ajan sekmelerini belirtilen gün boyunca etkinlik olmadığında kapatır. Devre dışı bırakmak için 0 girin.",
+        "keywords": "etkin olmayan ajan sekmeleri, temizlik, süre sonu, saklama süresi"
+      },
       "permissionEachOwn": "Her ajanın kendi ayarları",
       "codexTerminalServerIsolation": {
         "title": "Her Codex terminalini ayrı bir sunucuda çalıştır",
@@ -14098,10 +14103,6 @@
             "permanentlyDeleteItems_other": "{{count}} öğe kalıcı olarak silinsin mi?",
             "recycleBinFailed": "'{{name}}' geri dönüşüm kutusuna taşınamadı.",
             "trashFailed": "'{{name}}' çöp kutusuna taşınamadı."
-          },
-          "useFileExplorerHandlers": {
-            "32cd9fd991": "Sembolik bağlantı hedefi açılamıyor",
-            "folderLinksOutsideProject": "Bu klasör proje dışına bağlantı verdiği için burada açılamıyor."
           },
           "useFileExplorerImport": {
             "importFailedCount_other": "{{count}} dosya içe aktarılamadı.",

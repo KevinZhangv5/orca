@@ -73,6 +73,7 @@ export function ExternalFileChangeCompareDialog({
       worktreeId: file.worktreeId,
       connectionId: getConnectionIdForFile(file.worktreeId, file.filePath) ?? undefined,
       expectedExternalSshTargetId: file.externalSshTargetId,
+      ...(file.followWorkspaceSymlinks ? { followWorkspaceSymlinks: true } : {}),
       access,
       terminalArtifactGrantId: file.terminalArtifactGrantId
     })
@@ -103,6 +104,7 @@ export function ExternalFileChangeCompareDialog({
     file.worktreeId,
     file.runtimeEnvironmentId,
     file.externalSshTargetId,
+    file.followWorkspaceSymlinks,
     file.terminalArtifactGrantId,
     access
   ])

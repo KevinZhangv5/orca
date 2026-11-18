@@ -328,7 +328,7 @@ describe('file RPC methods', () => {
       makeRequest('files.read', { worktree: 'id:wt-1', relativePath: 'src/index.ts' })
     )
 
-    expect(runtime.readMobileFile).toHaveBeenCalledWith('id:wt-1', 'src/index.ts')
+    expect(runtime.readMobileFile).toHaveBeenCalledWith('id:wt-1', 'src/index.ts', undefined)
     expect(response).toMatchObject({
       ok: true,
       result: { content: 'export {}\\n', truncated: false }
@@ -900,7 +900,7 @@ describe('file RPC methods', () => {
       makeRequest('files.stat', { worktree: 'id:wt-1', relativePath: 'readme.md' })
     )
 
-    expect(runtime.statRuntimeFile).toHaveBeenCalledWith('id:wt-1', 'readme.md')
+    expect(runtime.statRuntimeFile).toHaveBeenCalledWith('id:wt-1', 'readme.md', undefined)
     expect(response).toMatchObject({ ok: true, result: { isDirectory: false } })
   })
 })

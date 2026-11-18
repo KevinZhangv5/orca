@@ -51,7 +51,8 @@ export class RuntimeFileReads {
 
   async readMobileFile(
     worktreeSelector: string,
-    relativePath: string
+    relativePath: string,
+    followWorkspaceSymlinks?: boolean
   ): Promise<RuntimeFileReadResult> {
     const store = this.host.requireStore()
     const target = await this.host.resolveRuntimeFileTarget(worktreeSelector)
@@ -65,7 +66,11 @@ export class RuntimeFileReads {
     }
 
     const filePath = joinWorktreeRelativePath(worktree.path, relativePath)
-    const content = await readLocalMobileFile(filePath, store)
+    const content = await readLocalMobileFile(
+      filePath,
+      store,
+      followWorkspaceSymlinks ? worktree.path : undefined
+    )
     const truncated = truncateMobileFilePreview(content)
 
     return {
@@ -80,11 +85,14 @@ export class RuntimeFileReads {
   async readFileExplorerPreview(
     worktreeSelector: string,
     relativePath: string,
-    maxContentBytes?: number
+    maxContentBytes?: number,
+    followWorkspaceSymlinks?: boolean
   ): Promise<RuntimeFilePreviewResult> {
     const target = await resolveFileExplorerPath(this.host, worktreeSelector, relativePath)
     requireLocalRuntimeFileRoute(target)
-    const filePath = await resolveRuntimeAuthorizedPath(target.path, this.host.requireStore())
+    const filePath = await resolveRuntimeAuthorizedPath(target.path, this.host.requireStore(), {
+      workspaceLinkRoot: followWorkspaceSymlinks ? target.worktree.path : undefined
+    })
     const mimeType = RUNTIME_PREVIEWABLE_BINARY_MIME_TYPES[extname(filePath).toLowerCase()]
     const buffer = await readPreviewBytes(
       filePath,
@@ -190,11 +198,14 @@ export class RuntimeFileReads {
     worktreeSelector: string,
     relativePath: string,
     offset: number,
-    length: number
+    length: number,
+    followWorkspaceSymlinks?: boolean
   ): Promise<RuntimeFileReadChunkResult> {
     const target = await resolveFileExplorerPath(this.host, worktreeSelector, relativePath)
     requireLocalRuntimeFileRoute(target)
-    const filePath = await resolveRuntimeAuthorizedPath(target.path, this.host.requireStore())
+    const filePath = await resolveRuntimeAuthorizedPath(target.path, this.host.requireStore(), {
+      workspaceLinkRoot: followWorkspaceSymlinks ? target.worktree.path : undefined
+    })
     return readLocalFileRange(filePath, offset, length)
   }
 
@@ -249,12 +260,17 @@ async function readPreviewBytes(
   }
 }
 
-async function readLocalMobileFile(filePath: string, store: RuntimeStore): Promise<string> {
+async function readLocalMobileFile(
+  filePath: string,
+  store: RuntimeStore,
+  workspaceLinkRoot?: string
+): Promise<string> {
   // Bound preview reads so large files cannot block the WebSocket.
   const { bytes } = await readLocalRuntimeFilePrefix(
     filePath,
     store,
-    MOBILE_FILE_READ_MAX_BYTES + 1
+    MOBILE_FILE_READ_MAX_BYTES + 1,
+    workspaceLinkRoot
   )
   // An extension the list does not know can still be binary; as text, a save would corrupt it.
   if (isBinaryBuffer(bytes)) {
@@ -266,9 +282,12 @@ async function readLocalMobileFile(filePath: string, store: RuntimeStore): Promi
 export async function readLocalRuntimeFilePrefix(
   filePath: string,
   store: RuntimeStore,
-  maxBytes: number
+  maxBytes: number,
+  workspaceLinkRoot?: string
 ): Promise<{ bytes: Buffer; size: number }> {
-  const authorizedPath = windowsFsPath(await resolveRuntimeAuthorizedPath(filePath, store))
+  const authorizedPath = windowsFsPath(
+    await resolveRuntimeAuthorizedPath(filePath, store, { workspaceLinkRoot })
+  )
   const fileStat = await stat(authorizedPath)
   const readLimit = Math.min(fileStat.size, maxBytes)
   const handle = await open(authorizedPath, 'r')

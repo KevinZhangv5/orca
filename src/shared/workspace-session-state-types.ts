@@ -22,6 +22,7 @@ export type PersistedOpenFile = {
   mirroredFromRuntimeSession?: true
   /** SSH target that owns an absolute path outside the worktree. */
   externalSshTargetId?: string
+  followWorkspaceSymlinks?: true
   /** Unsaved editor buffer captured for hot exit; presence restores the tab dirty. */
   dirtyDraftContent?: string
   /** Base disk signature for re-detecting changed-on-disk conflicts after draft restore. */

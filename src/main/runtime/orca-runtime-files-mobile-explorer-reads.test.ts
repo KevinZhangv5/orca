@@ -289,29 +289,49 @@ describe('RuntimeFileCommands', () => {
     expect(openFile).not.toHaveBeenCalled()
   })
 
-  it('does not follow symlinks when reading runtime-local file explorer dirs', async () => {
+  it('authorizes an explorer listing through the selected worktree spelling', async () => {
+    const { commands, store } = createRuntimeFileCommands()
+    resolveAuthorizedPathMock.mockResolvedValue('/outside/shared')
+    readdirMock.mockResolvedValue([dirEntry({ name: 'note.md' })])
+    statMock.mockResolvedValue({ isDirectory: () => false })
+
+    await expect(
+      commands.readFileExplorerDir('id:wt-1', 'linked-docs', { followWorkspaceSymlinks: true })
+    ).resolves.toMatchObject([{ name: 'note.md', isDirectory: false }])
+    expect(resolveAuthorizedPathMock).toHaveBeenCalledWith(
+      join('/repo', 'linked-docs'),
+      store,
+      expect.objectContaining({ workspaceLinkRoot: '/repo' })
+    )
+    expect(readdirMock).toHaveBeenCalledWith('/outside/shared', { withFileTypes: true })
+  })
+
+  it('classifies linked folders when reading runtime-local file explorer dirs', async () => {
     const { commands } = createRuntimeFileCommands()
     resolveAuthorizedPathMock.mockResolvedValue('/repo')
     readdirMock.mockResolvedValue([
       dirEntry({ name: 'README.md' }),
       dirEntry({ name: 'linked-docs', directory: true, symlink: true })
     ])
+    statMock.mockImplementation(async (path: string) => ({
+      isDirectory: () => path === join('/repo', 'linked-docs')
+    }))
 
     const result = await commands.readFileExplorerDir('id:wt-1', '')
 
     expect(result).toEqual([
-      { name: 'linked-docs', isDirectory: false, isSymlink: true },
+      { name: 'linked-docs', isDirectory: true, isSymlink: true },
       { name: 'README.md', isDirectory: false, isSymlink: false }
     ])
-    expect(statMock).not.toHaveBeenCalledWith(join('/repo', 'linked-docs'))
+    expect(statMock).toHaveBeenCalledWith(join('/repo', 'linked-docs'))
   })
   it.each([
-    { setting: true, override: undefined, expected: true },
-    { setting: true, override: false, expected: false },
-    { setting: false, override: true, expected: true }
+    { setting: true, override: undefined },
+    { setting: true, override: false },
+    { setting: false, override: true }
   ])(
-    'applies runtime symlink setting $setting with override $override',
-    async ({ setting, override, expected }) => {
+    'classifies folders independently of search setting $setting and override $override',
+    async ({ setting, override }) => {
       const { commands, store } = createRuntimeFileCommands()
       store.getSettings.mockReturnValue({ followSymlinkedDirectories: setting })
       resolveAuthorizedPathMock.mockImplementation(async (path) => path)
@@ -320,13 +340,8 @@ describe('RuntimeFileCommands', () => {
 
       await expect(
         commands.readFileExplorerDir('id:wt-1', '', { followSymlinks: override })
-      ).resolves.toEqual([{ name: 'linked-docs', isDirectory: expected, isSymlink: true }])
-      expect(store.getSettings).toHaveBeenCalledTimes(override === undefined ? 1 : 0)
-      if (expected) {
-        expect(statMock).toHaveBeenCalledWith(join('/repo', 'linked-docs'))
-      } else {
-        expect(statMock).not.toHaveBeenCalled()
-      }
+      ).resolves.toEqual([{ name: 'linked-docs', isDirectory: true, isSymlink: true }])
+      expect(statMock).toHaveBeenCalledWith(join('/repo', 'linked-docs'))
     }
   )
 })

@@ -171,7 +171,9 @@ export function createEditorSaveQueue(store: AppStoreApi): EditorSaveQueue {
     let writeResult: FileWriteResult
     try {
       writeResult = await writeEditorSave(
-        fileContext,
+        liveFile.followWorkspaceSymlinks === true
+          ? { ...fileContext, followWorkspaceSymlinks: true }
+          : fileContext,
         liveFile.filePath,
         contentToSave,
         editorTabFileAccess(state, liveFile),

@@ -109,11 +109,19 @@ export function applyOpenFileToState(
     const nextExternalSshTargetId = file.externalSshTargetId ?? existing.externalSshTargetId
     const refreshExternalSshProvenance = file.externalSshTargetId !== undefined
     // Why: a re-click mints a fresh grant; the old one may have expired.
+    const followWorkspaceSymlinks =
+      file.mode === 'edit' &&
+      (file.followWorkspaceSymlinks === true ||
+        (existing.relativePath === file.relativePath && existing.followWorkspaceSymlinks === true))
+        ? true
+        : undefined
     const nextGrantId = file.terminalArtifactGrantId ?? existing.terminalArtifactGrantId
     const fileContentReloadNonce = shouldRequestExistingFileContentReload(
       existing,
       file.mode,
-      options
+      followWorkspaceSymlinks && !existing.followWorkspaceSymlinks
+        ? { ...options, forceContentReload: true }
+        : options
     )
       ? (existing.fileContentReloadNonce ?? 0) + 1
       : existing.fileContentReloadNonce
@@ -135,6 +143,7 @@ export function applyOpenFileToState(
       existing.worktreeId !== file.worktreeId ||
       existing.runtimeEnvironmentId !== runtimeEnvironmentId ||
       existing.externalSshTargetId !== nextExternalSshTargetId ||
+      existing.followWorkspaceSymlinks !== followWorkspaceSymlinks ||
       existing.terminalArtifactGrantId !== nextGrantId ||
       refreshExternalSshProvenance ||
       existing.fileContentReloadNonce !== fileContentReloadNonce ||
@@ -154,6 +163,7 @@ export function applyOpenFileToState(
               runtimeEnvironmentId,
               externalSshTargetId: nextExternalSshTargetId,
               terminalArtifactGrantId: nextGrantId,
+              followWorkspaceSymlinks,
               operationProvenance: refreshExternalSshProvenance
                 ? operationProvenance
                 : f.operationProvenance,

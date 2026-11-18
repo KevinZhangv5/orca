@@ -186,6 +186,30 @@ describe('workspace session editor drafts', () => {
     )
   })
 
+  it('persists a linked editor path with its remote owner', () => {
+    const file = {
+      id: 'remote-editor-file',
+      filePath: '/server/workspace/linked/notes.md',
+      relativePath: 'linked/notes.md',
+      worktreeId: 'wt-1',
+      language: 'markdown',
+      mode: 'edit' as const,
+      isDirty: false,
+      runtimeEnvironmentId: 'paired-host',
+      followWorkspaceSymlinks: true
+    }
+    const payload = buildWorkspaceSessionPayload(createSnapshot({ openFiles: [file] }))
+
+    expect(payload.openFilesByWorktree?.['wt-1']).toEqual([
+      expect.objectContaining({
+        filePath: file.filePath,
+        relativePath: file.relativePath,
+        runtimeEnvironmentId: file.runtimeEnvironmentId,
+        followWorkspaceSymlinks: true
+      })
+    ])
+  })
+
   it('omits readOnly for ordinary writable tabs (writable is the default)', () => {
     const payload = buildWorkspaceSessionPayload(
       createSnapshot({

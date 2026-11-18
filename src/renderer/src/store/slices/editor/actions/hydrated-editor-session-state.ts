@@ -106,6 +106,7 @@ export function buildHydratedEditorSessionState(
         runtimeEnvironmentId: pf.runtimeEnvironmentId,
         mirroredFromRuntimeSession: pf.mirroredFromRuntimeSession,
         externalSshTargetId: pf.externalSshTargetId,
+        ...(pf.followWorkspaceSymlinks === true ? { followWorkspaceSymlinks: true } : {}),
         ...(isReadOnly ? { readOnly: true } : {}),
         ...(isReadOnly && pf.liveTail === true ? { liveTail: true } : {}),
         lastKnownDiskSignature: isReadOnly ? undefined : pf.lastKnownDiskSignature,

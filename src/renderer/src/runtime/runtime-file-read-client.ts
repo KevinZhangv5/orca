@@ -17,6 +17,7 @@ import {
 } from './runtime-file-routing'
 import { toRuntimeWorktreeSelector } from './runtime-worktree-selector'
 import { chatScratchFileAddress } from './runtime-chat-scratch-file-address'
+import { runtimeFilePathParams } from './runtime-file-range-client'
 import { readRemoteRangePreview } from './runtime-file-range-preview'
 import { isAgentSessionAttachmentStorePath } from '../../../shared/agent-session-attachments'
 import type { LocalFileAccess } from '../../../shared/local-file-access'
@@ -52,7 +53,8 @@ export async function readRuntimeFileContent({
   terminalArtifactGrantId,
   expectedEnvironmentPairingRevision,
   pageOversizedBinary,
-  wakeWslDistro
+  wakeWslDistro,
+  followWorkspaceSymlinks
 }: RuntimeFileReadArgs): Promise<RuntimeReadableFileContent> {
   assertExternalSshReadOwnership(target, connectionId, expectedExternalSshTargetId)
   if (target.kind !== 'environment' || !worktreeId) {
@@ -87,7 +89,8 @@ export async function readRuntimeFileContent({
   const remote = pinRemoteFileAddress({
     target,
     worktree: scratch?.worktreeSelector ?? toRuntimeWorktreeSelector(worktreeId),
-    relativePath: readPath
+    relativePath: readPath,
+    ...(!scratch && followWorkspaceSymlinks ? { followWorkspaceSymlinks: true } : {})
   })
   // Baseline checks discard binary content, so only readers that render bytes mint a stream.
   const rangePreview = pageOversizedBinary ? await readRemoteRangePreview(remote) : null
@@ -99,7 +102,7 @@ export async function readRuntimeFileContent({
     result = await callRuntimeRpc<RuntimeFileReadResult>(
       target,
       'files.read',
-      { worktree: remote.worktree, relativePath: readPath },
+      runtimeFilePathParams(remote),
       {
         timeoutMs: 15_000,
         expectedEnvironmentPairingRevision: remote.expectedEnvironmentPairingRevision

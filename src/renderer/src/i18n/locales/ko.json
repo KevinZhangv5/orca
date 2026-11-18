@@ -348,6 +348,11 @@
       "replaceWithPermissionMode": "{{mode}}로 교체",
       "permissionsTitle": "권한",
       "permissionsChoiceExplanation": "모든 에이전트가 확인 없이 할 수 있는 작업입니다. 아래에서 에이전트별로 다르게 설정할 수 있습니다.",
+      "staleTabClose": {
+        "title": "비활성 에이전트 탭 자동으로 닫기",
+        "description": "작업이 완료된 백그라운드 에이전트 탭을 지정한 일수 동안 활동이 없으면 닫습니다. 0을 입력하면 비활성화됩니다.",
+        "keywords": "비활성 에이전트 탭, 정리, 만료, 보존 기간"
+      },
       "permissionEachOwn": "각 에이전트의 자체 설정",
       "permissionArgsTerminalOnly": "이 인수가 {{agent}}의 터미널 권한을 제어할 수 있으므로 Orca는 플래그를 추가하지 않습니다. 채팅은 위의 권한 선택을 사용합니다.",
       "localSaveFailed": "에이전트 설정을 저장할 수 없습니다. 다시 시도하세요.",
@@ -13748,10 +13753,6 @@
             "permanentlyDeleteItems_other": "항목 {{count}}개를 영구적으로 삭제하시겠습니까?",
             "recycleBinFailed": "'{{name}}'을(를) 휴지통으로 이동하지 못했습니다.",
             "trashFailed": "'{{name}}'을(를) 휴지통으로 이동하지 못했습니다."
-          },
-          "useFileExplorerHandlers": {
-            "32cd9fd991": "심볼릭 링크 대상을 열 수 없습니다",
-            "folderLinksOutsideProject": "이 폴더는 프로젝트 외부로 연결되어 있어 여기에서 열 수 없습니다."
           },
           "useFileExplorerImport": {
             "importFailedCount_other": "파일 {{count}}개를 가져오지 못했습니다.",

@@ -31,7 +31,8 @@ export class RuntimeFileMutations {
     expectedSshConnectionGeneration?: number,
     expectedSshTargetId?: string,
     expectedExecutionHostId?: string,
-    diskPrecondition?: FileWriteDiskPrecondition
+    diskPrecondition?: FileWriteDiskPrecondition,
+    followWorkspaceSymlinks?: boolean
   ): Promise<FileWriteResult> {
     const target = await resolveFileExplorerPath(this.host, worktreeSelector, relativePath)
     assertRuntimeFileMutationExpectation(
@@ -40,11 +41,11 @@ export class RuntimeFileMutations {
       expectedSshTargetId,
       expectedSshConnectionGeneration
     )
-    return requireRuntimeFileProvider(target, this.host).writeFileWithDiskPrecondition(
-      target.path,
-      content,
-      diskPrecondition
-    )
+    return requireRuntimeFileProvider(
+      target,
+      this.host,
+      followWorkspaceSymlinks ? target.worktree.path : undefined
+    ).writeFileWithDiskPrecondition(target.path, content, diskPrecondition)
   }
 
   async writeFileExplorerFileBase64(

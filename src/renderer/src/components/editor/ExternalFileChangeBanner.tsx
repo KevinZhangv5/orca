@@ -103,6 +103,7 @@ export function keepTabEditsOverExternalChange(file: OpenFile): void {
     worktreeId: file.worktreeId,
     connectionId: getConnectionIdForFile(file.worktreeId, file.filePath) ?? undefined,
     expectedExternalSshTargetId: file.externalSshTargetId,
+    ...(file.followWorkspaceSymlinks ? { followWorkspaceSymlinks: true } : {}),
     access: editorTabFileAccess(state, file),
     terminalArtifactGrantId: file.terminalArtifactGrantId
   }).then((result) => {

@@ -775,6 +775,11 @@
     "agents": {
       "permissionsTitle": "Permissions",
       "permissionsChoiceExplanation": "What every agent may do without asking. You can set one agent differently below.",
+      "staleTabClose": {
+        "title": "Automatically close inactive agent tabs",
+        "description": "Close completed background agent tabs after this many days of inactivity. Enter 0 to disable.",
+        "keywords": "stale agent tabs, cleanup, expiry, retention"
+      },
       "permissionEachOwn": "Each agent's own settings",
       "codexTerminalServerIsolation": {
         "title": "Run each Codex terminal on its own server",
@@ -14524,10 +14529,6 @@
             "mixedTrash": "Remote items are permanently deleted and cannot be undone. Local items move to the Trash.",
             "deleteItems_one": "Delete {{count}} item?",
             "permanentlyDeleteItems_one": "Permanently delete {{count}} item?"
-          },
-          "useFileExplorerHandlers": {
-            "32cd9fd991": "Cannot open symlink target",
-            "folderLinksOutsideProject": "This folder links outside the project, so it can't be opened here."
           },
           "useFileExplorerImport": {
             "importFailedCount_one": "Failed to import {{count}} file.",

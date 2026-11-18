@@ -10,6 +10,7 @@ export const persistedOpenFileSchema = z.object({
   mirroredFromRuntimeSession: z.literal(true).optional(),
   externalSshTargetId: z.string().trim().min(1).optional(),
   dirtyDraftContent: z.string().optional(),
+  followWorkspaceSymlinks: z.literal(true).optional(),
   lastKnownDiskSignature: z.string().optional(),
   readOnly: z.boolean().optional(),
   liveTail: z.boolean().optional()

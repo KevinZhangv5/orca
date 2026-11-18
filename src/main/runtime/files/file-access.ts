@@ -136,10 +136,15 @@ export class RuntimeFileAccess {
 
   async statRuntimeFile(
     worktreeSelector: string,
-    relativePath: string
+    relativePath: string,
+    followWorkspaceSymlinks?: boolean
   ): Promise<{ size: number; isDirectory: boolean; mtime: number; ctime?: number }> {
     const target = await resolveFileExplorerPath(this.host, worktreeSelector, relativePath)
-    const fileStat = await requireRuntimeFileProvider(target, this.host).stat(target.path)
+    const fileStat = await requireRuntimeFileProvider(
+      target,
+      this.host,
+      followWorkspaceSymlinks ? target.worktree.path : undefined
+    ).stat(target.path)
     return {
       size: fileStat.size,
       isDirectory: fileStat.type === 'directory',

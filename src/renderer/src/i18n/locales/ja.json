@@ -348,6 +348,11 @@
       "editRowPermissions": "{{agent}} 権限: {{mode}}",
       "permissionsTitle": "権限",
       "permissionsChoiceExplanation": "すべての Agent が確認なしで実行できる操作です。個別の Agent は下で別に設定できます。",
+      "staleTabClose": {
+        "title": "非アクティブな Agent タブを自動で閉じる",
+        "description": "作業が完了したバックグラウンドの Agent タブを、指定した日数の無操作後に閉じます。0 を入力すると無効になります。",
+        "keywords": "Agent タブ, クリーンアップ, 有効期限, 保持期間"
+      },
       "permissionEachOwn": "各 Agent 独自の設定",
       "permissionArgsTerminalOnly": "これらの引数が {{agent}} のターミナル権限を制御する可能性があるため、Orca はフラグを追加しません。チャットでは上の権限の選択が使われます。",
       "localSaveFailed": "Agent 設定を保存できませんでした。もう一度お試しください。",
@@ -13748,10 +13753,6 @@
             "permanentlyDeleteItems_other": "{{count}} 件の項目を完全に削除しますか？",
             "recycleBinFailed": "「{{name}}」をごみ箱に移動できませんでした。",
             "trashFailed": "「{{name}}」をごみ箱に移動できませんでした。"
-          },
-          "useFileExplorerHandlers": {
-            "32cd9fd991": "シンボリックリンクターゲットを開けません",
-            "folderLinksOutsideProject": "このフォルダーはプロジェクト外へのリンクのため、ここでは開けません。"
           },
           "useFileExplorerImport": {
             "importFailedCount_other": "{{count}} 個のファイルのインポートに失敗しました。",

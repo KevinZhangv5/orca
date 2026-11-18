@@ -264,6 +264,7 @@ type NumberFieldProps = {
   max?: number
   step?: number
   integer?: boolean
+  rejectOutOfRange?: boolean
   onChange: (value: number) => void
   /** When set, emptying the field clears the setting instead of snapping back to the current value. */
   onClear?: () => void
@@ -316,6 +317,7 @@ export function NumberField({
   max,
   step = 1,
   integer = false,
+  rejectOutOfRange = false,
   onChange,
   onClear,
   placeholder,
@@ -347,7 +349,11 @@ export function NumberField({
       return
     }
     const next = Number(trimmed)
-    if (Number.isFinite(next) && (!integer || Number.isSafeInteger(next))) {
+    if (
+      Number.isFinite(next) &&
+      (!integer || Number.isSafeInteger(next)) &&
+      (!rejectOutOfRange || (next >= min && (max === undefined || next <= max)))
+    ) {
       const clamped = max === undefined ? Math.max(min, next) : Math.min(max, Math.max(min, next))
       onChange(clamped)
       setDraft(String(clamped))

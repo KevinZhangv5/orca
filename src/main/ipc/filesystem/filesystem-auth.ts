@@ -1,14 +1,15 @@
-import { resolve, dirname, basename } from 'node:path'
+import { resolve, dirname, basename, isAbsolute } from 'node:path'
 import type { RuntimeStore } from '../../runtime/runtime-store-contract'
 import { lstat } from 'node:fs/promises'
 import { realpathAcrossWslDriveMount, windowsFsPath } from '../../wsl/wsl-unc-drive-fs-path'
 import { PATH_OUTSIDE_ALLOWED_DIRECTORIES } from '../../../shared/local-file-access'
-import { getAllowedRoots } from './filesystem-allowed-roots'
+import { getAllowedRoots, getLocalFolderScopeRoots } from './filesystem-allowed-roots'
 import { isDescendantOrEqual, isENOENT, normalizeExistingPath } from './filesystem-path-containment'
 import {
   ensureAuthorizedRootsCache,
   isPathAllowedByCanonicalRegisteredRoot,
-  isRegisteredWorktreePath
+  isRegisteredWorktreePath,
+  resolveRegisteredWorktreePath
 } from '../registered-worktree-roots-cache'
 
 export const PATH_ACCESS_DENIED_MESSAGE = `${PATH_OUTSIDE_ALLOWED_DIRECTORIES}. If this blocks a legitimate workflow, please file a GitHub issue.`
@@ -37,6 +38,8 @@ export async function isPathAllowed(
 }
 
 export type ResolveAuthorizedPathOptions = {
+  /** Existing paths explicitly opened through a registered workspace. */
+  workspaceLinkRoot?: string
   /** Canonicalize parents but preserve the leaf so delete/rename act on a symlink, not its destination. */
   preserveSymlink?: boolean
   /** Roots one caller owns outside the store (desktop: floating workspace; runtime: chat scratch). */
@@ -49,6 +52,15 @@ export async function resolveAuthorizedPath(
   options: ResolveAuthorizedPathOptions = {}
 ): Promise<string> {
   const resolvedTarget = resolve(targetPath)
+  const { workspaceLinkRoot } = options
+  if (
+    workspaceLinkRoot !== undefined &&
+    (typeof workspaceLinkRoot !== 'string' ||
+      !isAbsolute(workspaceLinkRoot) ||
+      !isDescendantOrEqual(resolvedTarget, resolve(workspaceLinkRoot)))
+  ) {
+    throw new Error(PATH_ACCESS_DENIED_MESSAGE)
+  }
   // Reuse store-derived roots while fully checking each candidate.
   const allowedRoots = createAllowedRootsSnapshot(store, options.extraRoots)
   if (!(await isPathAllowedIncludingRegisteredWorktrees(resolvedTarget, store, { allowedRoots }))) {
@@ -85,7 +97,8 @@ export async function resolveAuthorizedPath(
       !(await isPathAllowedIncludingRegisteredWorktrees(realTarget, store, {
         canonicalSourcePath: resolvedTarget,
         allowedRoots
-      }))
+      })) &&
+      !(await isWorkspaceLinkPath(resolvedTarget, workspaceLinkRoot, store))
     ) {
       throw new Error(PATH_ACCESS_DENIED_MESSAGE)
     }
@@ -96,6 +109,27 @@ export async function resolveAuthorizedPath(
     }
     return resolveAuthorizedMissingPath(resolvedTarget, store, allowedRoots)
   }
+}
+
+async function isWorkspaceLinkPath(
+  path: string,
+  workspaceRoot: string | undefined,
+  store: RuntimeStore
+): Promise<boolean> {
+  if (workspaceRoot === undefined) {
+    return false
+  }
+  const root = resolve(workspaceRoot)
+  if (path === root) {
+    return false
+  }
+  if (getLocalFolderScopeRoots(store).includes(root)) {
+    return true
+  }
+  return resolveRegisteredWorktreePath(root, store).then(
+    () => true,
+    () => false
+  )
 }
 
 async function resolveAuthorizedMissingPath(

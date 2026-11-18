@@ -700,6 +700,11 @@
     "agents": {
       "permissionsTitle": "權限",
       "permissionsChoiceExplanation": "每個代理程式無須詢問即可執行的操作。可在下方為個別代理程式另行設定。",
+      "staleTabClose": {
+        "title": "自動關閉閒置的代理程式分頁",
+        "description": "背景代理程式完成工作後，如果連續指定天數沒有活動，就自動關閉其分頁。設為 0 可停用。",
+        "keywords": "Agent，閒置分頁，清理，到期，保留天數，自動關閉"
+      },
       "permissionEachOwn": "各代理程式自身的設定",
       "codexTerminalServerIsolation": {
         "title": "讓每個 Codex 終端機在各自的伺服器上執行",
@@ -13917,10 +13922,6 @@
             "permanentlyDeleteItems_other": "永久刪除 {{count}} 個項目？",
             "recycleBinFailed": "無法將「{{name}}」移至資源回收筒。",
             "trashFailed": "無法將「{{name}}」移至垃圾桶。"
-          },
-          "useFileExplorerHandlers": {
-            "32cd9fd991": "無法開啟符號連結目標",
-            "folderLinksOutsideProject": "此資料夾連結到專案之外，無法在此開啟。"
           },
           "useFileExplorerImport": {
             "importFailedCount_other": "無法匯入 {{count}} 個檔案。",

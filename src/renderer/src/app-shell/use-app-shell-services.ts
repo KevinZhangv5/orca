@@ -23,6 +23,7 @@ import { useBrowserClientHostedDownloadNotices } from '../components/browser-pan
 import { useCodexTerminalServerIsolationNotice } from '../components/terminal-pane/codex-terminal-server-isolation-notice'
 import { useVisibleHostedReviewRefresh } from './use-visible-hosted-review-refresh'
 import { useProfileStateSaveDelayNotice } from './use-profile-state-save-delay-notice'
+import { useStaleAgentTabCleanup } from './use-stale-agent-tab-cleanup'
 
 /** Keep subscriptions above surfaces that unmount or never appear on Landing. */
 export function useAppShellServices(): void {
@@ -40,6 +41,7 @@ export function useAppShellServices(): void {
   useHostModelCatalogSnapshotsSync()
   useIpcEvents()
   useProfileStateSaveDelayNotice()
+  useStaleAgentTabCleanup(workspaceSessionReady && persistedUIReady)
   useRemoteRuntimeRecoveryTriggers()
   useVisibleHostedReviewRefresh({ enabled: workspaceSessionReady })
   useTerminalViewerColorPublication()

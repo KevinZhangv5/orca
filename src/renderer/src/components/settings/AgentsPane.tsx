@@ -5,6 +5,7 @@ import {
 import type { GlobalSettings } from '../../../../shared/global-settings-types'
 import { getLocalExecutionHostLabel } from '../../../../shared/execution-host'
 import { useAppStore } from '@/store'
+import { StaleAgentTabCloseSetting } from './StaleAgentTabCloseSetting'
 import { AgentAwakeSetting } from './AgentAwakeSetting'
 import { AgentCacheTimerSection } from './AgentCacheTimerSection'
 import { AgentRuntimeSetting } from './AgentRuntimeSetting'
@@ -115,7 +116,10 @@ export function AgentsPane({
         ) : null}
         <AgentGeneratedTabTitlesSetting settings={settings} updateSettings={updateSettings} />
         {!isPairedWebClientWindow() ? (
-          <AgentAwakeSetting settings={settings} updateSettings={updateSettings} />
+          <>
+            <AgentAwakeSetting settings={settings} updateSettings={updateSettings} />
+            <StaleAgentTabCloseSetting settings={settings} updateSettings={updateSettings} />
+          </>
         ) : null}
         <AgentCacheTimerSection settings={settings} updateSettings={updateSettings} />
       </section>

@@ -1,3 +1,6 @@
+import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test, expect } from './helpers/orca-app'
 import {
   waitForSessionReady,
@@ -84,6 +87,48 @@ test.describe('File Open & Markdown Preview', () => {
     await expect(orcaPage.locator('.editor-header-path').first()).toContainText(clickedFile!, {
       timeout: 20_000
     })
+  })
+
+  test('an external folder link shows a folder icon and opens children through the project', async ({
+    orcaPage
+  }) => {
+    const worktreePath = await orcaPage.evaluate(() => {
+      const state = window.__store?.getState()
+      return Object.values(state?.worktreesByRepo ?? {})
+        .flat()
+        .find((worktree) => worktree.id === state?.activeWorktreeId)?.path
+    })
+    if (!worktreePath) {
+      throw new Error('Expected the active fixture worktree')
+    }
+
+    const target = await mkdtemp(join(tmpdir(), 'orca-explorer-link-'))
+    const linkName = 'external-docs'
+    const link = join(worktreePath, linkName)
+    try {
+      await writeFile(join(target, 'outside-note.md'), '# Outside fixture heading\n')
+      await symlink(target, link, process.platform === 'win32' ? 'junction' : 'dir')
+      await openFileExplorer(orcaPage)
+
+      const rows = orcaPage.locator('[data-file-explorer-row]')
+      const folder = rows.filter({ hasText: linkName })
+      await expect(folder.locator('.lucide-folder-symlink')).toBeVisible()
+      await folder.click()
+      const file = rows.filter({ hasText: 'outside-note.md' })
+      await expect(file).toBeVisible()
+      await file.click()
+      await expect(
+        orcaPage.getByRole('heading', { name: 'Outside fixture heading', level: 1 })
+      ).toBeVisible({ timeout: 25_000 })
+      expect(await getOpenFiles(orcaPage, (await getActiveWorktreeId(orcaPage))!)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ filePath: join(link, 'outside-note.md') })
+        ])
+      )
+    } finally {
+      await rm(link, { force: true, recursive: true })
+      await rm(target, { force: true, recursive: true })
+    }
   })
 
   test('opening a .md file shows markdown content', async ({ orcaPage }) => {

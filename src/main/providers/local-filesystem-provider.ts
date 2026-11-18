@@ -39,7 +39,6 @@ export type LocalFilesystemProvider = Required<
 > &
   Pick<
     IFilesystemProvider,
-    | 'readDir'
     | 'readDocPreviewFile'
     | 'writeFile'
     | 'writeFileBase64'
@@ -54,6 +53,10 @@ export type LocalFilesystemProvider = Required<
     | 'copy'
     | 'search'
   > & {
+    readDir(
+      dirPath: string,
+      options?: { followSymlinks?: boolean; workspaceLinkRoot?: string }
+    ): ReturnType<IFilesystemProvider['readDir']>
     writeFileWithDiskPrecondition(
       filePath: string,
       content: string,
@@ -98,15 +101,12 @@ export function createLocalFilesystemProvider(
     return writeLocalTextFileWithDiskPrecondition(authorizedPath, content, precondition)
   }
   return {
-    readDir: async (dirPath, readOptions = {}) => {
-      const entries = await readdir(await authorize(dirPath), { withFileTypes: true })
-      const store = options.requireStore()
-      return classifyFilesystemDirectoryEntries(
-        dirPath,
-        entries,
-        readOptions.followSymlinks ?? store.getSettings().followSymlinkedDirectories ?? false,
-        (path) => resolveAuthorizedPath(path, store)
+    readDir: async (dirPath, { workspaceLinkRoot } = {}) => {
+      const authorizedPath = windowsFsPath(
+        await resolveAuthorizedPath(dirPath, options.requireStore(), { workspaceLinkRoot })
       )
+      const entries = await readdir(authorizedPath, { withFileTypes: true })
+      return classifyFilesystemDirectoryEntries(authorizedPath, entries)
     },
     readDocPreviewFile: readAuthorizedDocPreviewFile,
     readDocPreviewFileChunk: readAuthorizedDocPreviewFileChunk,

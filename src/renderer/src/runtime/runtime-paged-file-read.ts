@@ -9,6 +9,7 @@ import type {
 } from '../../../shared/runtime-types'
 import {
   rangeReadTarget,
+  runtimeFilePathParams,
   readRemoteRuntimeFileChunk,
   readRuntimeFileChunk,
   statRemoteRuntimeFile,
@@ -161,7 +162,7 @@ export async function readRemoteFilePreview(
     return await callRuntimeRpc<RuntimeFilePreviewResult>(
       remote.target,
       'files.readPreview',
-      { worktree: remote.worktree, relativePath: remote.relativePath },
+      runtimeFilePathParams(remote),
       {
         timeoutMs: 15_000,
         expectedEnvironmentPairingRevision: remote.expectedEnvironmentPairingRevision

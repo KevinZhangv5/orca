@@ -133,6 +133,21 @@ describe('DirListingPageCache', () => {
     expect(list).toHaveBeenCalledTimes(3)
   })
 
+  it('keeps a workspace-link listing out of a strict directory request', async () => {
+    const cache = new DirListingPageCache(() => 0)
+    const list = vi.fn(async () => folder(5))
+    const after = cursorOf(folder(5)[1])
+    await cache.readPage('socket-1', { ...REQUEST, followWorkspaceSymlinks: true, limit: 2 }, list)
+
+    const strictList = vi.fn(async () => {
+      throw new Error('Access denied')
+    })
+    await expect(cache.readPage('socket-1', { ...REQUEST, after }, strictList)).rejects.toThrow(
+      'Access denied'
+    )
+    expect(strictList).toHaveBeenCalledOnce()
+  })
+
   it('holds a bounded number of listings, dropping the oldest', async () => {
     const cache = new DirListingPageCache(() => 0)
     const list = vi.fn(async () => folder(3))

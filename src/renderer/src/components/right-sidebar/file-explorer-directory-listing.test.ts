@@ -46,13 +46,16 @@ it('preserves the host directory classification with default Quick Open preferen
   ])
   const { entries } = await readFileExplorerDirectory('wt-1', '/w', '/w')
   expect(entries).toEqual([{ name: 'linked', isDirectory: true, isSymlink: true }])
-  expect(readRuntimeDirectory).toHaveBeenLastCalledWith(expect.anything(), '/w', {})
+  expect(readRuntimeDirectory).toHaveBeenLastCalledWith(expect.anything(), '/w', {
+    followWorkspaceSymlinks: true
+  })
 })
 
 it('forwards the WSL wake flag of a user act to the directory read', async () => {
   readRuntimeDirectory.mockResolvedValueOnce([])
   await readFileExplorerDirectory('wt-1', '/w', '/w', { wakeWslDistro: true })
   expect(readRuntimeDirectory).toHaveBeenLastCalledWith(expect.anything(), '/w', {
+    followWorkspaceSymlinks: true,
     wakeWslDistro: true
   })
 })

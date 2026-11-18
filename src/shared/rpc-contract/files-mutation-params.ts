@@ -20,6 +20,7 @@ export const FileMutationOpen = FileOpen.extend({
 
 // Reject missing/non-string content instead of coercing to empty and truncating the file; explicit empty remains valid.
 export const FileWrite = FileMutationOpen.extend({
+  followWorkspaceSymlinks: z.boolean().optional(),
   content: z
     .unknown()
     .refine((v): v is string => typeof v === 'string', { message: 'Missing file content' })

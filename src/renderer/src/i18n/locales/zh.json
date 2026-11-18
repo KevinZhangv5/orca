@@ -307,6 +307,11 @@
     "agents": {
       "permissionsTitle": "权限",
       "permissionsChoiceExplanation": "每个智能体无需询问即可执行的操作。你可以在下方为单个智能体单独设置。",
+      "staleTabClose": {
+        "title": "自动关闭不活跃的智能体标签页",
+        "description": "后台智能体完成任务后，如果连续指定天数没有活动，就自动关闭其标签页。设为 0 可停用。",
+        "keywords": "Agent，闲置标签页，清理，过期，保留天数，自动关窗"
+      },
       "permissionEachOwn": "各智能体自己的设置",
       "codexTerminalServerIsolation": {
         "title": "在自己的服务器上运行每个 Codex 终端",
@@ -13748,10 +13753,6 @@
             "permanentlyDeleteItems_other": "永久删除 {{count}} 项内容？",
             "recycleBinFailed": "无法将“{{name}}”移到回收站。",
             "trashFailed": "无法将“{{name}}”移到废纸篓。"
-          },
-          "useFileExplorerHandlers": {
-            "32cd9fd991": "无法打开符号链接目标",
-            "folderLinksOutsideProject": "此文件夹链接到项目之外，无法在此打开。"
           },
           "useFileExplorerImport": {
             "importFailedCount_other": "无法导入 {{count}} 个文件。",

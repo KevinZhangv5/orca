@@ -24,6 +24,10 @@ import {
   getAgentWorkspaceTrustSearchKeywords,
   getAgentWorkspaceTrustTitle
 } from './agent-workspace-trust-copy'
+import {
+  getStaleAgentTabCloseSearchEntry,
+  STALE_AGENT_TAB_CLOSE_SETTING_ID
+} from './stale-agent-tab-close-search'
 import { getAgentCacheTimerSearchEntries } from './agent-cache-timer-search'
 import {
   getCodexTerminalServerIsolationDescription,
@@ -38,6 +42,7 @@ import {
 import { translate } from '@/i18n/i18n'
 import { searchKeywords, translateSearchKeyword, uniqueKeywords } from './settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
+import type { SettingsSearchEntry } from './settings-search'
 
 function buildAgentSettingsKeywords(): string[] {
   const keywords = searchKeywords([
@@ -84,6 +89,7 @@ function expandAgentSearchText(value: string): string[] {
 
 type AgentsPaneSearchOptions = {
   includeAgentAwake?: boolean
+  includeStaleAgentTabClose?: boolean
   includeAgentRuntime?: boolean
   includeAgentWorkspaceTrust?: boolean
   includeCodexTerminalServerIsolation?: boolean
@@ -94,7 +100,9 @@ const AGENT_WORKSPACE_TRUST_SEARCH_ENTRY_ID = 'agent-workspace-trust'
 const AGENT_RUNTIME_SEARCH_ENTRY_ID = 'agent-runtime'
 const CODEX_TERMINAL_SERVER_ISOLATION_SEARCH_ENTRY_ID = 'codex-terminal-server-isolation'
 
-const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
+type AgentSettingsSearchEntry = SettingsSearchEntry & { id?: string }
+
+const getAllAgentsPaneSearchEntries = createLocalizedCatalog<AgentSettingsSearchEntry[]>(() => [
   {
     title: translate('auto.components.settings.agents.search.bb9ad95777', 'Agents'),
     description: translate(
@@ -196,16 +204,21 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
       ...translateSearchKeyword('auto.components.settings.agents.search.checks', 'checks')
     ]
   },
+  getStaleAgentTabCloseSearchEntry(),
   ...getAgentCacheTimerSearchEntries()
 ])
 
 export function getAgentsPaneSearchEntries({
   includeAgentAwake = true,
+  includeStaleAgentTabClose = true,
   includeAgentRuntime = true,
   includeAgentWorkspaceTrust = true,
   includeCodexTerminalServerIsolation = true
 }: AgentsPaneSearchOptions = {}) {
   const hiddenIds = new Set<string>()
+  if (!includeStaleAgentTabClose) {
+    hiddenIds.add(STALE_AGENT_TAB_CLOSE_SETTING_ID)
+  }
   if (!includeAgentAwake) {
     hiddenIds.add(AGENT_AWAKE_SEARCH_ENTRY_ID)
   }
@@ -219,6 +232,6 @@ export function getAgentsPaneSearchEntries({
     hiddenIds.add(CODEX_TERMINAL_SERVER_ISOLATION_SEARCH_ENTRY_ID)
   }
   return getAllAgentsPaneSearchEntries().filter(
-    (entry) => !('id' in entry) || !hiddenIds.has(entry.id)
+    (entry) => entry.id === undefined || !hiddenIds.has(entry.id)
   )
 }

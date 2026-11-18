@@ -59,7 +59,24 @@ export function fileExplorerEntriesToTreeNodes(
   })
 }
 
-// Without followSymlinks, re-reading a parent lists opened folder links as files (#29069).
+export function isInLinkedDirectory(
+  path: string,
+  worktreePath: string | null,
+  dirCache: Readonly<Record<string, DirCache>>
+): boolean {
+  for (
+    let dir = parentDirForWatchPath(path), parent = parentDirForWatchPath(dir);
+    dir !== parent && dir !== worktreePath;
+    dir = parent, parent = parentDirForWatchPath(dir)
+  ) {
+    if (dirCache[parent]?.children.some((node) => node.path === dir && node.isSymlink)) {
+      return true
+    }
+  }
+  return false
+}
+
+// Older hosts can return file-shaped links when re-reading a parent (#29069).
 export function keepOpenedDirectoryLinks(
   previousChildren: readonly TreeNode[] | undefined,
   nextChildren: TreeNode[],
@@ -141,6 +158,7 @@ export async function readFileExplorerDirectory(
     connectionId: route.connectionId
   }
   const readOptions = {
+    followWorkspaceSymlinks: true,
     ...(useAppStore.getState().settings?.followSymlinkedDirectories
       ? { followSymlinks: true }
       : {}),

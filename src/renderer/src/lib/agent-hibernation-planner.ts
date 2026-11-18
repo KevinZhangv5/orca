@@ -97,12 +97,15 @@ function getAgentEntriesByTabId(
 }
 
 export function planAgentHibernationCandidates(
-  snapshot: AgentHibernationPlannerSnapshot
+  snapshot: AgentHibernationPlannerSnapshot,
+  exactPaneKey?: string
 ): AgentHibernationCandidate[] {
-  if (snapshot.settings?.experimentalAgentHibernation !== true) {
+  if (!exactPaneKey && snapshot.settings?.experimentalAgentHibernation !== true) {
     return []
   }
-  const idleMs = getEffectiveAgentHibernationIdleMs(snapshot.settings.agentHibernationIdleMs)
+  const idleMs = exactPaneKey
+    ? MIN_AGENT_HIBERNATION_IDLE_MS
+    : getEffectiveAgentHibernationIdleMs(snapshot.settings?.agentHibernationIdleMs)
   const mobileLockedPtyIds = new Set(snapshot.mobileLockedPtyIds.map(toRuntimePtyId))
   const foregroundTerminalTabIds = new Set(snapshot.foregroundTerminalTabIds)
   const runtimeLivenessRequiredWorktreeIds = new Set(
@@ -140,6 +143,9 @@ export function planAgentHibernationCandidates(
       }
       const layout = snapshot.terminalLayoutsByTabId[tab.id]
       for (const entry of agentEntriesByTabId.get(tab.id) ?? []) {
+        if (exactPaneKey && entry.paneKey !== exactPaneKey) {
+          continue
+        }
         const eligible = getEligiblePane({
           entry,
           tab,

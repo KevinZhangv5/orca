@@ -229,6 +229,8 @@ import {
   DocPreviewFileRead,
   DocPreviewFileReadChunk,
   FileDirRead,
+  FileEditorRead,
+  FileEditorStat,
   FileListAll,
   FileOpenDiff,
   FileOpenTab,
@@ -236,7 +238,6 @@ import {
   FilePathsExist,
   FileReadChunk,
   FileSearch,
-  FileTreePath,
   FileUnwatch,
   ResolveTerminalPath,
   ServerDirectoryBrowse
@@ -247,7 +248,7 @@ import {
   FileSaveChunk,
   FileSaveCommit
 } from './files-staged-save-params'
-import { FileOpen, FileWatch, WorktreeSelector } from './files-target-params'
+import { FileWatch, WorktreeSelector } from './files-target-params'
 import { TerminalArtifactFile, TerminalArtifactFileWrite } from './files-terminal-artifact-params'
 import {
   FolderWorkspaceCreate,
@@ -974,13 +975,13 @@ export const RPC_PARAMS_BY_METHOD = {
   'files.open': FileOpenTab,
   'files.openDiff': FileOpenDiff,
   'files.pathsExist': FilePathsExist,
-  'files.read': FileOpen,
+  'files.read': FileEditorRead,
   'files.readChatImage': ChatImageRead,
   'files.readChunk': FileReadChunk,
   'files.readDir': FileDirRead,
   'files.readDocPreview': DocPreviewFileRead,
   'files.readDocPreviewChunk': DocPreviewFileReadChunk,
-  'files.readPreview': FileOpen,
+  'files.readPreview': FileEditorRead,
   'files.readTerminalArtifact': TerminalArtifactFile,
   'files.readTerminalArtifactPreview': TerminalArtifactFile,
   'files.rename': FileRename,
@@ -992,7 +993,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'files.saveCommit': FileSaveCommit,
   'files.search': FileSearch,
   'files.searchPaths': FilePathSearch,
-  'files.stat': FileTreePath,
+  'files.stat': FileEditorStat,
   'files.unwatch': FileUnwatch,
   'files.watch': FileWatch,
   'files.write': FileWrite,

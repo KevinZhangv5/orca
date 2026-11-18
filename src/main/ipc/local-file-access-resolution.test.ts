@@ -306,6 +306,39 @@ describe.skipIf(process.platform === 'win32')('project symlinks under every spel
     expect(await settles(resolveLocalFileRequestPath(secret, undefined, store))).toBe('denied')
   })
 
+  it.each(['repo', 'folder'] as const)(
+    'limits directory-link browsing in a %s workspace',
+    async (kind) => {
+      const store = makeStore(kind === 'repo' ? { repoPaths: [alias] } : { folderPath: alias })
+      const options = { workspaceLinkRoot: alias }
+      const linked = join(alias, 'dir-link')
+      const child = viaDirLink(alias)
+
+      await expect(resolveDesktopAuthorizedPath(linked, store, options)).resolves.toBe(outside)
+      await expect(resolveDesktopAuthorizedPath(child, store, options)).resolves.toBe(secret)
+      await expect(resolveDesktopAuthorizedPath(secret, store, options)).rejects.toThrow(
+        'Access denied'
+      )
+      await expect(
+        resolveDesktopAuthorizedPath(child, store, { workspaceLinkRoot: join(alias, 'sub') })
+      ).rejects.toThrow('Access denied')
+      await expect(
+        resolveDesktopAuthorizedPath(child, store, { workspaceLinkRoot: linked })
+      ).rejects.toThrow('Access denied')
+      await expect(
+        resolveDesktopAuthorizedPath(join(linked, 'missing.txt'), store, options)
+      ).rejects.toThrow('Access denied')
+      await expect(
+        resolveLocalFileRequestPath(child, documentResource(join(alias, 'notes.md')), store)
+      ).rejects.toThrow('Access denied')
+      await expect(resolveLocalWriteRequestPath(child, undefined, store)).rejects.toThrow(
+        'Access denied'
+      )
+      const opened = await resolveLocalFileRequestPath(child, USER_FILE, store)
+      await expect(readLocalFileContent(opened)).resolves.toMatchObject({ content: 'secret\n' })
+    }
+  )
+
   it('reads a project link the user opened by name in place, while project requests stay refused', async () => {
     const store = makeStore({ repoPaths: [real] })
     const link = join(real, 'escape.txt')

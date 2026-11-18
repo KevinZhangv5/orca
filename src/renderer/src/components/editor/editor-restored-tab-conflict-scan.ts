@@ -126,6 +126,7 @@ export function attachRestoredTabConflictScan(store: AppStoreApi): () => void {
         worktreeId: file.worktreeId,
         connectionId: getFileConnectionId(file),
         expectedExternalSshTargetId: file.externalSshTargetId,
+        ...(file.followWorkspaceSymlinks ? { followWorkspaceSymlinks: true } : {}),
         access: editorTabFileAccess(state, file)
       })
       attemptsByFileId.delete(file.id)

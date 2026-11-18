@@ -1,11 +1,11 @@
 import { lstat } from 'node:fs/promises'
-import { basename, dirname } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
 import type { RuntimeStore } from '../runtime-store-contract'
 import {
   resolveAuthorizedPath,
   type ResolveAuthorizedPathOptions
 } from '../../ipc/filesystem/filesystem-auth'
-import { isENOENT } from '../../ipc/filesystem/filesystem-path-containment'
+import { isDescendantOrEqual, isENOENT } from '../../ipc/filesystem/filesystem-path-containment'
 import { nativeChatScratchRootFor } from '../../native-chat/native-chat-scratch-folder'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 
@@ -21,7 +21,15 @@ export function resolveRuntimeAuthorizedPath(
   store: RuntimeStore,
   options: ResolveAuthorizedPathOptions = {}
 ): Promise<string> {
-  return resolveAuthorizedPath(targetPath, store, { ...options, extraRoots: [chatScratchRoot()] })
+  const scratchRoot = chatScratchRoot()
+  const { workspaceLinkRoot } = options
+  return resolveAuthorizedPath(targetPath, store, {
+    ...options,
+    ...(workspaceLinkRoot !== undefined && isDescendantOrEqual(resolve(targetPath), scratchRoot)
+      ? { workspaceLinkRoot: undefined }
+      : {}),
+    extraRoots: [scratchRoot]
+  })
 }
 
 export function isChatScratchWorktreeId(worktreeId: string): boolean {

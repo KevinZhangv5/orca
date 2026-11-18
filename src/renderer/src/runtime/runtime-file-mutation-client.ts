@@ -48,7 +48,14 @@ export function assertRemoteWriteFitsOneRequest(content: string): void {
 export async function readRuntimeDirectory(
   context: RuntimeFileOperationArgs,
   dirPath: string,
-  { wakeWslDistro, ...options }: { followSymlinks?: boolean; wakeWslDistro?: boolean } = {}
+  {
+    wakeWslDistro,
+    ...options
+  }: {
+    followSymlinks?: boolean
+    followWorkspaceSymlinks?: boolean
+    wakeWslDistro?: boolean
+  } = {}
 ): Promise<DirEntry[]> {
   const remoteArgs = getRemoteFileArgs(context, dirPath)
   if (!remoteArgs) {
@@ -56,7 +63,10 @@ export async function readRuntimeDirectory(
     return window.api.fs.readDir({
       dirPath,
       connectionId: context.connectionId,
-      ...options,
+      ...(options.followSymlinks === undefined ? {} : { followSymlinks: options.followSymlinks }),
+      ...(options.followWorkspaceSymlinks && context.worktreePath
+        ? { workspaceLinkRoot: context.worktreePath }
+        : {}),
       ...(wakeWslDistro ? { wakeWslDistro } : {})
     })
   }
@@ -94,13 +104,18 @@ export async function writeRuntimeFile(
       )
     )
   }
+  const pathParams = {
+    worktree: remoteArgs.worktreeSelector,
+    relativePath: remoteArgs.relativePath,
+    ...(context.followWorkspaceSymlinks &&
+    remoteArgs.worktreeSelector === toRuntimeWorktreeSelector(remoteArgs.worktreeId)
+      ? { followWorkspaceSymlinks: true }
+      : {})
+  }
   const tooLarge = remoteWriteTooLargeError(content)
   if (tooLarge) {
     const target = remoteArgs.target
-    const location = withSshMutationExpectation(context, {
-      worktree: remoteArgs.worktreeSelector,
-      relativePath: remoteArgs.relativePath
-    })
+    const location = withSshMutationExpectation(context, pathParams)
     return writeRemoteFileStaged(
       target,
       location,
@@ -111,8 +126,7 @@ export async function writeRuntimeFile(
     )
   }
   const params = withSshMutationExpectation(context, {
-    worktree: remoteArgs.worktreeSelector,
-    relativePath: remoteArgs.relativePath,
+    ...pathParams,
     content
   })
   if (!diskPrecondition) {

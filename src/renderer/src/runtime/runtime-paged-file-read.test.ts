@@ -147,6 +147,27 @@ describe('remote reads larger than one RPC reply', () => {
     expect(methodCalls('files.readChunk').length).toBe(Math.ceil(bytes.length / (384 * 1024)))
   })
 
+  it('keeps an explicit workspace link scope on every request in a paged editor read', async () => {
+    const path = 'linked/report.html'
+    const bytes = htmlBytes(MB)
+    serveRemoteFile(path, { bytes })
+
+    expect(
+      await readRuntimeFileContent({ ...remote(path), followWorkspaceSymlinks: true })
+    ).toMatchObject({ content: bytes.toString(), isBinary: false })
+    for (const method of ['files.read', 'files.stat', 'files.readChunk']) {
+      const calls = methodCalls(method)
+      expect(calls.length).toBeGreaterThan(0)
+      for (const call of calls) {
+        expect(call.params).toMatchObject({
+          worktree: 'id:wt-1',
+          relativePath: path,
+          followWorkspaceSymlinks: true
+        })
+      }
+    }
+  })
+
   it('keeps a UTF-8 BOM so a save does not drop it', async () => {
     const bytes = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), htmlBytes(MB)])
     serveRemoteFile('table.csv', { bytes })

@@ -8,11 +8,7 @@ import {
   remoteFileContentBudget
 } from './files-remote-content-budget'
 import { limitQuickOpenSearchReplyBySerializedBytes } from '../../../../shared/quick-open-transport-budget'
-import {
-  FileOpen,
-  FileWatch,
-  WorktreeSelector
-} from '../../../../shared/rpc-contract/files-target-params'
+import { FileWatch, WorktreeSelector } from '../../../../shared/rpc-contract/files-target-params'
 import { FILE_TERMINAL_ARTIFACT_METHODS } from './files-terminal-artifact-methods'
 import {
   ChatImageRead,
@@ -26,7 +22,8 @@ import {
   FileReadChunk,
   FileSearch,
   FileDirRead,
-  FileTreePath,
+  FileEditorRead,
+  FileEditorStat,
   FileUnwatch,
   ResolveTerminalPath,
   ServerDirectoryBrowse
@@ -98,9 +95,9 @@ export const FILE_METHODS = [
   defineMethod({
     name: 'files.read',
     permission: 'workspace',
-    params: FileOpen,
-    handler: async (params, { runtime }) =>
-      runtime.readMobileFile(params.worktree, params.relativePath)
+    params: FileEditorRead,
+    handler: async ({ worktree, relativePath, followWorkspaceSymlinks }, { runtime }) =>
+      runtime.readMobileFile(worktree, relativePath, followWorkspaceSymlinks)
   }),
   defineMethod({
     name: 'files.readDocPreview',
@@ -150,12 +147,15 @@ export const FILE_METHODS = [
   defineMethod({
     name: 'files.readPreview',
     permission: 'workspace',
-    params: FileOpen,
+    params: FileEditorRead,
     handler: async (params, { runtime, clientKind, requestId }) => {
       const budget = remoteFileContentBudget(clientKind, requestId)
-      return budget === undefined
-        ? runtime.readFileExplorerPreview(params.worktree, params.relativePath)
-        : runtime.readFileExplorerPreview(params.worktree, params.relativePath, budget)
+      const { worktree, relativePath, followWorkspaceSymlinks } = params
+      return followWorkspaceSymlinks
+        ? runtime.readFileExplorerPreview(worktree, relativePath, budget, true)
+        : budget === undefined
+          ? runtime.readFileExplorerPreview(worktree, relativePath)
+          : runtime.readFileExplorerPreview(worktree, relativePath, budget)
     }
   }),
   defineMethod({
@@ -178,7 +178,8 @@ export const FILE_METHODS = [
         params.worktree,
         params.relativePath,
         params.offset,
-        params.length
+        params.length,
+        ...(params.followWorkspaceSymlinks ? [true] : [])
       )
   }),
   defineMethod({
@@ -187,10 +188,11 @@ export const FILE_METHODS = [
     params: FileDirRead,
     handler: async (params, { runtime, clientKind, requestId, connectionId }) => {
       const list = () =>
-        params.followSymlinks === undefined
+        params.followSymlinks === undefined && !params.followWorkspaceSymlinks
           ? runtime.readFileExplorerDir(params.worktree, params.relativePath)
           : runtime.readFileExplorerDir(params.worktree, params.relativePath, {
-              followSymlinks: params.followSymlinks
+              followSymlinks: params.followSymlinks,
+              ...(params.followWorkspaceSymlinks ? { followWorkspaceSymlinks: true } : {})
             })
       const budget = remoteFileContentBudget(clientKind, requestId)
       if (params.after === undefined && params.limit === undefined) {
@@ -264,9 +266,9 @@ export const FILE_METHODS = [
   defineMethod({
     name: 'files.stat',
     permission: 'workspace',
-    params: FileTreePath,
-    handler: async (params, { runtime }) =>
-      runtime.statRuntimeFile(params.worktree, params.relativePath)
+    params: FileEditorStat,
+    handler: async ({ worktree, relativePath, followWorkspaceSymlinks }, { runtime }) =>
+      runtime.statRuntimeFile(worktree, relativePath, followWorkspaceSymlinks)
   }),
   defineStreamingMethod({
     name: 'files.watch',

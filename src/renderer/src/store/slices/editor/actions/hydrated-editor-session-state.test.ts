@@ -38,6 +38,32 @@ const session: WorkspaceSessionState = {
 }
 
 describe('buildHydratedEditorSessionState', () => {
+  it('restores an explicit link only for the saved remote editor file', () => {
+    const file = {
+      filePath: '/repo-a-2/linked/notes.txt',
+      relativePath: 'linked/notes.txt',
+      worktreeId: SIBLING,
+      language: 'plaintext',
+      runtimeEnvironmentId: 'paired-host',
+      followWorkspaceSymlinks: true as const
+    }
+    const restored = buildHydratedEditorSessionState(
+      { ...session, openFilesByWorktree: { [SIBLING]: [file] } },
+      new Set([SIBLING]),
+      null
+    )
+
+    expect(restored.state.openFiles).toEqual([
+      expect.objectContaining({
+        id: buildOwnedEditorFileId(file.filePath, SIBLING, file.runtimeEnvironmentId),
+        worktreeId: SIBLING,
+        relativePath: file.relativePath,
+        runtimeEnvironmentId: file.runtimeEnvironmentId,
+        followWorkspaceSymlinks: true
+      })
+    ])
+  })
+
   it('restores a moved tab’s file under the owned id the tab names, from a restart or a frame', () => {
     const restored = buildHydratedEditorSessionState(session, new Set([SIBLING]), null)
 

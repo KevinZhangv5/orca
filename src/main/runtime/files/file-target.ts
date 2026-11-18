@@ -62,11 +62,15 @@ export function requireLocalRuntimeFileRoute(target: {
 
 export function requireRuntimeFileProvider(
   target: { executionHostId: ExecutionHostId },
-  host: RuntimeLocalFileHost
+  host: RuntimeLocalFileHost,
+  workspaceLinkRoot?: string
 ): LocalFilesystemProvider {
   return requireLocalRuntimeFileRoute(target).createProvider({
     requireStore: () => host.requireStore(),
-    resolveAuthorizedPath: resolveRuntimeAuthorizedPath
+    resolveAuthorizedPath: workspaceLinkRoot
+      ? (path, store, options) =>
+          resolveRuntimeAuthorizedPath(path, store, { ...options, workspaceLinkRoot })
+      : resolveRuntimeAuthorizedPath
   })
 }
 

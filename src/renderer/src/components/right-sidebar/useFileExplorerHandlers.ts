@@ -3,10 +3,10 @@ import type React from 'react'
 import type { RefObject } from 'react'
 import { detectLanguage } from '@/lib/language-detect'
 import { toast } from 'sonner'
-import type { TreeNode } from './file-explorer-types'
+import type { FileExplorerLoadDir, TreeNode } from './file-explorer-types'
 import { FILE_EXPLORER_DRAGGABLE_SELECTOR } from './file-explorer-drag-scroll-marker'
 import type { DirToggleTiming } from './file-explorer-dir-toggle-timing'
-import { translate } from '@/i18n/i18n'
+import { describeFileExplorerReadError } from './file-explorer-read-error'
 import {
   getFileExplorerOwnerUnresolvedMessage,
   requireMatchingFileExplorerOperationRoute
@@ -24,6 +24,7 @@ type UseFileExplorerHandlersParams = {
       language: string
       mode: 'edit'
       runtimeEnvironmentId?: string | null
+      followWorkspaceSymlinks?: boolean
     },
     options?: {
       preview?: boolean
@@ -33,12 +34,9 @@ type UseFileExplorerHandlersParams = {
   ) => void
   makePreviewFilePermanent: (filePath: string) => void
   toggleDir: (worktreeId: string, dirPath: string) => void
+  isInLinkedDirectory?: (path: string) => boolean
   canToggleDirectories?: boolean
-  loadDir: (
-    dirPath: string,
-    depth: number,
-    options?: { force?: boolean; failOnError?: boolean; wakeWslDistro?: boolean }
-  ) => Promise<boolean>
+  loadDir: FileExplorerLoadDir
   statPath: (path: string) => Promise<{ isDirectory: boolean; escapesWorktree?: boolean }>
   markPathAsDirectory: (path: string) => void
   setSelectedPath: (path: string) => void
@@ -61,6 +59,7 @@ export async function activateFileExplorerNode(args: {
   openFile: (params: OpenFileParams, options?: OpenFileOptions) => void
   toggleDir: (worktreeId: string, dirPath: string) => void
   canToggleDirectories?: boolean
+  isInLinkedDirectory?: UseFileExplorerHandlersParams['isInLinkedDirectory']
   loadDir: UseFileExplorerHandlersParams['loadDir']
   statPath: UseFileExplorerHandlersParams['statPath']
   markPathAsDirectory: (path: string) => void
@@ -72,6 +71,7 @@ export async function activateFileExplorerNode(args: {
     openFile,
     toggleDir,
     canToggleDirectories = true,
+    isInLinkedDirectory,
     loadDir,
     statPath,
     markPathAsDirectory,
@@ -88,9 +88,10 @@ export async function activateFileExplorerNode(args: {
     toggleDir(activeWorktreeId, node.path)
     return
   }
+  const linkedAncestor = isInLinkedDirectory?.(node.path) === true
   let escapesWorktree = false
-  if (node.isSymlink) {
-    // Resolve symlinks only on explicit activation because targets may be protected by macOS TCC.
+  if (node.isSymlink || (linkedAncestor && node.operationOwner?.kind === 'local')) {
+    // Older hosts can leave directory links file-shaped until activated.
     let target: { isDirectory: boolean; escapesWorktree?: boolean } | null = null
     try {
       target = await statPath(node.path)
@@ -98,34 +99,19 @@ export async function activateFileExplorerNode(args: {
       // Let the editor report unresolved target errors instead of dead-ending the click.
     }
     escapesWorktree = target?.escapesWorktree === true
-    if (target?.isDirectory && escapesWorktree) {
-      toast.error(
-        translate(
-          'auto.components.right.sidebar.useFileExplorerHandlers.folderLinksOutsideProject',
-          "This folder links outside the project, so it can't be opened here."
-        )
-      )
-      return
-    }
-    if (target?.isDirectory) {
+    if (target?.isDirectory && node.isSymlink) {
       // A user's expand may start a stopped WSL distro.
       const loadedAsDirectory = await loadDir(node.path, node.depth, {
         force: true,
         failOnError: true,
-        wakeWslDistro: true
+        wakeWslDistro: true,
+        onError: (error) => toast.error(describeFileExplorerReadError(error))
       })
       if (loadedAsDirectory) {
         markPathAsDirectory(node.path)
         if (canToggleDirectories) {
           toggleDir(activeWorktreeId, node.path)
         }
-      } else {
-        toast.error(
-          translate(
-            'auto.components.right.sidebar.useFileExplorerHandlers.32cd9fd991',
-            'Cannot open symlink target'
-          )
-        )
       }
       return
     }
@@ -142,9 +128,13 @@ export async function activateFileExplorerNode(args: {
     {
       filePath: node.path,
       // Outside-project links use user-named absolute paths so reopening after restart preserves authorization.
-      relativePath: escapesWorktree ? node.path : node.relativePath,
+      relativePath:
+        escapesWorktree && node.operationOwner?.kind === 'local' ? node.path : node.relativePath,
       worktreeId: activeWorktreeId,
       runtimeEnvironmentId: fileRuntimeEnvironmentId ?? undefined,
+      ...(fileRuntimeEnvironmentId && (linkedAncestor || node.isSymlink)
+        ? { followWorkspaceSymlinks: true }
+        : {}),
       language: detectLanguage(node.name),
       mode: 'edit'
     },
@@ -165,6 +155,7 @@ export function useFileExplorerHandlers({
   makePreviewFilePermanent,
   toggleDir,
   canToggleDirectories = true,
+  isInLinkedDirectory,
   loadDir,
   statPath,
   markPathAsDirectory,
@@ -185,6 +176,7 @@ export function useFileExplorerHandlers({
         openFile,
         toggleDir,
         canToggleDirectories,
+        isInLinkedDirectory,
         loadDir,
         statPath,
         markPathAsDirectory,
@@ -195,6 +187,7 @@ export function useFileExplorerHandlers({
       activeWorktreeId,
       runtimeEnvironmentId,
       canToggleDirectories,
+      isInLinkedDirectory,
       loadDir,
       markPathAsDirectory,
       openFile,

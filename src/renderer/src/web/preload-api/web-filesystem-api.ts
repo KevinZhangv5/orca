@@ -39,11 +39,12 @@ export function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
         length
       })
     },
-    readDir: async ({ dirPath }) => {
+    readDir: async ({ dirPath, workspaceLinkRoot }) => {
       const file = await resolveRuntimeFilePath(dirPath)
       return callRuntimeResult<DirEntry[]>('files.readDir', {
         worktree: toRuntimeWorktreeSelector(file.worktree.id),
-        relativePath: file.relativePath
+        relativePath: file.relativePath,
+        ...(workspaceLinkRoot ? { followWorkspaceSymlinks: true } : {})
       })
     },
     // No orca-media protocol in a browser; audio and video keep the binary placeholder.

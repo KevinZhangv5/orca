@@ -1514,6 +1514,11 @@
       "defaultOpensAsScope": "Aplica-se a novas sessões de {{value0}} iniciadas neste computador, inclusive em hosts pareados. Corresponde à opção em Provedores.",
       "permissionsTitle": "Permissões",
       "permissionsChoiceExplanation": "O que todos os agentes podem fazer sem perguntar. Você pode configurar um agente de forma diferente abaixo.",
+      "staleTabClose": {
+        "title": "Fechar automaticamente abas de agentes inativas",
+        "description": "Fecha abas de agentes em segundo plano com trabalho concluído após este número de dias de inatividade. Digite 0 para desativar.",
+        "keywords": "abas de agentes inativas, limpeza, expiração, retenção"
+      },
       "permissionEachOwn": "Configurações próprias de cada agente",
       "permissionArgsTerminalOnly": "Esses argumentos podem controlar as permissões de terminal de {{agent}}, então o Orca não adiciona nenhuma flag. Os chats usam a opção de Permissões acima.",
       "localSaveFailed": "Não foi possível salvar as configurações do agente. Tente novamente.",
@@ -10826,10 +10831,6 @@
           },
           "fileExplorerOperationOwner": {
             "unresolved": "Não foi possível determinar qual host possui este espaço de trabalho. Verifique a conexão e tente novamente."
-          },
-          "useFileExplorerHandlers": {
-            "32cd9fd991": "Não é possível abrir o destino do link simbólico",
-            "folderLinksOutsideProject": "Esta pasta aponta para fora do projeto, então não pode ser aberta aqui."
           },
           "useFileExplorerKeys": {
             "8adb953095": "Falha na operação"

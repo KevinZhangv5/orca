@@ -55,10 +55,6 @@ type UseEditorPanelFileContentLoaderParams = {
   setFileContents: Dispatch<SetStateAction<Record<string, FileContent>>>
 }
 
-function inFlightReadKey(connectionId: string | undefined, filePath: string): string {
-  return `${connectionId ?? ''}::${filePath}`
-}
-
 export function useEditorPanelFileContentLoader({
   fileLoadRetryAttemptsRef,
   fileReadGenerationCounterRef,
@@ -208,7 +204,9 @@ export function useEditorPanelFileContentLoader({
           (!/\.(csv|tsv)$/i.test(filePath) || useAppStore.getState().editorDrafts[id] === undefined)
         // Keep file authorization and editable drafts isolated between concurrent reads.
         // A background read refused for a stopped distro must not answer a user's waking read.
-        const key = `${inFlightReadKey(readScope, filePath)}::${access?.kind ?? ''}${allowPagedPreview ? '' : '::editable'}${options?.wakeWslDistro ? '::wake' : ''}`
+        const followWorkspaceSymlinks =
+          restoredOpenFile?.filePath === filePath && restoredOpenFile.followWorkspaceSymlinks
+        const key = `${readScope ?? ''}::${filePath}::${access?.kind ?? ''}${allowPagedPreview ? '' : '::editable'}${options?.wakeWslDistro ? '::wake' : ''}${followWorkspaceSymlinks ? `::workspace-link:${readWorktreeId ?? ''}` : ''}`
         const registeredRead = inFlightFileReads.get(key)
         if (
           options?.force &&
@@ -228,6 +226,7 @@ export function useEditorPanelFileContentLoader({
           includeLocalLogMetadata: isLiveTailLogTab,
           access,
           terminalArtifactGrantId: readGrantId,
+          ...(followWorkspaceSymlinks ? { followWorkspaceSymlinks: true } : {}),
           expectedEnvironmentPairingRevision: readGrantPairing,
           pageOversizedBinary: true,
           ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {})

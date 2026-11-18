@@ -9,6 +9,7 @@ import {
 const SaveId = z.string().uuid()
 
 export const FileSaveBegin = FileMutationOpen.extend({
+  followWorkspaceSymlinks: z.boolean().optional(),
   totalBytes: z.number().int().nonnegative().max(STAGED_FILE_SAVE_LIMITS.maxBytesPerSave)
 })
 

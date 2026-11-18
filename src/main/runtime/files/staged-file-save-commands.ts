@@ -23,6 +23,7 @@ type StagedSaveTarget = {
   worktree: string
   relativePath: string
   totalBytes: number
+  followWorkspaceSymlinks?: boolean
   expectedExecutionHostId?: string
   expectedSshTargetId?: string
   expectedSshConnectionGeneration?: number
@@ -47,8 +48,13 @@ export class RuntimeStagedFileSaves {
       params.expectedSshConnectionGeneration
     )
     requireLocalRuntimeFileRoute(target)
-    const realPath = await this.authorize(target.path)
-    return this.saves.begin(owner, { requestedPath: target.path, realPath }, params.totalBytes)
+    const workspaceLinkRoot = params.followWorkspaceSymlinks ? target.worktree.path : undefined
+    const realPath = await this.authorize(target.path, workspaceLinkRoot)
+    return this.saves.begin(
+      owner,
+      { requestedPath: target.path, realPath, workspaceLinkRoot },
+      params.totalBytes
+    )
   }
 
   append(owner: string, saveId: string, offset: number, bytes: Buffer): Promise<void> {
@@ -60,7 +66,9 @@ export class RuntimeStagedFileSaves {
     saveId: string,
     precondition: FileWriteDiskPrecondition | undefined
   ): Promise<FileWriteResult> {
-    return this.saves.commit(owner, saveId, precondition, (path) => this.authorize(path))
+    return this.saves.commit(owner, saveId, precondition, (path, workspaceLinkRoot) =>
+      this.authorize(path, workspaceLinkRoot)
+    )
   }
 
   abort(owner: string, saveId: string): Promise<void> {
@@ -76,7 +84,7 @@ export class RuntimeStagedFileSaves {
     void this.saves.sweepOrphans()
   }
 
-  private authorize(path: string): Promise<string> {
-    return resolveRuntimeAuthorizedPath(path, this.host.requireStore())
+  private authorize(path: string, workspaceLinkRoot?: string): Promise<string> {
+    return resolveRuntimeAuthorizedPath(path, this.host.requireStore(), { workspaceLinkRoot })
   }
 }

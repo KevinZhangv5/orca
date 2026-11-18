@@ -4,6 +4,7 @@ export type RemoteFilePreviewAddress = {
   /** Runtime worktree selector, e.g. 'id:wt-1'. */
   worktree: string
   relativePath: string
+  followWorkspaceSymlinks?: boolean
   expectedEnvironmentPairingRevision?: number
 }
 
@@ -35,6 +36,7 @@ export function parseRemoteFilePreviewAddress(value: unknown): RemoteFilePreview
     environmentId,
     worktree,
     relativePath,
+    ...(fields.get('followWorkspaceSymlinks') === true ? { followWorkspaceSymlinks: true } : {}),
     ...(typeof expectedEnvironmentPairingRevision === 'number'
       ? { expectedEnvironmentPairingRevision }
       : {})

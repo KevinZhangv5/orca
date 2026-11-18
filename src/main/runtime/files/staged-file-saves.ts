@@ -20,6 +20,7 @@ type StagedSave = {
   owner: string
   /** The target as the client named it, authorized again at commit. */
   requestedPath: string
+  workspaceLinkRoot?: string
   /** Its authorized real path at begin. */
   targetPath: string
   tempPath: string
@@ -54,7 +55,7 @@ export class StagedFileSaves {
   /** `target.realPath` is `target.requestedPath` authorized now, and local. */
   async begin(
     owner: string,
-    target: { requestedPath: string; realPath: string },
+    target: { requestedPath: string; realPath: string; workspaceLinkRoot?: string },
     totalBytes: number
   ): Promise<{ saveId: string }> {
     const dir = this.processDir()
@@ -81,6 +82,7 @@ export class StagedFileSaves {
     this.saves.set(saveId, {
       owner,
       requestedPath: target.requestedPath,
+      workspaceLinkRoot: target.workspaceLinkRoot,
       targetPath: target.realPath,
       tempPath,
       totalBytes,
@@ -109,7 +111,7 @@ export class StagedFileSaves {
     owner: string,
     saveId: string,
     precondition: FileWriteDiskPrecondition | undefined,
-    authorize: (requestedPath: string) => Promise<string>
+    authorize: (requestedPath: string, workspaceLinkRoot?: string) => Promise<string>
   ): Promise<FileWriteResult> {
     const save = this.require(owner, saveId)
     this.release(saveId, save)
@@ -122,7 +124,7 @@ export class StagedFileSaves {
         ) {
           throw new Error('staged_save_incomplete')
         }
-        if ((await authorize(save.requestedPath)) !== save.targetPath) {
+        if ((await authorize(save.requestedPath, save.workspaceLinkRoot)) !== save.targetPath) {
           throw new Error('staged_save_target_moved')
         }
         const content = (await readFile(save.tempPath)).toString('utf8')

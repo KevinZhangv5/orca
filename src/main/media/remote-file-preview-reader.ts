@@ -59,7 +59,11 @@ export async function statRemotePreviewFile(
   const result = await callRemote(
     address,
     'files.stat',
-    { worktree: address.worktree, relativePath: address.relativePath },
+    {
+      worktree: address.worktree,
+      relativePath: address.relativePath,
+      ...(address.followWorkspaceSymlinks ? { followWorkspaceSymlinks: true } : {})
+    },
     STAT_TIMEOUT_MS,
     signal
   )
@@ -101,7 +105,13 @@ export async function readRemotePreviewChunk(
   const result = await callRemote(
     address,
     'files.readChunk',
-    { worktree: address.worktree, relativePath: address.relativePath, offset, length },
+    {
+      worktree: address.worktree,
+      relativePath: address.relativePath,
+      ...(address.followWorkspaceSymlinks ? { followWorkspaceSymlinks: true } : {}),
+      offset,
+      length
+    },
     READ_CHUNK_TIMEOUT_MS,
     signal
   )

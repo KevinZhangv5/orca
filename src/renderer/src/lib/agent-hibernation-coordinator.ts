@@ -22,16 +22,13 @@ import {
   observeHibernationPtyBindings
 } from './agent-hibernation-pane-age'
 import { mergePendingTerminalInputActivity } from './terminal-input-activity-coalescing'
-import { resolveTerminalPtyOwner } from './terminal-worktree-route'
-import { toAgentHibernationRuntimeOwner } from './agent-hibernation-runtime-owner'
-import { callRuntimeRpc } from '@/runtime/runtime-rpc-client'
-import { toRuntimeWorktreeSelector } from '@/runtime/runtime-worktree-selector'
-import type {
-  RuntimeTerminalListResult,
-  RuntimeTerminalSummary
-} from '../../../shared/runtime-types'
+import {
+  collectRuntimePtyLiveness,
+  getRuntimeLivenessTargetWorktrees,
+  resolveAgentHibernationRuntimeOwner,
+  type RuntimePtyLivenessSample
+} from './agent-hibernation-runtime-liveness'
 import { getWindowParkVisible, subscribeWindowParkVisibility } from './window-park-visibility'
-import { getEntryTabId } from './agent-hibernation-pane-eligibility'
 
 export const AGENT_HIBERNATION_TICK_MS = 60 * 1000
 
@@ -58,11 +55,6 @@ const coordinator: AgentHibernationCoordinatorState = {
   tickInFlight: false,
   shuttingDownCandidateIds: new Set(),
   now: () => Date.now()
-}
-
-type RuntimePtyLivenessSample = {
-  runtimeLivePtyIdsByWorktreeId: Record<string, string[]>
-  runtimeLivenessRequiredWorktreeIds: string[]
 }
 
 function snapshotFromState(
@@ -104,104 +96,7 @@ function snapshotFromState(
   }
 }
 
-function resolveAgentHibernationRuntimeOwner(state: AppState, worktreeId: string) {
-  const tabs = state.tabsByWorktree[worktreeId] ?? []
-  const ptyIds = tabs.flatMap((tab) => state.ptyIdsByTabId[tab.id] ?? [])
-  return toAgentHibernationRuntimeOwner(resolveTerminalPtyOwner(state, worktreeId), ptyIds)
-}
-
-/** Worktree → owning runtime; `null` means liveness is required but no host can be asked. */
-function getRuntimeLivenessTargetWorktrees(
-  state: AppState,
-  targetWorktreeId?: string
-): Map<string, string | null> {
-  const targets = new Map<string, string | null>()
-  const worktreeIds = targetWorktreeId
-    ? Object.hasOwn(state.tabsByWorktree, targetWorktreeId)
-      ? [targetWorktreeId]
-      : []
-    : Object.keys(state.tabsByWorktree)
-  for (const worktreeId of worktreeIds) {
-    const owner = resolveAgentHibernationRuntimeOwner(state, worktreeId)
-    if (owner.kind !== 'non-runtime') {
-      targets.set(worktreeId, owner.kind === 'runtime' ? owner.environmentId : null)
-    }
-  }
-  return targets
-}
-
-function getTypedRuntimePtyId(terminal: RuntimeTerminalSummary): string | null {
-  if (terminal.ptyId) {
-    return terminal.ptyId
-  }
-  if (terminal.tabId.startsWith('pty:') && terminal.tabId === terminal.leafId) {
-    return terminal.tabId.slice('pty:'.length) || null
-  }
-  return null
-}
-
-async function collectRuntimePtyLiveness(
-  state: AppState,
-  targetWorktreeId?: string
-): Promise<RuntimePtyLivenessSample> {
-  const targets = getRuntimeLivenessTargetWorktrees(state, targetWorktreeId)
-  const runtimeLivePtyIdsByWorktreeId: Record<string, string[]> = {}
-  const runtimeLivenessRequiredWorktreeIds = [...targets.keys()]
-  if (targets.size === 0) {
-    // Why: an all-local install has nothing to ask, so it must not pay the status scan below.
-    return { runtimeLivePtyIdsByWorktreeId, runtimeLivenessRequiredWorktreeIds }
-  }
-  const completedTabIds = new Set<string>()
-  for (const entry of Object.values(state.agentStatusByPaneKey)) {
-    const tabId = entry?.state === 'done' ? getEntryTabId(entry) : null
-    if (tabId) {
-      completedTabIds.add(tabId)
-    }
-  }
-  await Promise.all(
-    [...targets].map(async ([worktreeId, runtimeEnvironmentId]) => {
-      if (
-        !runtimeEnvironmentId ||
-        !state.tabsByWorktree[worktreeId]?.some((tab) => completedTabIds.has(tab.id))
-      ) {
-        // Skipped owners still require host evidence if an agent completes during this pass.
-        return
-      }
-      try {
-        const result = await callRuntimeRpc<RuntimeTerminalListResult>(
-          { kind: 'environment', environmentId: runtimeEnvironmentId },
-          'terminal.list',
-          {
-            worktree: toRuntimeWorktreeSelector(worktreeId),
-            limit: 10_000,
-            requireFreshPtyLiveness: true,
-            includeVisualLayouts: false
-          },
-          { timeoutMs: 10_000 }
-        )
-        if (result.truncated) {
-          return
-        }
-        const ptyIds = new Set<string>()
-        for (const terminal of result.terminals) {
-          if (!terminal.connected || terminal.worktreeId !== worktreeId) {
-            continue
-          }
-          const ptyId = getTypedRuntimePtyId(terminal)
-          if (ptyId) {
-            ptyIds.add(ptyId)
-          }
-        }
-        runtimeLivePtyIdsByWorktreeId[worktreeId] = [...ptyIds].sort()
-      } catch {
-        // Omit stale runtime evidence so the planner fails closed for this pass.
-      }
-    })
-  )
-  return { runtimeLivePtyIdsByWorktreeId, runtimeLivenessRequiredWorktreeIds }
-}
-
-async function currentCandidates(now: number, targetWorktreeId?: string) {
+async function currentCandidates(now: number, targetWorktreeId?: string, exactPaneKey?: string) {
   const runtimeLiveness = await collectRuntimePtyLiveness(useAppStore.getState(), targetWorktreeId)
   const freshState = useAppStore.getState()
   // Sample binding ages from the plan’s state so a first-seen pane cannot already qualify as long-idle.
@@ -212,7 +107,8 @@ async function currentCandidates(now: number, targetWorktreeId?: string) {
     idleMs: getEffectiveAgentHibernationIdleMs(freshState.settings?.agentHibernationIdleMs)
   })
   return planAgentHibernationCandidates(
-    snapshotFromState(freshState, now, runtimeLiveness, targetWorktreeId)
+    snapshotFromState(freshState, now, runtimeLiveness, targetWorktreeId),
+    exactPaneKey
   )
     .filter((candidate) => {
       const owner = resolveAgentHibernationRuntimeOwner(freshState, candidate.worktreeId)
@@ -229,19 +125,28 @@ async function currentCandidates(now: number, targetWorktreeId?: string) {
 }
 
 async function hibernatePaneIfStillEligible(
-  confirmedCandidate: AgentHibernationCandidate
+  confirmedCandidate: AgentHibernationCandidate,
+  exact?: { stillEligible: () => boolean; now: () => number }
 ): Promise<void> {
   const { id, worktreeId } = confirmedCandidate
   if (coordinator.shuttingDownCandidateIds.has(id)) {
     return
   }
   // Only the pane’s owner can authorize teardown; global sweeps cause C×W runtime listings for C candidates.
-  const candidates = await currentCandidates(coordinator.now(), worktreeId)
+  const candidates = await currentCandidates(
+    exact?.now() ?? coordinator.now(),
+    worktreeId,
+    exact ? confirmedCandidate.paneKey : undefined
+  )
   const stillEligible = candidates.some(
     (candidate) =>
       candidate.id === confirmedCandidate.id && candidate.signature === confirmedCandidate.signature
   )
-  if (!stillEligible) {
+  if (
+    !stillEligible ||
+    coordinator.shuttingDownCandidateIds.has(id) ||
+    exact?.stillEligible() === false
+  ) {
     return
   }
   coordinator.shuttingDownCandidateIds.add(id)
@@ -262,6 +167,31 @@ async function hibernatePaneIfStillEligible(
   } finally {
     coordinator.shuttingDownCandidateIds.delete(id)
   }
+}
+
+/** The 30-day close policy shares confirmation and shutdown with experimental hibernation. */
+export async function confirmAndHibernateExactCompletedPane(args: {
+  worktreeId: string
+  paneKey: string
+  previous: AgentHibernationConfirmationState
+  stillEligible: () => boolean
+  verifyOwner: () => Promise<boolean>
+}): Promise<AgentHibernationConfirmationState> {
+  const candidates = await currentCandidates(Date.now(), args.worktreeId, args.paneKey)
+  if (!args.stillEligible()) {
+    return {}
+  }
+  const { confirmationState, candidates: confirmed } = confirmAgentHibernationCandidates(
+    args.previous,
+    candidates
+  )
+  if (confirmed[0] && (await args.verifyOwner()) && args.stillEligible()) {
+    await hibernatePaneIfStillEligible(confirmed[0], {
+      now: Date.now,
+      stillEligible: args.stillEligible
+    })
+  }
+  return confirmationState
 }
 
 export async function runAgentHibernationTick(): Promise<void> {

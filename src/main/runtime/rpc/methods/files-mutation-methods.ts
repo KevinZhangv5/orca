@@ -42,12 +42,23 @@ export const FILE_MUTATION_METHODS = [
     permission: 'workspace',
     params: FileWrite,
     handler: async (params, { runtime }) =>
-      runtime.writeFileExplorerFile(
-        params.worktree,
-        params.relativePath,
-        params.content,
-        ...sshMutationArguments(params)
-      )
+      params.followWorkspaceSymlinks
+        ? runtime.writeFileExplorerFile(
+            params.worktree,
+            params.relativePath,
+            params.content,
+            params.expectedSshConnectionGeneration,
+            params.expectedSshTargetId,
+            params.expectedExecutionHostId,
+            undefined,
+            true
+          )
+        : runtime.writeFileExplorerFile(
+            params.worktree,
+            params.relativePath,
+            params.content,
+            ...sshMutationArguments(params)
+          )
   }),
   defineMethod({
     name: 'files.writeIfUnchanged',
@@ -61,7 +72,8 @@ export const FILE_MUTATION_METHODS = [
         params.expectedSshConnectionGeneration,
         params.expectedSshTargetId,
         params.expectedExecutionHostId,
-        params.diskPrecondition
+        params.diskPrecondition,
+        ...(params.followWorkspaceSymlinks ? [true] : [])
       )
   }),
   defineMethod({

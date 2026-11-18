@@ -68,7 +68,7 @@ describe('createLocalFilesystemProvider', () => {
   )
 
   it.skipIf(process.platform === 'win32')(
-    'follows symlinked directories by the store setting unless the caller overrides it',
+    'classifies linked folders independently of recursive search preferences',
     async () => {
       await mkdir(join(root, 'real'))
       await symlink(join(root, 'real'), join(root, 'alias'))
@@ -76,7 +76,7 @@ describe('createLocalFilesystemProvider', () => {
         (await provider().readDir(root, { followSymlinks })).find((entry) => entry.name === 'alias')
           ?.isDirectory
       expect(await isAliasDir()).toBe(true)
-      expect(await isAliasDir(false)).toBe(false)
+      expect(await isAliasDir(false)).toBe(true)
     }
   )
 })

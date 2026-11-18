@@ -31,6 +31,10 @@ let hydration: Promise<void> | null = null
 let failedLoads = 0
 let retryTimer: ReturnType<typeof setTimeout> | null = null
 
+export function hasLoadedNativeChatComposerDrafts(): boolean {
+  return load.hydrated && failedLoads < RETRY_DELAYS_MS.length + 1
+}
+
 /** The appends this load could not have read: made after it began reading, or never written. */
 function withAppends(
   scopeKey: string,

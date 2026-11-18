@@ -36,6 +36,7 @@ import type { RuntimeFileOperationArgs } from './runtime-file-client-types'
 export type RemoteFileWriteParams = {
   worktree: string
   relativePath: string
+  followWorkspaceSymlinks?: boolean
   content: string
   expectedExecutionHostId: 'local' | `ssh:${string}`
   expectedSshTargetId?: string
@@ -56,7 +57,8 @@ function readRemoteFile(
     relativePath: getRelativePathInsideWorktree(context.worktreePath, filePath) ?? undefined,
     worktreeId: context.worktreeId ?? undefined,
     connectionId: context.connectionId,
-    expectedExternalSshTargetId: context.expectedExternalSshTargetId
+    expectedExternalSshTargetId: context.expectedExternalSshTargetId,
+    ...(context.followWorkspaceSymlinks ? { followWorkspaceSymlinks: true } : {})
   })
 }
 

@@ -348,6 +348,11 @@
       "collapseAgentSettings": "Contraer la configuración del agente",
       "permissionsTitle": "Permisos",
       "permissionsChoiceExplanation": "Lo que cualquier agente puede hacer sin preguntar. Puedes configurar un agente de forma distinta abajo.",
+      "staleTabClose": {
+        "title": "Cerrar automáticamente las pestañas de agentes inactivas",
+        "description": "Cierra las pestañas de agentes que han terminado y están en segundo plano tras este número de días de inactividad. Introduce 0 para desactivar esta opción.",
+        "keywords": "pestañas de agentes inactivas, limpieza, caducidad, retención"
+      },
       "permissionEachOwn": "Configuración propia de cada agente",
       "permissionArgsTerminalOnly": "Estos argumentos pueden controlar los permisos de terminal de {{agent}}, así que Orca no añade ningún indicador. Los chats usan la opción de Permisos de arriba.",
       "localSaveFailed": "No se pudo guardar la configuración del agente. Inténtalo de nuevo.",
@@ -14102,10 +14107,6 @@
             "permanentlyDeleteItems_many": "¿Eliminar {{count}} elementos permanentemente?",
             "recycleBinFailed": "No se pudo mover '{{name}}' a la Papelera de reciclaje.",
             "trashFailed": "No se pudo mover '{{name}}' a la Papelera."
-          },
-          "useFileExplorerHandlers": {
-            "32cd9fd991": "No se puede abrir el destino del enlace simbólico",
-            "folderLinksOutsideProject": "Esta carpeta enlaza fuera del proyecto, así que no se puede abrir aquí."
           },
           "useFileExplorerImport": {
             "importFailedCount_one": "No se pudo importar {{count}} archivo.",

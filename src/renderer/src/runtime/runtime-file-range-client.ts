@@ -13,6 +13,7 @@ export type RuntimeRemoteFileAddress = {
   target: Extract<RuntimeClientTarget, { kind: 'environment' }>
   worktree: string
   relativePath: string
+  followWorkspaceSymlinks?: boolean
   /** Pins a multi-call read to one pairing, so a re-pair cannot switch hosts mid-read. */
   expectedEnvironmentPairingRevision?: number
 }
@@ -33,7 +34,16 @@ export function rangeReadTarget(args: RuntimeFileReadArgs): RuntimeRemoteFileAdd
   return {
     target,
     worktree: toRuntimeWorktreeSelector(args.worktreeId),
-    relativePath: args.relativePath
+    relativePath: args.relativePath,
+    ...(args.followWorkspaceSymlinks ? { followWorkspaceSymlinks: true } : {})
+  }
+}
+
+export function runtimeFilePathParams(remote: RuntimeRemoteFileAddress) {
+  return {
+    worktree: remote.worktree,
+    relativePath: remote.relativePath,
+    ...(remote.followWorkspaceSymlinks ? { followWorkspaceSymlinks: true } : {})
   }
 }
 
@@ -50,7 +60,7 @@ export function statRemoteRuntimeFile(
   return callRuntimeRpc<RuntimeFileSnapshot>(
     remote.target,
     'files.stat',
-    { worktree: remote.worktree, relativePath: remote.relativePath },
+    runtimeFilePathParams(remote),
     {
       timeoutMs: 15_000,
       expectedEnvironmentPairingRevision: remote.expectedEnvironmentPairingRevision
@@ -66,7 +76,7 @@ export function readRemoteRuntimeFileChunk(
   return callRuntimeRpc<RuntimeFileReadChunkResult>(
     remote.target,
     'files.readChunk',
-    { worktree: remote.worktree, relativePath: remote.relativePath, offset, length },
+    { ...runtimeFilePathParams(remote), offset, length },
     {
       timeoutMs: 60_000,
       expectedEnvironmentPairingRevision: remote.expectedEnvironmentPairingRevision

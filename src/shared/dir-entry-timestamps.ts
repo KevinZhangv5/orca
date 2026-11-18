@@ -13,19 +13,24 @@ export type DirEntryTimestamps = Pick<DirEntry, 'mtimeMs' | 'birthtimeMs'>
  *  Unavailable stamps are left off the object rather than set to undefined, so
  *  the wire payload and any structural comparison stay clean. */
 export async function readDirEntryTimestamps(entryPath: string): Promise<DirEntryTimestamps> {
-  const timestamps: DirEntryTimestamps = {}
   try {
-    const stats = await stat(entryPath)
-    if (Number.isFinite(stats.mtimeMs)) {
-      timestamps.mtimeMs = stats.mtimeMs
-    }
-    // Why 0 is rejected: platforms without a real birth time (old kernels, NFS,
-    // some overlayfs) report the epoch rather than failing the stat.
-    if (Number.isFinite(stats.birthtimeMs) && stats.birthtimeMs > 0) {
-      timestamps.birthtimeMs = stats.birthtimeMs
-    }
+    return dirEntryTimestampsFromStats(await stat(entryPath))
   } catch {
     return {}
+  }
+}
+
+export function dirEntryTimestampsFromStats(stats: {
+  mtimeMs: number
+  birthtimeMs: number
+}): DirEntryTimestamps {
+  const timestamps: DirEntryTimestamps = {}
+  if (Number.isFinite(stats.mtimeMs)) {
+    timestamps.mtimeMs = stats.mtimeMs
+  }
+  // Filesystems without birth times may report the epoch.
+  if (Number.isFinite(stats.birthtimeMs) && stats.birthtimeMs > 0) {
+    timestamps.birthtimeMs = stats.birthtimeMs
   }
   return timestamps
 }

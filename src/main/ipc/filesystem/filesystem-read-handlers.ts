@@ -46,6 +46,7 @@ export function registerFilesystemReadHandlers(context: FilesystemHandlerContext
         dirPath: string
         connectionId?: string
         followSymlinks?: boolean
+        workspaceLinkRoot?: string
         /** A user act (open or Retry); may start a stopped WSL distro. */
         wakeWslDistro?: boolean
       }
@@ -60,15 +61,12 @@ export function registerFilesystemReadHandlers(context: FilesystemHandlerContext
         return await guardWslUncPathAccess(
           args.dirPath,
           async () => {
-            const dirPath = await resolveDesktopAuthorizedPath(args.dirPath, store)
+            const dirPath = await resolveDesktopAuthorizedPath(args.dirPath, store, {
+              workspaceLinkRoot: args.workspaceLinkRoot
+            })
             throwSite = 'readdir'
             const entries = await readdir(windowsFsPath(dirPath), { withFileTypes: true })
-            const mapped = await classifyFilesystemDirectoryEntries(
-              args.dirPath,
-              entries,
-              args.followSymlinks ?? store.getSettings().followSymlinkedDirectories ?? false,
-              (path) => resolveDesktopAuthorizedPath(path, store)
-            )
+            const mapped = await classifyFilesystemDirectoryEntries(dirPath, entries)
             return sortDirEntries(mapped)
           },
           { wake: args.wakeWslDistro === true }

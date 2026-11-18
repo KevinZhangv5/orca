@@ -20,6 +20,7 @@ export type RuntimeFileReadArgs = {
   worktreeId?: string
   connectionId?: string
   expectedExternalSshTargetId?: string
+  followWorkspaceSymlinks?: boolean
   includeLocalLogMetadata?: boolean
   /** File access of the local fallback read; remote reads stay root-relative. */
   access?: LocalFileAccess
@@ -43,6 +44,7 @@ export type RuntimeFileOperationArgs = {
   expectedSshTargetId?: string
   expectedSshConnectionGeneration?: number
   expectedExternalSshTargetId?: string
+  followWorkspaceSymlinks?: boolean
 }
 
 export type RuntimeFileDownloadResult =

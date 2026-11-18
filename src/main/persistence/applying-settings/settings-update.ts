@@ -25,6 +25,7 @@ import { normalizeAppIconId } from '../../../shared/app-icon'
 import { normalizeUiLanguage } from '../../../shared/ui-language'
 import { normalizeWorktreeVisibilityDefaults } from '../../../shared/external-worktree-visibility'
 import { normalizePRBotAuthorOverrides } from '../../../shared/pr-bot-author-overrides'
+import { normalizeStaleAgentTabCloseDays } from '../../../shared/stale-agent-tab-close-days'
 import { normalizeMachineName } from '../../../shared/machine-name'
 import type { PersistedState } from '../../../shared/persisted-state-types'
 import {
@@ -77,6 +78,14 @@ export function updateSettings(
   }
   if ('agentSkillSharingEnabled' in updates) {
     sanitizedUpdates.agentSkillSharingEnabled = updates.agentSkillSharingEnabled === true
+  }
+  if ('staleAgentTabCloseDays' in updates) {
+    const days = normalizeStaleAgentTabCloseDays(updates.staleAgentTabCloseDays)
+    if (days === undefined) {
+      delete sanitizedUpdates.staleAgentTabCloseDays
+    } else {
+      sanitizedUpdates.staleAgentTabCloseDays = days
+    }
   }
   if ('nestedWorkerMaxDepth' in updates) {
     sanitizedUpdates.nestedWorkerMaxDepth = resolveNestedWorkerMaxDepth({

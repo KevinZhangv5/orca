@@ -1,6 +1,10 @@
-import type { Dispatch, SetStateAction } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { DirCache, FileExplorerTreeRefreshOutcome } from './file-explorer-types'
+import type {
+  DirCache,
+  FileExplorerLoadDir,
+  FileExplorerTree,
+  FileExplorerTreeRefreshOutcome
+} from './file-explorer-types'
 import { createFileExplorerDirLoadTracker } from './file-explorer-dir-load-tracker'
 import {
   getFileExplorerOperationOwner,
@@ -24,40 +28,14 @@ import {
   markFileExplorerDirsLoading,
   withPendingFileExplorerDirCacheEntries
 } from './file-explorer-dir-load-state'
-import { statUserOpenedPath, type UserOpenedPathStat } from '@/lib/user-opened-local-path'
-
-type UseFileExplorerTreeResult = {
-  dirCache: Record<string, DirCache>
-  setDirCache: Dispatch<SetStateAction<Record<string, DirCache>>>
-  /** Workspace whose committed root listing owns the rendered cache. */
-  sourceWorkspaceId: string | null
-  /** Dirs with a read in flight — kept out of dirCache so the row projection does not rebuild. */
-  loadingDirPaths: ReadonlySet<string>
-  rootCache: DirCache | undefined
-  rootError: string | null
-  loadDir: (
-    dirPath: string,
-    depth: number,
-    options?: { force?: boolean; failOnError?: boolean; wakeWslDistro?: boolean }
-  ) => Promise<boolean>
-  statPath: (path: string) => Promise<UserOpenedPathStat>
-  markPathAsDirectory: (path: string) => void
-  refreshTree: () => Promise<FileExplorerTreeRefreshOutcome>
-  /** `wakeWslDistro` only for a user act: it may start a stopped WSL distro. */
-  refreshDir: (dirPath: string, options?: { wakeWslDistro?: boolean }) => Promise<void>
-  /** Reads the next page of a folder a remote server listed only in part. */
-  loadMoreDir: (dirPath: string) => Promise<void>
-  /** True while a dir's cached listing predates the last full refresh that skipped it. */
-  isDirStale: (dirPath: string) => boolean
-  resetAndLoad: (options?: { wakeWslDistro?: boolean }) => void
-}
+import { statUserOpenedPath } from '@/lib/user-opened-local-path'
 
 /** Owns worktree-addressed directory caches and load tokens; display scoping changes traversal rather than cache identity. */
 export function useFileExplorerTree(
   worktreePath: string | null,
   expanded: Set<string>,
   activeWorktreeId?: string | null
-): UseFileExplorerTreeResult {
+): FileExplorerTree {
   const [dirCache, setDirCache] = useState<Record<string, DirCache>>({})
   const [loadingDirPaths, setLoadingDirPaths] = useState<ReadonlySet<string>>(
     EMPTY_FILE_EXPLORER_LOADING_DIRS
@@ -97,12 +75,8 @@ export function useFileExplorerTree(
     }
   }, [])
 
-  const loadDir = useCallback(
-    async (
-      dirPath: string,
-      depth: number,
-      options?: { force?: boolean; failOnError?: boolean; wakeWslDistro?: boolean }
-    ) => {
+  const loadDir = useCallback<FileExplorerLoadDir>(
+    async (dirPath, depth, options) => {
       const cache = dirCacheRef.current
       if (
         !options?.force &&
@@ -166,6 +140,7 @@ export function useFileExplorerTree(
           )
         )
         updateLoadingDirPaths((prev) => clearFileExplorerDirsLoading(prev, [dirPath]))
+        options?.onError?.(error)
         return !options?.failOnError
       }
     },

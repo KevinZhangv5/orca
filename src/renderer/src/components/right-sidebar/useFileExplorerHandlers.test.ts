@@ -69,65 +69,98 @@ describe('activateFileExplorerNode', () => {
     expect(loadDir).toHaveBeenCalledWith('/repo/linked-docs', 0, {
       force: true,
       failOnError: true,
-      wakeWslDistro: true
+      wakeWslDistro: true,
+      onError: expect.any(Function)
     })
     expect(markPathAsDirectory).toHaveBeenCalledWith('/repo/linked-docs')
     expect(toggleDir).toHaveBeenCalledWith('wt-1', '/repo/linked-docs')
     expect(openFile).not.toHaveBeenCalled()
   })
 
-  it('does not follow a folder link that leads out of the project', async () => {
-    const loadDir = vi.fn()
+  it('expands a folder link that leads out of the project', async () => {
+    const loadDir = vi.fn().mockResolvedValue(true)
     const openFile = vi.fn()
+    const markPathAsDirectory = vi.fn()
+    const toggleDir = vi.fn()
 
     await activateFileExplorerNode({
       node: { ...symlinkNode, operationOwner: { kind: 'local' } },
       activeWorktreeId: 'wt-1',
       openFile,
-      toggleDir: vi.fn(),
+      toggleDir,
       loadDir,
       statPath: vi.fn().mockResolvedValue({ isDirectory: true, escapesWorktree: true }),
-      markPathAsDirectory: vi.fn(),
+      markPathAsDirectory,
       setSelectedPath: vi.fn()
     })
 
-    expect(loadDir).not.toHaveBeenCalled()
+    expect(loadDir).toHaveBeenCalledWith('/repo/linked-docs', 0, {
+      force: true,
+      failOnError: true,
+      wakeWslDistro: true,
+      onError: expect.any(Function)
+    })
+    expect(markPathAsDirectory).toHaveBeenCalledWith('/repo/linked-docs')
+    expect(toggleDir).toHaveBeenCalledWith('wt-1', '/repo/linked-docs')
     expect(openFile).not.toHaveBeenCalled()
-    expect(toastError).toHaveBeenCalledWith(
-      "This folder links outside the project, so it can't be opened here."
-    )
   })
 
-  it('opens a file link that leads out of the project by its absolute path', async () => {
-    const openFile = vi.fn()
-    useAppStore.setState({
-      worktreesByRepo: {
-        'repo-1': [{ id: 'wt-1', repoId: 'repo-1', path: '/repo', hostId: 'local' } as never]
-      }
-    })
+  it('shows the actual error from a host that refuses to expand a link', async () => {
+    toastError.mockClear()
+    const toggleDir = vi.fn()
 
     await activateFileExplorerNode({
-      node: { ...symlinkNode, operationOwner: { kind: 'local' } },
+      node: symlinkNode,
       activeWorktreeId: 'wt-1',
-      runtimeEnvironmentId: null,
-      openFile,
-      toggleDir: vi.fn(),
-      loadDir: vi.fn(),
-      statPath: vi.fn().mockResolvedValue({ isDirectory: false, escapesWorktree: true }),
+      openFile: vi.fn(),
+      toggleDir,
+      loadDir: async (_path, _depth, options) => {
+        options?.onError?.(new Error('Remote file access refused'))
+        return false
+      },
+      statPath: vi.fn().mockResolvedValue({ isDirectory: true }),
       markPathAsDirectory: vi.fn(),
       setSelectedPath: vi.fn()
     })
 
-    // The absolute relativePath marks the tab as user-named, which survives a restart.
-    expect(openFile).toHaveBeenCalledWith(
-      expect.objectContaining({
-        filePath: '/repo/linked-docs',
-        relativePath: '/repo/linked-docs',
-        worktreeId: 'wt-1'
-      }),
-      expect.anything()
-    )
+    expect(toastError).toHaveBeenCalledWith('Remote file access refused')
+    expect(toggleDir).not.toHaveBeenCalled()
   })
+
+  it.each([true, false])(
+    'opens an outside file reached via a link (leaf is a symlink: %s)',
+    async (isSymlink) => {
+      const openFile = vi.fn()
+      useAppStore.setState({
+        worktreesByRepo: {
+          'repo-1': [{ id: 'wt-1', repoId: 'repo-1', path: '/repo', hostId: 'local' } as never]
+        }
+      })
+
+      await activateFileExplorerNode({
+        node: { ...symlinkNode, isSymlink, operationOwner: { kind: 'local' } },
+        activeWorktreeId: 'wt-1',
+        runtimeEnvironmentId: null,
+        isInLinkedDirectory: () => !isSymlink,
+        openFile,
+        toggleDir: vi.fn(),
+        loadDir: vi.fn(),
+        statPath: vi.fn().mockResolvedValue({ isDirectory: false, escapesWorktree: true }),
+        markPathAsDirectory: vi.fn(),
+        setSelectedPath: vi.fn()
+      })
+
+      // The absolute relativePath marks the tab as user-named, which survives a restart.
+      expect(openFile).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filePath: '/repo/linked-docs',
+          relativePath: '/repo/linked-docs',
+          worktreeId: 'wt-1'
+        }),
+        expect.anything()
+      )
+    }
+  )
 
   it('opens a symlink as a file when target stat fails', async () => {
     const openFile = vi.fn()
@@ -162,6 +195,7 @@ describe('activateFileExplorerNode', () => {
         relativePath: 'linked-docs',
         worktreeId: 'wt-1',
         runtimeEnvironmentId: 'runtime-env-1',
+        followWorkspaceSymlinks: true,
         language: expect.any(String),
         mode: 'edit'
       },

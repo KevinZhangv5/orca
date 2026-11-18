@@ -33,6 +33,7 @@ export function restorableEditorFile(file: OpenFile): LayoutEditorFile {
       ? { runtimeEnvironmentId: file.runtimeEnvironmentId }
       : {}),
     ...(file.externalSshTargetId ? { externalSshTargetId: file.externalSshTargetId } : {}),
+    ...(file.followWorkspaceSymlinks === true ? { followWorkspaceSymlinks: true } : {}),
     ...(file.readOnly === true ? { readOnly: true } : {}),
     ...(file.readOnly === true && file.liveTail === true ? { liveTail: true } : {})
   }

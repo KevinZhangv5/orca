@@ -1,3 +1,4 @@
+import { DEFAULT_STALE_AGENT_TAB_CLOSE_DAYS } from './stale-agent-tab-close-days'
 import type { GlobalSettings } from './global-settings-types'
 import type { NotificationSettings } from './notification-settings-types'
 import type { VoiceSettings } from './speech-types'
@@ -183,6 +184,7 @@ export function buildDefaultSettings(args: {
     prBotAuthorOverrides: [],
     promptCacheTimerEnabled: false,
     promptCacheTtlMs: 300_000,
+    staleAgentTabCloseDays: DEFAULT_STALE_AGENT_TAB_CLOSE_DAYS,
     codexManagedAccounts: [],
     activeCodexManagedAccountId: null,
     activeCodexManagedAccountIdsByRuntime: { host: null, wsl: {} },

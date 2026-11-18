@@ -113,6 +113,32 @@ describe('writeRuntimeFile disk precondition', () => {
     expect(unguardedWrites).toHaveLength(0)
   })
 
+  it('sends a linked editor save to its existing worktree with the disk precondition', async () => {
+    serveHost({ enforcesPrecondition: true })
+    runtimeEnvironmentCall.mockResolvedValue(rpcOk({ ok: true }))
+
+    expect(
+      await writeRuntimeFile(
+        { ...remoteContext, followWorkspaceSymlinks: true },
+        '/remote/repo/linked/file.ts',
+        'edited',
+        undefined,
+        precondition
+      )
+    ).toEqual({ ok: true })
+    expect(writeCalls()).toEqual([
+      expect.objectContaining({
+        method: 'files.writeIfUnchanged',
+        params: expect.objectContaining({
+          worktree: 'id:wt-1',
+          relativePath: 'linked/file.ts',
+          followWorkspaceSymlinks: true,
+          diskPrecondition: precondition
+        })
+      })
+    ])
+  })
+
   it('compares from the client before writing through an older host', async () => {
     serveHost({ enforcesPrecondition: false, diskContent: 'original' })
     runtimeEnvironmentCall.mockResolvedValue(rpcOk({ ok: true }))
