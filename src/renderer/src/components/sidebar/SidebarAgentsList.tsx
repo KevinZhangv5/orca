@@ -9,12 +9,15 @@ import { useActivityThreadActionBindings } from '@/components/activity/use-activ
 import { ActivityThreadListPane } from '@/components/activity/activity-thread-list-pane'
 import { useAgentPaneThreads } from '@/components/activity/use-agent-pane-threads'
 import { ActivityThreadOptionsMenu } from '@/components/activity/activity-thread-controls'
+import { AgentTerminalDialog } from '@/components/dashboard-popout/AgentTerminalDialog'
 import type { ActivityGroupBy, ThreadReadFilter } from '@/components/activity/activity-thread-types'
 import {
   selectDetectedWorktreesByRepo,
   selectFolderWorkspaces,
   selectWorktreesByRepo
 } from '@/store/workspace-record-selectors'
+import { ActivityPopoutContent } from './activity-popout'
+import { useActivityPopoutReply } from './use-activity-popout-reply'
 
 /** Select threads by revealing their existing panes; threads whose panes are gone remain listed but inert. */
 export type SidebarAgentsListProps = {
@@ -27,7 +30,7 @@ export type SidebarAgentsListProps = {
   optionsTarget?: HTMLElement | null
   scrollTopRef?: React.MutableRefObject<number>
   sidebarTarget?: HTMLElement | null
-  renderPopout?: (view: React.ReactNode) => React.ReactNode
+  popoutOpen?: boolean
 }
 
 export default function SidebarAgentsList({
@@ -40,7 +43,7 @@ export default function SidebarAgentsList({
   optionsTarget,
   scrollTopRef,
   sidebarTarget,
-  renderPopout
+  popoutOpen
 }: SidebarAgentsListProps): React.JSX.Element {
   // Subscribe here because the translated search row mounts conditionally.
   useTranslation()
@@ -53,6 +56,7 @@ export default function SidebarAgentsList({
   const [selectedPaneKey, setSelectedPaneKey] = useState<string | null>(null)
   const sidebarInputRef = useRef<HTMLInputElement | null>(null)
   const popoutInputRef = useRef<HTMLInputElement | null>(null)
+  const popoutViewRef = useRef<HTMLDivElement | null>(null)
   const popoutScrollTopRef = useRef(0)
 
   const handleShowSearchChange = useCallback(
@@ -101,6 +105,11 @@ export default function SidebarAgentsList({
     unacknowledgeAgents: storeData.unacknowledgeAgents,
     setSelectedPaneKey
   })
+  const popoutReply = useActivityPopoutReply(
+    popoutOpen === true,
+    selectThread,
+    showSearch ? popoutInputRef : popoutViewRef
+  )
 
   const worktreesByRepo = selectWorktreesByRepo(storeData)
   const detectedWorktreesByRepo = selectDetectedWorktreesByRepo(storeData)
@@ -148,7 +157,11 @@ export default function SidebarAgentsList({
       />
     )
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div
+        ref={isPopout ? popoutViewRef : undefined}
+        tabIndex={isPopout ? -1 : undefined}
+        className="flex min-h-0 flex-1 flex-col outline-none"
+      >
         {showSearch || isPopout ? (
           <div className="flex shrink-0 items-center justify-end gap-1 border-b border-border px-2 py-1.5">
             {showSearch ? (
@@ -194,7 +207,7 @@ export default function SidebarAgentsList({
           visibleThreadGroups={visibleThreadGroups}
           visibleThreadCount={visibleThreads.length}
           selectedPaneKey={effectiveSelectedPaneKey}
-          onSelectThread={selectThread}
+          onSelectThread={isPopout ? popoutReply.selectPopoutThread : selectThread}
           onJumpToWorkspace={jumpToWorkspace}
           onMarkThreadRead={markThreadRead}
           onMarkThreadUnread={markThreadUnread}
@@ -207,6 +220,9 @@ export default function SidebarAgentsList({
           showOptionsMenu={false}
           showInlineActions={false}
           scrollTopRef={viewScrollTopRef}
+          quoteMessages
+          onQuickReply={isPopout ? popoutReply.openReply : undefined}
+          previewSuppressed={isPopout && popoutReply.card !== null}
         />
         {!isPopout && optionsTarget ? createPortal(options, optionsTarget) : null}
       </div>
@@ -218,7 +234,22 @@ export default function SidebarAgentsList({
   return (
     <>
       {sidebarTarget && sidebarView ? createPortal(sidebarView, sidebarTarget) : sidebarView}
-      {renderPopout?.(renderView(popoutInputRef, popoutScrollTopRef, true))}
+      {popoutOpen !== undefined ? (
+        <ActivityPopoutContent
+          navigatingRef={popoutReply.navigatingRef}
+          replyTriggerRef={popoutReply.replyTriggerRef}
+        >
+          {renderView(popoutInputRef, popoutScrollTopRef, true)}
+        </ActivityPopoutContent>
+      ) : null}
+      {popoutReply.card ? (
+        <AgentTerminalDialog
+          card={popoutReply.card}
+          onOpenChange={popoutReply.closeReply}
+          onReveal={popoutReply.revealReply}
+          onCloseAutoFocus={popoutReply.restoreReplyFocus}
+        />
+      ) : null}
     </>
   )
 }

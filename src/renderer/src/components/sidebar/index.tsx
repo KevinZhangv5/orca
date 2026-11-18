@@ -1,5 +1,5 @@
 import { Popover, PopoverAnchor } from '@/components/ui/popover'
-import { ActivityPopoutContent, ActivityPopoutTrigger } from './activity-popout'
+import { ActivityPopoutTrigger } from './activity-popout'
 import React, { useEffect, useMemo } from 'react'
 import { useAppStore } from '@/store'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -266,7 +266,7 @@ function Sidebar({
                 optionsTarget={agentOptionsTarget}
                 scrollTopRef={agentsScrollTopRef}
                 sidebarTarget={sidebarActivityVisible ? agentListTarget : null}
-                renderPopout={(view) => <ActivityPopoutContent>{view}</ActivityPopoutContent>}
+                popoutOpen={activityPopoutOpen}
               />
             </ActivityThreadCollapseContext.Provider>
           </React.Suspense>

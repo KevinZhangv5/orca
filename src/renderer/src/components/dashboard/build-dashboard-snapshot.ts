@@ -11,6 +11,7 @@ import {
 import type { RepoIcon } from '../../../../shared/repo-icon'
 import { parsePaneKey } from '../../../../shared/stable-pane-id'
 import {
+  getDashboardTerminalPreviewPtyId,
   resolveDashboardCardTerminalInput,
   type DashboardCardTerminalInputState
 } from './dashboard-card-terminal-input'
@@ -176,13 +177,13 @@ export function buildDashboardSnapshot(
       const parsed = parsePaneKey(routingPaneKey)
       const tabId = parsed?.tabId ?? row.tab.id
       const leafId = parsed?.leafId ?? null
-      const layoutPtyId =
-        (leafId ? terminalLayoutsByTabId[tabId]?.ptyIdsByLeafId?.[leafId] : undefined) ?? null
-      // Layouts survive restarts; advertise preview PTYs only when the live ptyIdsByTabId set still contains them.
-      const ptyId =
-        layoutPtyId && (state.ptyIdsByTabId?.[tabId] ?? []).includes(layoutPtyId)
-          ? layoutPtyId
-          : null
+      const ptyId = leafId
+        ? getDashboardTerminalPreviewPtyId(
+            terminalLayoutsByTabId[tabId],
+            leafId,
+            state.ptyIdsByTabId?.[tabId]
+          )
+        : null
       // Only live preview-capable cards need host resolution; count-only sidebar rebuilds must skip that cost.
       const terminalInput =
         ptyId && includeCardDetails

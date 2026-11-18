@@ -1,7 +1,13 @@
 import type { AppState } from '@/store/types'
 import type { DashboardCardTerminalInput } from '../../../../shared/dashboard-snapshot'
 import type { TuiAgent } from '../../../../shared/tui-agent'
-import { toRuntimeExecutionHostId, toSshExecutionHostId } from '../../../../shared/execution-host'
+import type { TerminalLayoutSnapshot } from '../../../../shared/terminal-tab-types'
+import {
+  parseExecutionHostId,
+  toRuntimeExecutionHostId,
+  toSshExecutionHostId,
+  type ExecutionHostId
+} from '../../../../shared/execution-host'
 import { parseAppSshPtyId } from '../../../../shared/ssh-pty-id'
 import { getConnectionIdFromState } from '@/lib/connection-context'
 import { getExecutionHostIdForWorktree } from '@/lib/worktree-runtime-owner'
@@ -34,6 +40,16 @@ export type DashboardCardTerminalInputState = Pick<
 >
 
 const EMPTY_RECORD = {} as Record<string, never>
+
+export function getDashboardTerminalPreviewPtyId(
+  layout: TerminalLayoutSnapshot | undefined,
+  leafId: string,
+  livePtyIds: readonly string[] | undefined
+): string | null {
+  const ptyId = layout?.ptyIdsByLeafId?.[leafId]
+  // Saved layouts can retain pane bindings after their PTYs have exited.
+  return ptyId && livePtyIds?.includes(ptyId) ? ptyId : null
+}
 
 /** Missing store slices fall back per card instead of throwing and blanking the whole board. */
 function withHydratedSlices(
@@ -74,19 +90,25 @@ export function resolveDashboardCardTerminalInput(
     clientPlatform: NodeJS.Platform
     userAgent: string
     osRelease: string | undefined
+    executionHostId?: ExecutionHostId
   }
 ): DashboardCardTerminalInput {
   const state = withHydratedSlices(partialState)
   const sshPty = parseAppSshPtyId(args.ptyId)
   const runtimeEnvironmentId = getRemoteRuntimePtyEnvironmentId(args.ptyId)
+  const explicitHost = parseExecutionHostId(args.executionHostId)
   const connectionId =
     sshPty?.connectionId ??
-    (runtimeEnvironmentId ? null : getConnectionIdFromState(state, args.worktreeId))
+    (runtimeEnvironmentId || explicitHost
+      ? explicitHost?.kind === 'ssh' && !runtimeEnvironmentId
+        ? explicitHost.targetId
+        : null
+      : getConnectionIdFromState(state, args.worktreeId))
   const executionHostId = sshPty
     ? toSshExecutionHostId(sshPty.connectionId)
     : runtimeEnvironmentId
       ? toRuntimeExecutionHostId(runtimeEnvironmentId)
-      : getExecutionHostIdForWorktree(state, args.worktreeId)
+      : (explicitHost?.id ?? getExecutionHostIdForWorktree(state, args.worktreeId))
   const windowsPtyContext = {
     userAgent: args.userAgent,
     osRelease: args.osRelease,

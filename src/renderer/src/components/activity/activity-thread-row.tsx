@@ -1,5 +1,5 @@
 import React from 'react'
-import { Bell, ExternalLink, X } from 'lucide-react'
+import { Bell, ExternalLink, SquareTerminal, X } from 'lucide-react'
 import { AgentTypeIcon } from '@/lib/agent-type-icon'
 import { formatAgentTypeLabel } from '@/lib/agent-status'
 import { Button } from '@/components/ui/button'
@@ -7,6 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
+import { useAppStore } from '@/store'
 import { FilledBellIcon } from '../sidebar/WorktreeCardHelpers'
 import CommentMarkdown from '../sidebar/CommentMarkdown'
 import { EventRepoBadge, EventTime, ThreadAgentStateIndicator } from './activity-thread-controls'
@@ -14,6 +15,10 @@ import { ActivityThreadHoverCard } from './activity-thread-hover-card'
 import { activityThreadRowCopy } from './activity-thread-presentation'
 import type { AgentPaneThread } from './activity-thread-types'
 import type { ActivityThreadClickEvent } from './use-activity-thread-selection'
+import {
+  resolveActivityThreadQuickReplyTarget,
+  type OpenActivityThreadQuickReply
+} from './activity-thread-quick-reply'
 
 function ActivityThreadRowAction({
   label,
@@ -53,6 +58,37 @@ function ActivityThreadRowAction({
   )
 }
 
+function ActivityThreadQuickReply({
+  thread,
+  onQuickReply
+}: {
+  thread: AgentPaneThread
+  onQuickReply: OpenActivityThreadQuickReply
+}): React.JSX.Element | null {
+  const canReply = useAppStore((state) =>
+    Boolean(resolveActivityThreadQuickReplyTarget(state, thread))
+  )
+  if (!canReply) {
+    return null
+  }
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="xs"
+      aria-haspopup="dialog"
+      onClick={(event) => {
+        event.stopPropagation()
+        onQuickReply(thread, event.currentTarget)
+      }}
+      onMouseDown={(event) => event.stopPropagation()}
+    >
+      <SquareTerminal aria-hidden />
+      {translate('dashboard.sidebar.activityQuickReply', 'Quick reply')}
+    </Button>
+  )
+}
+
 // Stable thread/callback identities let memoized rows skip query, selection and grouping updates.
 export const ActivityThreadRow = React.memo(function ActivityThreadRow({
   thread,
@@ -67,7 +103,9 @@ export const ActivityThreadRow = React.memo(function ActivityThreadRow({
   compactMode,
   disableMarkUnread = false,
   showJumpAction = true,
-  previewSuppressed = false
+  previewSuppressed = false,
+  quoteMessages = false,
+  onQuickReply
 }: {
   thread: AgentPaneThread
   selected: boolean
@@ -83,6 +121,8 @@ export const ActivityThreadRow = React.memo(function ActivityThreadRow({
   disableMarkUnread?: boolean
   showJumpAction?: boolean
   previewSuppressed?: boolean
+  quoteMessages?: boolean
+  onQuickReply?: OpenActivityThreadQuickReply
 }): React.JSX.Element {
   useUiLanguageRevision()
   const { taskTitle, statusLine, statusKind, needsAttention, workspaceLabel } =
@@ -140,8 +180,13 @@ export const ActivityThreadRow = React.memo(function ActivityThreadRow({
                 <CommentMarkdown
                   content={statusLine}
                   className={cn(
-                    'min-w-0 break-words text-[13px] leading-5 text-foreground/80',
-                    compactMode ? 'line-clamp-2' : 'line-clamp-3',
+                    'min-w-0 break-words',
+                    quoteMessages
+                      ? 'my-[3px] line-clamp-2 border-l-2 border-border pl-[9px] text-xs/5 text-[color:color-mix(in_srgb,var(--foreground)_72%,var(--background))]'
+                      : cn(
+                          'text-[13px] leading-5 text-foreground/80',
+                          compactMode ? 'line-clamp-2' : 'line-clamp-3'
+                        ),
                     '[&_*]:!m-0 [&_*]:!p-0 [&_br]:hidden [&_ol]:list-none [&_ul]:list-none',
                     // Why: code blocks and tables otherwise render as scroll boxes the line clamp cannot cut.
                     '[&_pre]:!max-h-none [&_pre]:!overflow-visible [&_pre]:!whitespace-normal [&_pre]:!rounded-none [&_pre]:!bg-transparent [&_pre]:![font:inherit] [&_pre_code]:![font:inherit]',
@@ -256,6 +301,9 @@ export const ActivityThreadRow = React.memo(function ActivityThreadRow({
                 )}
               </span>
               <EventTime timestamp={thread.latestTimestamp} compact />
+              {onQuickReply ? (
+                <ActivityThreadQuickReply thread={thread} onQuickReply={onQuickReply} />
+              ) : null}
             </div>
           </div>
         </div>

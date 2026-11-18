@@ -78,7 +78,10 @@ export function ActivityThreadListPane({
   showInlineActions = true,
   collapsedGroupKeys,
   onToggleGroupCollapse,
-  scrollTopRef
+  scrollTopRef,
+  quoteMessages,
+  onQuickReply,
+  previewSuppressed
 }: {
   threadListRef?: React.RefObject<HTMLDivElement | null>
   threadListWidth?: number
@@ -118,6 +121,9 @@ export function ActivityThreadListPane({
   onToggleGroupCollapse?: (groupKey: string) => void
   /** Optional view-local scroll memory; updated without triggering React renders. */
   scrollTopRef?: React.MutableRefObject<number>
+  quoteMessages?: boolean
+  onQuickReply?: Parameters<typeof ActivityThreadVirtualRow>[0]['onQuickReply']
+  previewSuppressed?: boolean
 }): React.JSX.Element {
   const [internalCollapsedGroupKeys, setInternalCollapsedGroupKeys] = useState<Set<string>>(
     () => new Set()
@@ -380,6 +386,9 @@ export function ActivityThreadListPane({
                     canMarkThreadUnread={canMarkThreadUnread}
                     compactMode={compactMode}
                     showJumpAction={showJumpAction}
+                    quoteMessages={quoteMessages}
+                    onQuickReply={onQuickReply}
+                    previewSuppressed={previewSuppressed}
                   />
                 </div>
               )

@@ -20670,6 +20670,7 @@
   },
   "dashboard": {
     "sidebar": {
+      "activityQuickReply": "Quick reply",
       "dashboardLabel": "Agent Dashboard",
       "activityPopout": "Activity popout",
       "closeActivityPopout": "Close activity popout",

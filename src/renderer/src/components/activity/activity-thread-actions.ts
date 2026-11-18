@@ -8,19 +8,25 @@ import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/constants'
 import {
   getSettingsFocusedExecutionHostId,
   getWorktreeExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID,
+  toRuntimeExecutionHostId,
   type ExecutionHostId
 } from '../../../../shared/execution-host'
-import { parsePaneKey } from '../../../../shared/stable-pane-id'
 import { findKnownWorktreeById } from '@/store/slices/worktrees/listing/detected-worktree-meta'
 import type { AppState } from '@/store/types'
 import type { AgentPaneThread } from './activity-thread-types'
+import { resolveActivityThreadTerminalTarget } from './activity-thread-terminal-target'
 
-// Use the scope filter’s focused-host fallback; local would misroute hostless runtime-owned workspaces.
-function getActivityThreadExecutionHostId(
+export function getActivityThreadExecutionHostId(
   thread: AgentPaneThread,
-  defaultHostId: ExecutionHostId
+  defaultHostId: ExecutionHostId = LOCAL_EXECUTION_HOST_ID
 ): ExecutionHostId {
-  return getWorktreeExecutionHostId(thread.worktree, thread.repo ?? undefined, defaultHostId)
+  const owner = thread.worktree.runtimeOwnerEnvironmentId?.trim()
+  return getWorktreeExecutionHostId(
+    thread.worktree,
+    thread.repo ?? undefined,
+    owner ? toRuntimeExecutionHostId(owner) : defaultHostId
+  )
 }
 
 type ActivityThreadWorkspaceCatalog = Pick<
@@ -62,7 +68,7 @@ export function createActivityThreadActions({
   markThreadUnread: (thread: AgentPaneThread) => void
   markThreadsRead: (threads: readonly AgentPaneThread[]) => void
   markThreadsUnread: (threads: readonly AgentPaneThread[]) => void
-  selectThread: (thread: AgentPaneThread) => void
+  selectThread: (thread: AgentPaneThread) => boolean
   jumpToWorkspace: (thread: AgentPaneThread) => void
   markAllThreadsRead: () => void
 } {
@@ -82,12 +88,9 @@ export function createActivityThreadActions({
 
   const markThreadUnread = (thread: AgentPaneThread): void => markThreadsUnread([thread])
 
-  const activateThreadTarget = (thread: AgentPaneThread): void => {
+  const activateThreadTarget = (thread: AgentPaneThread): boolean => {
     const isFloatingTerminal = thread.worktree.id === FLOATING_TERMINAL_WORKTREE_ID
-    const executionHostId = getActivityThreadExecutionHostId(
-      thread,
-      getSettingsFocusedExecutionHostId(useAppStore.getState().settings)
-    )
+    const executionHostId = getActivityThreadExecutionHostId(thread)
     // Activate before probing residency: cold SSH tabs are revived/seeded here; probing first made remote row clicks no-ops (#16731).
     if (
       !isFloatingTerminal &&
@@ -97,7 +100,7 @@ export function createActivityThreadActions({
         clearSidebarFilters: false
       }) === false
     ) {
-      return
+      return false
     }
     if (
       activateStructuredAgentSessionTab({ worktreeId: thread.worktree.id, tabId: thread.tab.id })
@@ -105,31 +108,30 @@ export function createActivityThreadActions({
       if (isFloatingTerminal) {
         revealFloatingWorkspacePanel(useAppStore.getState())
       }
-      return
+      return true
     }
     // Read post-activation: the tab this thread points at may have only just been revived.
     const activated = useAppStore.getState()
-    const liveTabs = activated.tabsByWorktree[thread.worktree.id] ?? []
-    if (!liveTabs.some((tab) => tab.id === thread.tab.id)) {
-      // Retained threads may outlive their tab; keep the workspace activated without focusing an unrelated sibling.
-      return
+    const target = resolveActivityThreadTerminalTarget(activated, thread, true)
+    if (!target) {
+      // Retained threads can outlive their pane while the tab or workspace survives.
+      return false
     }
     // Floating tabs have no catalog workspace; reveal their panel without changing the main workspace.
     if (isFloatingTerminal) {
       revealFloatingWorkspacePanel(activated)
     }
     activated.setActiveTabType('terminal', thread.worktree.id)
-    const parsed = parsePaneKey(thread.paneKey)
-    activateTabAndFocusPane(
-      thread.tab.id,
-      parsed && parsed.tabId === thread.tab.id ? parsed.leafId : null,
-      { flashFocusedPane: true, scrollToBottomIfOutputSinceLastView: true }
-    )
+    activateTabAndFocusPane(target.tab.id, target.leafId, {
+      flashFocusedPane: true,
+      scrollToBottomIfOutputSinceLastView: true
+    })
+    return true
   }
 
-  const selectThread = (thread: AgentPaneThread): void => {
+  const selectThread = (thread: AgentPaneThread): boolean => {
     setSelectedPaneKey(thread.paneKey)
-    activateThreadTarget(thread)
+    return activateThreadTarget(thread)
   }
 
   const jumpToWorkspace = (thread: AgentPaneThread): void => {

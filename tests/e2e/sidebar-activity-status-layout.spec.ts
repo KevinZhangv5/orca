@@ -2,7 +2,18 @@ import { writeFile } from 'node:fs/promises'
 import type { Locator, Page } from '@stablyai/playwright-test'
 import { expect, test } from './helpers/orca-app'
 import { addRepoWithWorkspaces } from './helpers/repo-with-workspaces'
-import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
+import {
+  ensureTerminalVisible,
+  switchToWorktree,
+  waitForActiveWorktree,
+  waitForSessionReady
+} from './helpers/store'
+import { readPaneIdentitySnapshot } from './helpers/terminal-pane-identity'
+import {
+  execInTerminal,
+  splitActiveTerminalPane,
+  waitForPaneCount
+} from './helpers/terminal-pane-operations'
 
 type ActivityState = 'idle' | 'working' | 'blocked'
 type CountTypography = {
@@ -472,6 +483,260 @@ test('activity popout resizes on both axes and remembers its size across project
   await waitForSessionReady(orcaPage)
   await open()
   await expect.poll(size).toEqual(preferredSize)
+  expect(
+    await electronApp.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows().every((window) => !window.isVisible())
+    )
+  ).toBe(true)
+})
+
+test('activity quotes share the row header and quick reply writes to the selected background pane', async ({
+  orcaPage,
+  electronApp
+}, testInfo) => {
+  test.skip(process.platform === 'win32', 'This terminal fixture uses POSIX shell commands')
+  await waitForSessionReady(orcaPage)
+  const originalId = await waitForActiveWorktree(orcaPage)
+  const { mainId: targetId } = await addRepoWithWorkspaces(orcaPage, testInfo, 0)
+  await orcaPage.setViewportSize({ width: 900, height: 650 })
+  await orcaPage.evaluate(async () => {
+    const state = window.__store!.getState()
+    state.markCodexTerminalServerIsolationNoticeSeen()
+    await state.updateSettings({ uiLanguage: 'en', agentsSidebarIntroShown: true })
+    state.setSidebarWidth(360)
+    state.setSidebarOpen(true)
+    state.setSidebarBody('agents')
+    state.setAgentsShowSearch(true)
+    state.setAgentsGroupBy('status')
+  })
+
+  await switchToWorktree(orcaPage, targetId)
+  await ensureTerminalVisible(orcaPage)
+  await waitForPaneCount(orcaPage, 1)
+  await splitActiveTerminalPane(orcaPage, 'vertical')
+  await waitForPaneCount(orcaPage, 2)
+  const readyPanes = async () => {
+    const snapshot = await readPaneIdentitySnapshot(orcaPage)
+    return snapshot?.panes.length === 2 &&
+      snapshot.panes.every(({ leafId }) => snapshot.ptyIdsByLeafId[leafId])
+      ? snapshot
+      : null
+  }
+  await expect.poll(readyPanes).not.toBeNull()
+  const snapshot = (await readyPanes())!
+  const target = snapshot.panes[0]!
+  const sibling = snapshot.panes[1]!
+  const ptyId = snapshot.ptyIdsByLeafId[target.leafId]!
+  await execInTerminal(
+    orcaPage,
+    ptyId,
+    'for n in $(seq 1 80); do printf \'reply-history-%s\\n\' "$n"; done'
+  )
+  await execInTerminal(
+    orcaPage,
+    snapshot.ptyIdsByLeafId[sibling.leafId]!,
+    "printf 'other-pane-%s\\n' ready"
+  )
+  await expect
+    .poll(() =>
+      orcaPage.evaluate(
+        ({ tabId, leafId }) => {
+          const pane = window.__paneManagers
+            ?.get(tabId)
+            ?.getPanes()
+            .find((candidate) => candidate.leafId === leafId)
+          return pane?.serializeAddon?.serialize().includes('reply-history-80')
+        },
+        { tabId: snapshot.tabId, leafId: target.leafId }
+      )
+    )
+    .toBe(true)
+
+  await switchToWorktree(orcaPage, originalId)
+  await ensureTerminalVisible(orcaPage)
+  const readSelection = () =>
+    orcaPage.evaluate(() => {
+      const state = window.__store!.getState()
+      const tabId = state.activeTabId
+      return {
+        workspace: state.activeWorktreeId,
+        tab: tabId,
+        leaf: tabId ? state.terminalLayoutsByTabId[tabId]?.activeLeafId : undefined
+      }
+    })
+  const originalSelection = await readSelection()
+  expect(originalSelection.workspace).toBe(originalId)
+  const paneKey = `${snapshot.tabId}:${target.leafId}`
+  await orcaPage.evaluate(
+    ({ targetId, tabId, paneKey }) => {
+      const state = window.__store!.getState()
+      const now = Date.now()
+      const report = (key: string, prompt: string, updatedAt: number, message?: string) =>
+        state.setAgentStatus(
+          key,
+          { state: 'done', prompt, agentType: 'codex', lastAssistantMessage: message },
+          'Codex',
+          { updatedAt, stateStartedAt: updatedAt },
+          { tabId, worktreeId: targetId }
+        )
+      report(
+        paneKey,
+        'Activity reply target',
+        now - 500,
+        'Activity reply **summary** with a second line for this terminal session.'
+      )
+      for (let index = 0; index < 20; index += 1) {
+        const leafId = `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`
+        report(`${tabId}:${leafId}`, `Activity reply unavailable ${index}`, now - index * 200)
+      }
+    },
+    { targetId, tabId: snapshot.tabId, paneKey }
+  )
+
+  const title = 'Activity reply target'
+  const trigger = orcaPage.getByRole('button', { name: 'Activity popout', exact: true })
+  const popout = orcaPage.getByRole('dialog', { name: 'View activity' })
+  const sidebarRow = orcaPage.getByRole('listitem', { name: title, exact: true })
+  await expect(sidebarRow).toBeVisible()
+  await expect(sidebarRow.getByRole('button', { name: 'Quick reply' })).toHaveCount(0)
+
+  // Measure the two real rows at equal widths, independently of their viewport chrome.
+  const measureHeader = (row: Locator) =>
+    row.evaluate((element) => {
+      if (!(element instanceof HTMLElement)) {
+        throw new Error('Activity row element is missing')
+      }
+      const previousWidth = element.style.width
+      element.style.width = '320px'
+      try {
+        const rowBounds = element.getBoundingClientRect()
+        const header = element.querySelector('button[aria-keyshortcuts="Enter Space"]')
+        const icon = element.firstElementChild?.firstElementChild
+        if (!header || !icon || header.children.length !== 2) {
+          throw new Error('Activity row header is missing')
+        }
+        return [icon, header, ...header.children].map((part) => {
+          const { x, y, width, height } = part.getBoundingClientRect()
+          const { fontSize, fontWeight, lineHeight, textOverflow } = getComputedStyle(part)
+          return {
+            x: x - rowBounds.x,
+            y: y - rowBounds.y,
+            width,
+            height,
+            fontSize,
+            fontWeight,
+            lineHeight,
+            textOverflow
+          }
+        })
+      } finally {
+        element.style.width = previousWidth
+      }
+    })
+  const sidebarHeader = await measureHeader(sidebarRow)
+  await expect(
+    sidebarRow.locator('.line-clamp-2').getByText('summary', { exact: true })
+  ).toBeVisible()
+
+  await trigger.click()
+  await expect(popout).toHaveCSS('opacity', '1')
+  const search = popout.getByRole('textbox', { name: 'Search', exact: true })
+  await search.fill('Activity reply')
+  const replyRow = popout.getByRole('listitem', { name: title, exact: true })
+  const quote = replyRow.locator('.line-clamp-2')
+  expect(await measureHeader(replyRow)).toEqual(sidebarHeader)
+  for (const theme of ['light', 'dark'] as const) {
+    await orcaPage.evaluate((theme) => window.__store!.getState().updateSettings({ theme }), theme)
+    await expect(orcaPage.locator('html')).toHaveClass(new RegExp(`\\b${theme}\\b`))
+    await expect(quote).toHaveCSS('border-left-width', '2px')
+    await expect(quote).toHaveCSS('padding-left', '9px')
+    await expect(quote).toHaveCSS('font-size', '12px')
+    await expect(quote).toHaveCSS('line-height', '20px')
+    await expect(quote).toHaveCSS('-webkit-line-clamp', '2')
+  }
+
+  const unavailable = popout.getByRole('listitem', {
+    name: 'Activity reply unavailable 0',
+    exact: true
+  })
+  await expect(unavailable.getByRole('button', { name: 'Quick reply' })).toHaveCount(0)
+  await unavailable.getByRole('button', { name: 'Activity reply unavailable 0' }).press('Enter')
+  await expect(popout).toBeVisible()
+  // Opening a retained row may reveal its workspace. Restore the original selection before replying.
+  await switchToWorktree(orcaPage, originalId)
+  await expect.poll(readSelection).toEqual(originalSelection)
+
+  const scroller = popout.locator('[data-activity-virtual-list]').locator('..')
+  await scroller.evaluate((element) => {
+    element.scrollTop = 72
+  })
+  const quickReply = replyRow.getByRole('button', { name: 'Quick reply' })
+  await quickReply.scrollIntoViewIfNeeded()
+  const listScroll = await scroller.evaluate((element) => element.scrollTop)
+  expect(listScroll).toBeGreaterThan(0)
+  await quickReply.press('Enter')
+  const terminal = orcaPage.getByRole('dialog', { name: 'main', exact: true })
+  const terminalInput = terminal.locator('.xterm-helper-textarea')
+  const terminalRows = terminal.locator('.xterm-rows')
+  await expect(terminalInput).toBeFocused()
+  await expect(terminalRows).toContainText('reply-history-80')
+  await expect(terminalRows).not.toContainText('other-pane-ready')
+  await expect.poll(readSelection).toEqual(originalSelection)
+  await terminal.locator('.xterm-screen').hover()
+  await orcaPage.mouse.wheel(0, -500)
+  await expect(terminalRows).not.toContainText('reply-history-80')
+  await orcaPage.mouse.wheel(0, 500)
+  await expect(terminalRows).toContainText('reply-history-80')
+  await terminal.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(terminal).toBeHidden()
+  await expect(search).toHaveValue('Activity reply')
+  await expect(quickReply).toBeFocused()
+  expect(await scroller.evaluate((element) => element.scrollTop)).toBe(listScroll)
+
+  await replyRow.getByRole('button', { name: title, exact: true }).press('Enter')
+  await expect(popout).toBeHidden()
+  const focusedPane = orcaPage.locator(
+    `.pane[data-leaf-id="${target.leafId}"] .xterm-helper-textarea`
+  )
+  await expect(focusedPane).toBeFocused()
+  await expect
+    .poll(readSelection)
+    .toMatchObject({ workspace: targetId, tab: snapshot.tabId, leaf: target.leafId })
+
+  await switchToWorktree(orcaPage, originalId)
+  await expect.poll(readSelection).toEqual(originalSelection)
+  await trigger.click()
+  await quickReply.click()
+  await expect(terminalInput).toBeFocused()
+  await orcaPage.keyboard.type("printf 'ACTIVITY-REPLY-%s\\n' confirmed")
+  await terminalInput.press('Enter')
+  await expect(terminalRows).toContainText('ACTIVITY-REPLY-confirmed')
+  await expect(terminalInput).toBeFocused()
+  await expect.poll(readSelection).toEqual(originalSelection)
+  await terminalInput.press('Escape')
+  await expect(terminal).toBeVisible()
+  await orcaPage.evaluate(
+    ({ targetId, tabId, paneKey }) => {
+      const now = Date.now()
+      window
+        .__store!.getState()
+        .setAgentStatus(
+          paneKey,
+          { state: 'working', prompt: 'Activity reply target', agentType: 'codex' },
+          'Codex',
+          { updatedAt: now, stateStartedAt: now },
+          { tabId, worktreeId: targetId }
+        )
+    },
+    { targetId, tabId: snapshot.tabId, paneKey }
+  )
+  await expect(terminalInput).toBeFocused()
+  await expect(terminalRows).toContainText('ACTIVITY-REPLY-confirmed')
+  await expect.poll(readSelection).toEqual(originalSelection)
+  await terminal.getByRole('button', { name: 'Open worktree' }).click()
+  await expect(terminal).toBeHidden()
+  await expect(popout).toBeHidden()
+  await expect(focusedPane).toBeFocused()
   expect(
     await electronApp.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows().every((window) => !window.isVisible())

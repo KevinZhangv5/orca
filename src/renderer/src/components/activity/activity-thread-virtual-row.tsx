@@ -26,7 +26,10 @@ export function ActivityThreadVirtualRow({
   canJumpToWorkspace,
   canMarkThreadUnread,
   compactMode,
-  showJumpAction
+  showJumpAction,
+  quoteMessages,
+  onQuickReply,
+  previewSuppressed
 }: {
   item: ActivityVirtualItemDescriptor
   collapsed: boolean
@@ -45,6 +48,9 @@ export function ActivityThreadVirtualRow({
   canMarkThreadUnread: (thread: AgentPaneThread) => boolean
   compactMode: boolean
   showJumpAction: boolean
+  quoteMessages?: boolean
+  onQuickReply?: Parameters<typeof ActivityThreadRow>[0]['onQuickReply']
+  previewSuppressed?: boolean
 }): React.JSX.Element {
   if (item.type === 'header') {
     return (
@@ -96,7 +102,9 @@ export function ActivityThreadVirtualRow({
             compactMode={compactMode}
             disableMarkUnread={!canMarkThreadUnread(item.thread)}
             showJumpAction={showJumpAction}
-            previewSuppressed={menuOpen}
+            previewSuppressed={menuOpen || previewSuppressed}
+            quoteMessages={quoteMessages}
+            onQuickReply={onQuickReply}
           />
         </div>
       )}

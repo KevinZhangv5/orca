@@ -19754,6 +19754,7 @@
   },
   "dashboard": {
     "sidebar": {
+      "activityQuickReply": "快速回复",
       "dashboardLabel": "智能体仪表盘",
       "activityPopout": "活动浮窗",
       "closeActivityPopout": "关闭活动浮窗",

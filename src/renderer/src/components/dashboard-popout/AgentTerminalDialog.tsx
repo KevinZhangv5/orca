@@ -2,7 +2,7 @@ import { useEffect, useId } from 'react'
 import { SquareArrowOutUpRight, XIcon } from 'lucide-react'
 import { AgentTypeIcon } from '@/lib/agent-type-icon'
 import { formatAgentTypeLabel } from '@/lib/agent-status'
-import { agentStateLabel } from '@/components/AgentStateDot'
+import { agentStateLabel, type AgentDotState } from '@/components/AgentStateDot'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import {
@@ -18,16 +18,27 @@ import { cn } from '@/lib/utils'
 /** Routing payload for focusing an agent's pane in the main window. */
 export type AgentRevealArgs = DashboardRevealAgentArgs
 
+export type AgentTerminalDialogCard = Pick<
+  DashboardCard,
+  'ptyId' | 'agentType' | 'worktreeName' | 'hostKind' | 'terminalInput'
+> &
+  AgentRevealArgs &
+  (
+    | Pick<DashboardCard, 'dotState' | 'workingMode' | 'unseen' | 'verdict'>
+    | { activityState: AgentDotState }
+  )
+
 type AgentTerminalDialogProps = {
   /** The agent shown in the dialog; null renders the dialog closed. */
-  card: DashboardCard | null
+  card: AgentTerminalDialogCard | null
   onOpenChange: (open: boolean) => void
   /** Pop-outs reveal through IPC; in-window hosts activate the pane locally. */
-  onReveal: (args: AgentRevealArgs) => void
+  onReveal: (args: AgentRevealArgs) => void | boolean
+  onCloseAutoFocus?: (event: Event) => void
 }
 
-type AgentTerminalFrameProps = Omit<AgentTerminalDialogProps, 'card'> & {
-  card: DashboardCard
+type AgentTerminalFrameProps = Pick<AgentTerminalDialogProps, 'onOpenChange' | 'onReveal'> & {
+  card: AgentTerminalDialogCard
   title: React.ReactNode
   previewClassName?: string
 }
@@ -40,14 +51,16 @@ function AgentTerminalFrame({
   onReveal
 }: AgentTerminalFrameProps): React.JSX.Element {
   const reveal = (): void => {
-    onReveal({
+    const revealed = onReveal({
       repoId: card.repoId,
       worktreeId: card.worktreeId,
       executionHostId: card.executionHostId,
       tabId: card.tabId,
       leafId: card.leafId
     })
-    onOpenChange(false)
+    if (revealed !== false) {
+      onOpenChange(false)
+    }
   }
 
   return (
@@ -59,7 +72,9 @@ function AgentTerminalFrame({
         {title}
         <span className="text-[11px] text-muted-foreground">
           {formatAgentTypeLabel(card.agentType)} ·{' '}
-          {agentStateLabel(dashboardCardDisplayState(card))}
+          {agentStateLabel(
+            'activityState' in card ? card.activityState : dashboardCardDisplayState(card)
+          )}
         </span>
         <Button
           type="button"
@@ -98,7 +113,8 @@ function AgentTerminalFrame({
 export function AgentTerminalDialog({
   card,
   onOpenChange,
-  onReveal
+  onReveal,
+  onCloseAutoFocus
 }: AgentTerminalDialogProps): React.JSX.Element {
   return (
     <Dialog open={card !== null} onOpenChange={onOpenChange}>
@@ -115,12 +131,14 @@ export function AgentTerminalDialog({
               e.preventDefault()
             }
           }}
-          // The preview owns focus after snapshot paint; prevent Radix from taking an earlier default target.
+          // Keep focus within the dialog while the preview waits for its first snapshot.
           onOpenAutoFocus={(e) => {
-            if (card.ptyId) {
+            if (card.ptyId && e.target instanceof HTMLElement) {
               e.preventDefault()
+              e.target.focus({ preventScroll: true })
             }
           }}
+          onCloseAutoFocus={onCloseAutoFocus}
         >
           <AgentTerminalFrame
             card={card}
@@ -143,7 +161,7 @@ export function AgentTerminalPanel({
   onOpenChange,
   onReveal,
   className
-}: Omit<AgentTerminalDialogProps, 'card'> & {
+}: Pick<AgentTerminalDialogProps, 'onOpenChange' | 'onReveal'> & {
   card: DashboardCard
   className?: string
 }): React.JSX.Element {

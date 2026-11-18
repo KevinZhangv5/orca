@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/constants'
 import { TOGGLE_FLOATING_TERMINAL_EVENT } from '@/lib/floating-terminal'
-import { makeRepo, makeTab, makeWorktree } from './ActivityPrototypePage-test-fixtures'
+import {
+  LEAF_ID,
+  LEAF_ID_2,
+  makeRepo,
+  makeTab,
+  makeWorktree
+} from './ActivityPrototypePage-test-fixtures'
 import type { AgentPaneThread } from './activity-thread-types'
 
 const mocks = vi.hoisted(() => ({
@@ -85,6 +91,9 @@ describe('activity thread host routing', () => {
       visibleWorkspaceHostIds: null,
       workspaceHostScope: 'all',
       tabsByWorktree: { [thread.worktree.id]: [thread.tab] },
+      terminalLayoutsByTabId: {
+        [thread.tab.id]: { root: { type: 'leaf', leafId: LEAF_ID } }
+      },
       unifiedTabsByWorktree: {},
       activeRepoId: thread.worktree.repoId,
       activeWorktreeId: thread.worktree.id,
@@ -180,7 +189,7 @@ describe('activity thread host routing', () => {
   })
 
   it('routes the row click through the full activation sequence for the matching host', () => {
-    makeActions().selectThread(thread)
+    expect(makeActions().selectThread(thread)).toBe(true)
 
     // Workspace activation must switch views, seed terminals and resume sleeping sessions; bare setActiveWorktree skips these.
     expect(mocks.activateAndRevealWorkspace).toHaveBeenCalledWith(thread.worktree.id, {
@@ -222,7 +231,7 @@ describe('activity thread host routing', () => {
   it('still activates the workspace when a retained thread has no tab to focus', () => {
     state.tabsByWorktree = {}
 
-    makeActions().selectThread(thread)
+    expect(makeActions().selectThread(thread)).toBe(false)
 
     expect(mocks.activateAndRevealWorkspace).toHaveBeenCalledWith(thread.worktree.id, {
       executionHostId: REMOTE_HOST,
@@ -230,6 +239,22 @@ describe('activity thread host routing', () => {
       clearSidebarFilters: false
     })
     expect(mocks.activateTabAndFocusPane).not.toHaveBeenCalled()
+  })
+
+  it('does not navigate to a sibling when a retained split leaf has been removed', () => {
+    const removed = { ...thread, paneKey: `${thread.tab.id}:${LEAF_ID_2}` }
+    expect(makeActions().selectThread(removed)).toBe(false)
+    expect(mocks.activateTabAndFocusPane).not.toHaveBeenCalled()
+  })
+
+  it('can open a sole leaf for a legacy activity key without a live PTY', () => {
+    const legacy = { ...thread, paneKey: `${thread.tab.id}:1` }
+    expect(makeActions().selectThread(legacy)).toBe(true)
+    expect(mocks.activateTabAndFocusPane).toHaveBeenCalledWith(
+      thread.tab.id,
+      LEAF_ID,
+      expect.anything()
+    )
   })
 
   it('focuses nothing when the workspace itself is gone', () => {

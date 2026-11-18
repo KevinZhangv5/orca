@@ -19825,6 +19825,7 @@
   },
   "dashboard": {
     "sidebar": {
+      "activityQuickReply": "快速回覆",
       "dashboardLabel": "代理程式看板",
       "activityPopout": "活動浮窗",
       "closeActivityPopout": "關閉活動浮窗",

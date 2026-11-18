@@ -39,7 +39,15 @@ export function ActivityPopoutTrigger(): React.JSX.Element {
   )
 }
 
-export function ActivityPopoutContent({ children }: { children: ReactNode }): React.JSX.Element {
+export function ActivityPopoutContent({
+  children,
+  navigatingRef,
+  replyTriggerRef
+}: {
+  children: ReactNode
+  navigatingRef?: React.RefObject<boolean>
+  replyTriggerRef?: React.RefObject<HTMLButtonElement | null>
+}): React.JSX.Element {
   useTranslation()
   const titleId = useId()
   const resizeInstructionsId = useId()
@@ -63,16 +71,27 @@ export function ActivityPopoutContent({ children }: { children: ReactNode }): Re
         maxHeight: `min(calc(100vh - ${viewportInset}px), var(--radix-popover-content-available-height))`
       }}
       aria-labelledby={titleId}
-      onInteractOutside={() => {
+      onInteractOutside={(event) => {
+        if (replyTriggerRef?.current) {
+          event.preventDefault()
+          return
+        }
         interactedOutside.current = true
       }}
       onOpenAutoFocus={() => {
+        if (navigatingRef) {
+          navigatingRef.current = false
+        }
         interactedOutside.current = false
         previousFocus.current =
           document.activeElement instanceof HTMLElement ? document.activeElement : null
       }}
       onCloseAutoFocus={(event) => {
         cancelResize()
+        if (navigatingRef?.current) {
+          event.preventDefault()
+          return
+        }
         if (!interactedOutside.current && previousFocus.current?.isConnected) {
           previousFocus.current.focus()
           event.preventDefault()
