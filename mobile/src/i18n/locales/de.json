@@ -1948,7 +1948,9 @@
       "title": "Browser"
     },
     "bulkCloseSheetActions": {
-      "closeOtherTabs": "Andere Tabs schließen"
+      "closeOtherTabs": "Andere Tabs schließen",
+      "closeTabsToLeft": "Tabs links schließen",
+      "closeTabsToRight": "Tabs rechts schließen"
     },
     "bulkTabClose": {
       "confirm": "Tabs schließen",

@@ -70,10 +70,13 @@ export default function BrowserTab({
   isActive,
   isPinned,
   hasTabsToRight,
+  hasTabsToLeft,
   tabCount,
   onActivate,
   onClose,
   onCloseOthers,
+  onCloseToRight,
+  onCloseToLeft,
   onCloseSplitPane,
   onDuplicate,
   onTogglePin,
@@ -317,6 +320,18 @@ export default function BrowserTab({
           </DropdownMenuItem>
           <DropdownMenuItem inset onSelect={onCloseOthers} disabled={tabCount <= 1}>
             {translate('components.tab.bar.BrowserTab.closeOthers', 'Close Others')}
+          </DropdownMenuItem>
+          <DropdownMenuItem inset onSelect={onCloseToRight} disabled={!hasTabsToRight}>
+            {translate(
+              'auto.components.tab.bar.BrowserTab.9dd880bd56',
+              'Close All Tabs To The Right'
+            )}
+          </DropdownMenuItem>
+          <DropdownMenuItem inset onSelect={onCloseToLeft} disabled={!hasTabsToLeft}>
+            {translate(
+              'components.tab.bar.BrowserTab.closeTabsToLeft',
+              'Close All Tabs To The Left'
+            )}
           </DropdownMenuItem>
           <CloseSplitPaneMenuItem onCloseSplitPane={onCloseSplitPane} />
           <DropdownMenuItem

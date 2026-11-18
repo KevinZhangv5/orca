@@ -366,15 +366,16 @@ describe('EditorFileTabContextMenu close-all shortcut', () => {
     expect(findElementsByType(tree, 'DropdownMenuShortcut')).toHaveLength(3)
   })
 
-  it('keeps Close Others without directional close items', async () => {
+  it('keeps directional close items disabled when the editor has no neighboring tabs', async () => {
     const tree = expandNode(await renderMenu())
-    const labels = findElementsByType(tree, 'DropdownMenuItem').map((item) =>
-      extractText(item.props.children)
-    )
+    const items = findElementsByType(tree, 'DropdownMenuItem')
+    const labels = items.map((item) => extractText(item.props.children))
 
     expect(labels).toContain('Close Others')
-    expect(labels.some((label) => label.includes('Close All Tabs To The Right'))).toBe(false)
-    expect(labels.some((label) => label.includes('Close All Tabs To The Left'))).toBe(false)
+    for (const label of ['Close All Tabs To The Right', 'Close All Tabs To The Left']) {
+      const item = items.find((candidate) => extractText(candidate.props.children) === label)
+      expect(item?.props.disabled).toBe(true)
+    }
   })
 
   it('hides the shortcut chip when close-all is unassigned', async () => {

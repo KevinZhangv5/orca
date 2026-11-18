@@ -79,6 +79,8 @@ function renderOverlay({
   canContinueAgentSessionInNewSession = false,
   onContinueAgentSessionInNewSession = vi.fn(),
   canShowTerminal = false,
+  canShowChat = false,
+  onShowChat = vi.fn(),
   canResumeInNewNativeChat = false,
   renameValue = '',
   renamingPaneId = null,
@@ -95,6 +97,8 @@ function renderOverlay({
   canContinueAgentSessionInNewSession?: boolean
   onContinueAgentSessionInNewSession?: ReturnType<typeof vi.fn>
   canShowTerminal?: boolean
+  canShowChat?: boolean
+  onShowChat?: () => void
   canResumeInNewNativeChat?: boolean
   renameValue?: string
   renamingPaneId?: number | null
@@ -146,6 +150,8 @@ function renderOverlay({
         }
         canShowTerminal={canShowTerminal}
         onShowTerminal={vi.fn()}
+        canShowChat={canShowChat}
+        onShowChat={onShowChat}
         canResumeInNewNativeChat={canResumeInNewNativeChat}
         onSplitPane={vi.fn()}
         onBeginPaneDrag={vi.fn()}
@@ -191,7 +197,7 @@ afterEach(() => {
 })
 
 describe('TerminalPaneHeaderOverlay', () => {
-  it('offers Continue in Chat UI instead of a chat view switch, on the active pane only', () => {
+  it('offers structured chat when the active terminal cannot switch its own view', () => {
     const { container } = renderOverlay({ paneTitles: {}, canResumeInNewNativeChat: true })
 
     const resumeButtons = [...container.querySelectorAll('button')].filter(
@@ -202,6 +208,28 @@ describe('TerminalPaneHeaderOverlay', () => {
       true
     )
     expect(container.querySelector('button[aria-label="Show chat view"]')).toBeNull()
+  })
+
+  it('switches the active terminal view without starting a structured chat', () => {
+    const onShowChat = vi.fn()
+    const { container } = renderOverlay({
+      paneTitles: {},
+      canShowChat: true,
+      onShowChat,
+      canResumeInNewNativeChat: true
+    })
+    const buttons = container.querySelectorAll<HTMLButtonElement>(
+      'button[aria-label="Continue in Chat UI"]'
+    )
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0]?.closest('.pane-title-bar')?.hasAttribute('data-active-pane')).toBe(true)
+    act(() => buttons[0]?.click())
+    expect(onShowChat).toHaveBeenCalledOnce()
+    expect(
+      [...container.querySelectorAll('button')].some(
+        (button) => button.textContent === 'Continue in Chat UI'
+      )
+    ).toBe(false)
   })
 
   it('keeps Show terminal as the way back from chat view', () => {

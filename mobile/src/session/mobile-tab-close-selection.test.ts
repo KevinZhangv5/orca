@@ -27,4 +27,23 @@ describe('selectBulkCloseTabs', () => {
     const withPinned = [tab('a', undefined, true), tab('b'), tab('c', undefined, true), tab('d')]
     expect(selectBulkCloseTabs(withPinned, 'b').map((t) => t.id)).toEqual(['d'])
   })
+
+  it.each(['left', 'right'] as const)('selects only unpinned, saved tabs on the %s', (mode) => {
+    const mixed = [
+      tab('left'),
+      tab('dirty-left', true),
+      tab('pinned-left', false, true),
+      tab('anchor'),
+      tab('pinned-right', false, true),
+      tab('dirty-right', true),
+      tab('right')
+    ]
+    expect(selectBulkCloseTabs(mixed, 'anchor', mode).map((t) => t.id)).toEqual([mode])
+    expect(selectBulkCloseTabs(mixed, 'missing', mode)).toEqual([])
+  })
+
+  it('leaves both strip boundaries empty', () => {
+    expect(selectBulkCloseTabs(tabs, 'a', 'left')).toEqual([])
+    expect(selectBulkCloseTabs(tabs, 'd', 'right')).toEqual([])
+  })
 })

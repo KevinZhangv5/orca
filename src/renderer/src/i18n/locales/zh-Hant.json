@@ -4091,7 +4091,8 @@
             "1611a1324b": "關閉",
             "5d6e89891f": "複製分頁",
             "911542656f": "固定分頁",
-            "c5aaee8c39": "取消固定分頁"
+            "c5aaee8c39": "取消固定分頁",
+            "9dd880bd56": "關閉右側分頁"
           },
           "EditorFileTab": {
             "3da7445c84": "重新命名檔案 {{value0}}"
@@ -4104,7 +4105,8 @@
             "1ba8492c5b": "關閉",
             "68cc610e7f": "重新命名",
             "fdd29eb669": "固定分頁",
-            "8e9d603a09": "取消固定分頁"
+            "8e9d603a09": "取消固定分頁",
+            "e5ff31ccaf": "關閉右側分頁"
           },
           "QuickLaunchButton": {
             "348a04c1ad": "代理程式設定…",
@@ -4153,7 +4155,8 @@
             "60f958ec75": "固定分頁",
             "417722e9c2": "取消固定分頁",
             "splitTerminalRight": "向右分割終端機",
-            "splitTerminalDown": "向下分割終端機"
+            "splitTerminalDown": "向下分割終端機",
+            "c1ee099c7e": "關閉右側分頁"
           },
           "TabBar": {
             "b1a132357f": "新分頁",
@@ -19251,15 +19254,18 @@
       "bar": {
         "SortableTabContextMenu": {
           "switchToTerminalView": "使用終端機代理程式繼續",
-          "switchToChatView": "在聊天介面中繼續"
+          "switchToChatView": "在聊天介面中繼續",
+          "closeTabsToLeft": "關閉左側分頁"
         },
         "BrowserTab": {
           "closeOthers": "關閉其他",
           "muteTab": "將分頁靜音",
-          "unmuteTab": "取消分頁靜音"
+          "unmuteTab": "取消分頁靜音",
+          "closeTabsToLeft": "關閉左側分頁"
         },
         "EditorFileTabContextMenu": {
-          "closeOthers": "關閉其他"
+          "closeOthers": "關閉其他",
+          "closeTabsToLeft": "關閉左側分頁"
         },
         "CopyTabIdMenuItem": {
           "copied": "已複製分頁 ID",

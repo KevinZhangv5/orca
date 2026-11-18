@@ -1440,6 +1440,11 @@
     }
   },
   "components": {
+    "fileExplorer": {
+      "sortByCreated": "Date Created",
+      "sortByModified": "Date Modified",
+      "sortByName": "Name"
+    },
     "native-chat": {
       "approval": {
         "allow": "Allow",

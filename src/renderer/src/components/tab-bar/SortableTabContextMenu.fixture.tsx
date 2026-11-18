@@ -29,6 +29,8 @@ export const open = defineFixture({
         onRenameOpen={noop}
         onSetTabColor={noop}
         onTogglePin={noop}
+        canToggleViewMode
+        onToggleViewMode={noop}
       />
     </div>
   )

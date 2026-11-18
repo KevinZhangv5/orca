@@ -274,28 +274,22 @@ describe('SortableTabContextMenu', () => {
     expect(container.textContent).not.toContain('Continue in Chat UI')
   })
 
-  it('hides switching a terminal-view tab into chat view', () => {
-    const { container } = renderMenu({ canToggleViewMode: true, onToggleViewMode: vi.fn() })
+  it.each([false, true])(
+    'switches the same terminal-backed session with chat view %s',
+    (isChatView) => {
+      const onToggleViewMode = vi.fn()
+      const { container } = renderMenu({
+        canToggleViewMode: true,
+        isChatView,
+        onToggleViewMode
+      })
+      const label = isChatView ? 'Continue with Terminal Agent' : 'Continue in Chat UI'
 
-    expect(container.textContent).not.toContain('Continue in Chat UI')
-  })
-
-  it('keeps the way back for a tab already in chat view, in the chat/CLI move section', () => {
-    const onToggleViewMode = vi.fn()
-    const { container } = renderMenu({
-      canToggleViewMode: true,
-      isChatView: true,
-      onToggleViewMode
-    })
-    const marker = getSurfaceSwitchMarker(container)
-
-    expect(
-      getButton(container, 'Continue with Terminal Agent').compareDocumentPosition(marker)
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(marker.getAttribute('data-leading-separator')).toBe('false')
-    act(() => getButton(container, 'Continue with Terminal Agent').click())
-    expect(onToggleViewMode).toHaveBeenCalled()
-  })
+      expect(container.querySelector('[data-testid="session-surface-switch"]')).toBeNull()
+      act(() => getButton(container, label).click())
+      expect(onToggleViewMode).toHaveBeenCalledOnce()
+    }
+  )
 
   it('offers the session-history chat/CLI move right above Pin Tab', () => {
     const { container } = renderMenu({ nativeChat: { sessionId: 'orca-chat-1', agent: 'codex' } })
@@ -352,14 +346,25 @@ describe('SortableTabContextMenu', () => {
     expect(container.textContent).not.toContain('Split terminal')
   })
 
-  it('keeps Close Others available without directional close entries', () => {
+  it('routes bulk close actions to the selected tab', () => {
     const onCloseOthers = vi.fn()
-    const { container } = renderMenu({ onCloseOthers })
+    const onCloseToLeft = vi.fn()
+    const onCloseToRight = vi.fn()
+    const { container } = renderMenu({ onCloseOthers, onCloseToLeft, onCloseToRight })
 
     act(() => getButton(container, 'Close Others').click())
     expect(onCloseOthers).toHaveBeenCalledWith('term-1')
-    expect(container.textContent).not.toContain('Close All Tabs To The Left')
-    expect(container.textContent).not.toContain('Close All Tabs To The Right')
+    act(() => getButton(container, 'Close All Tabs To The Left').click())
+    expect(onCloseToLeft).toHaveBeenCalledWith('term-1')
+    act(() => getButton(container, 'Close All Tabs To The Right').click())
+    expect(onCloseToRight).toHaveBeenCalledWith('term-1')
+  })
+
+  it('disables directional close actions when that side is empty', () => {
+    const { container } = renderMenu({ hasTabsToLeft: false, hasTabsToRight: false })
+
+    expect(getButton(container, 'Close All Tabs To The Left').disabled).toBe(true)
+    expect(getButton(container, 'Close All Tabs To The Right').disabled).toBe(true)
   })
 
   it('hides move-tab split actions for a single-tab group', () => {

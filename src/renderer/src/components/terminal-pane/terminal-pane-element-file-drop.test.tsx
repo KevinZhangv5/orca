@@ -190,6 +190,7 @@ function mountSurface(
     activatePaneTitleInteraction: activate,
     contextMenu: {},
     daemonActions: {},
+    turnJump: { indicator: null, jump: vi.fn(), goToLine: vi.fn() },
     sessionRestoredBannerPaneIds: [],
     setContainerRef: (root: HTMLElement | null) =>
       root?.append(panes[0].container, divider, panes[1].container)

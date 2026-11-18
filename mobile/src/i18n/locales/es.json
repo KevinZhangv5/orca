@@ -2021,7 +2021,9 @@
       "title": "Navegador"
     },
     "bulkCloseSheetActions": {
-      "closeOtherTabs": "Cerrar las otras pestañas"
+      "closeOtherTabs": "Cerrar las otras pestañas",
+      "closeTabsToLeft": "Cerrar pestañas a la izquierda",
+      "closeTabsToRight": "Cerrar pestañas a la derecha"
     },
     "bulkTabClose": {
       "confirm": "Cerrar pestañas",

@@ -2021,7 +2021,9 @@
       "title": "Navegador"
     },
     "bulkCloseSheetActions": {
-      "closeOtherTabs": "Fechar Outras Abas"
+      "closeOtherTabs": "Fechar Outras Abas",
+      "closeTabsToLeft": "Fechar abas à esquerda",
+      "closeTabsToRight": "Fechar abas à direita"
     },
     "bulkTabClose": {
       "confirm": "Fechar abas",

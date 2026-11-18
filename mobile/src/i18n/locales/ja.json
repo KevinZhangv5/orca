@@ -1944,7 +1944,9 @@
       "title": "ブラウザ"
     },
     "bulkCloseSheetActions": {
-      "closeOtherTabs": "他のタブを閉じる"
+      "closeOtherTabs": "他のタブを閉じる",
+      "closeTabsToLeft": "左側のタブを閉じる",
+      "closeTabsToRight": "右側のタブを閉じる"
     },
     "bulkTabClose": {
       "confirm": "タブを閉じる",

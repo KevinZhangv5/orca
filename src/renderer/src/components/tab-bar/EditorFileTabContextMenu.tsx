@@ -71,6 +71,8 @@ export function EditorFileTabContextMenu({
   groupId,
   isPinned,
   isRenaming,
+  hasTabsToRight,
+  hasTabsToLeft,
   tabCount,
   canRename,
   canShowMarkdownPreview,
@@ -84,6 +86,8 @@ export function EditorFileTabContextMenu({
   onClose,
   onCloseOthers,
   onCloseAll,
+  onCloseToRight,
+  onCloseToLeft,
   onCloseSplitPane,
   onOpenMarkdownPreview
 }: EditorFileTabContextMenuProps): React.JSX.Element {
@@ -163,6 +167,18 @@ export function EditorFileTabContextMenu({
           {closeAllShortcut ? (
             <DropdownMenuShortcut>{closeAllShortcut}</DropdownMenuShortcut>
           ) : null}
+        </DropdownMenuItem>
+        <DropdownMenuItem inset onSelect={onCloseToRight} disabled={!hasTabsToRight}>
+          {translate(
+            'auto.components.tab.bar.EditorFileTabContextMenu.e5ff31ccaf',
+            'Close All Tabs To The Right'
+          )}
+        </DropdownMenuItem>
+        <DropdownMenuItem inset onSelect={onCloseToLeft} disabled={!hasTabsToLeft}>
+          {translate(
+            'components.tab.bar.EditorFileTabContextMenu.closeTabsToLeft',
+            'Close All Tabs To The Left'
+          )}
         </DropdownMenuItem>
         <CloseSplitPaneMenuItem onCloseSplitPane={onCloseSplitPane} />
         {isVirtualEditorFile(file) ? null : <DropdownMenuSeparator />}

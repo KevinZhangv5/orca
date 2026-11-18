@@ -1948,7 +1948,9 @@
       "title": "Tarayıcı"
     },
     "bulkCloseSheetActions": {
-      "closeOtherTabs": "Diğer Sekmeleri Kapat"
+      "closeOtherTabs": "Diğer Sekmeleri Kapat",
+      "closeTabsToLeft": "Soldaki sekmeleri kapat",
+      "closeTabsToRight": "Sağdaki sekmeleri kapat"
     },
     "bulkTabClose": {
       "confirm": "Sekmeleri kapat",

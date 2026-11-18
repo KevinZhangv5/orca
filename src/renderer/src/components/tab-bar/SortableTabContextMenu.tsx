@@ -1,4 +1,4 @@
-import { Pencil, Pin, PinOff, SquareTerminal, X } from 'lucide-react'
+import { MessageSquare, Pencil, Pin, PinOff, SquareTerminal, X } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -121,6 +121,8 @@ export function SortableTabContextMenu({
   open,
   point,
   tabCount,
+  hasTabsToRight,
+  hasTabsToLeft,
   isPinned,
   onOpenChange,
   onSessionSwitchComplete,
@@ -128,6 +130,8 @@ export function SortableTabContextMenu({
   onActivate,
   onClose,
   onCloseOthers,
+  onCloseToRight,
+  onCloseToLeft,
   onCloseSplitPane,
   onRenameOpen,
   onSetTabColor,
@@ -144,8 +148,7 @@ export function SortableTabContextMenu({
 
   const closeShortcut = useOptionalShortcutLabel('tab.close')
   const renameShortcut = useOptionalShortcutLabel('tab.rename')
-  // Keep the route back from chat even while switching terminals into chat is disabled.
-  const showTerminalViewSwitch = canToggleViewMode && isChatView && onToggleViewMode !== undefined
+  const showViewSwitch = !nativeChat && canToggleViewMode && onToggleViewMode !== undefined
 
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange} modal={false}>
@@ -168,25 +171,35 @@ export function SortableTabContextMenu({
           splitDownShortcut={splitDownShortcut}
           showTerminalSplit={canSplitTerminal}
         />
-        {showTerminalViewSwitch ? (
+        {showViewSwitch ? (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={onToggleViewMode}>
-              <SquareTerminal className="size-3.5 shrink-0" />
-              {translate(
-                'components.tab.bar.SortableTabContextMenu.switchToTerminalView',
-                'Continue with Terminal Agent'
+              {isChatView ? (
+                <SquareTerminal className="size-3.5 shrink-0" />
+              ) : (
+                <MessageSquare className="size-3.5 shrink-0" />
               )}
+              {isChatView
+                ? translate(
+                    'components.tab.bar.SortableTabContextMenu.switchToTerminalView',
+                    'Continue with Terminal Agent'
+                  )
+                : translate(
+                    'components.tab.bar.SortableTabContextMenu.switchToChatView',
+                    'Continue in Chat UI'
+                  )}
             </DropdownMenuItem>
           </>
-        ) : null}
-        <TabSessionSurfaceSwitchMenuItems
-          key={sessionSwitchOpening}
-          tab={tab}
-          nativeChat={nativeChat}
-          leadingSeparator={!showTerminalViewSwitch}
-          onComplete={onSessionSwitchComplete}
-        />
+        ) : (
+          <TabSessionSurfaceSwitchMenuItems
+            key={sessionSwitchOpening}
+            tab={tab}
+            nativeChat={nativeChat}
+            leadingSeparator
+            onComplete={onSessionSwitchComplete}
+          />
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onTogglePin}>
           {isPinned ? (
@@ -207,6 +220,18 @@ export function SortableTabContextMenu({
         </DropdownMenuItem>
         <DropdownMenuItem inset onSelect={() => onCloseOthers(tab.id)} disabled={tabCount <= 1}>
           {translate('auto.components.tab.bar.SortableTabContextMenu.8d16f9cd30', 'Close Others')}
+        </DropdownMenuItem>
+        <DropdownMenuItem inset onSelect={() => onCloseToRight(tab.id)} disabled={!hasTabsToRight}>
+          {translate(
+            'auto.components.tab.bar.SortableTabContextMenu.c1ee099c7e',
+            'Close All Tabs To The Right'
+          )}
+        </DropdownMenuItem>
+        <DropdownMenuItem inset onSelect={() => onCloseToLeft(tab.id)} disabled={!hasTabsToLeft}>
+          {translate(
+            'components.tab.bar.SortableTabContextMenu.closeTabsToLeft',
+            'Close All Tabs To The Left'
+          )}
         </DropdownMenuItem>
         <CloseSplitPaneMenuItem onCloseSplitPane={onCloseSplitPane} />
         <DropdownMenuSeparator />

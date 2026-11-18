@@ -1,6 +1,6 @@
 import type { MarkdownDocState, MobileSessionTab } from './mobile-session-route-types'
 import type { ActionSheetAction } from '../components/ActionSheetModal'
-import { selectBulkCloseTabs } from './mobile-tab-close-selection'
+import { selectBulkCloseTabs, type BulkTabCloseMode } from './mobile-tab-close-selection'
 import { closeTabsAfterConfirmation } from '../../../src/shared/bulk-tab-close-confirmation'
 import { translate } from '../i18n/mobile-i18n'
 
@@ -10,13 +10,13 @@ type BulkCloseSheetDeps = {
   activeSessionTabIdRef: { readonly current: string | null }
   switchSessionTab: (tab: MobileSessionTab) => void
   closeSessionTab: (tab: MobileSessionTab) => Promise<void>
-  confirmBulkClose: () => Promise<boolean>
+  confirmBulkClose: (mode: BulkTabCloseMode) => Promise<boolean>
 }
 
 // Pass tab ids so long-press sheets share bulk-close orchestration without retaining full tabs.
 export function createBulkCloseSheetActions(deps: BulkCloseSheetDeps) {
-  const selectClosable = (anchorTabId: string) =>
-    selectBulkCloseTabs(deps.sessionTabsRef.current, anchorTabId).filter((candidate) => {
+  const selectClosable = (anchorTabId: string, mode: BulkTabCloseMode) =>
+    selectBulkCloseTabs(deps.sessionTabsRef.current, anchorTabId, mode).filter((candidate) => {
       if (candidate.type !== 'markdown') {
         return true
       }
@@ -46,25 +46,45 @@ export function createBulkCloseSheetActions(deps: BulkCloseSheetDeps) {
       anchorTabId == null
         ? undefined
         : deps.sessionTabsRef.current.find((candidate) => candidate.id === anchorTabId)
-    if (!anchor || selectClosable(anchor.id).length === 0) {
+    if (!anchor) {
       return []
     }
-    return [
+    const actions: { mode: BulkTabCloseMode; id: string; label: string }[] = [
       {
+        mode: 'others',
         id: 'closeOtherTabs',
-        label: translate('session.bulkCloseSheetActions.closeOtherTabs', 'Close Other Tabs'),
+        label: translate('session.bulkCloseSheetActions.closeOtherTabs', 'Close Other Tabs')
+      },
+      {
+        mode: 'right',
+        id: 'closeTabsToRight',
+        label: translate(
+          'session.bulkCloseSheetActions.closeTabsToRight',
+          'Close Tabs to the Right'
+        )
+      },
+      {
+        mode: 'left',
+        id: 'closeTabsToLeft',
+        label: translate('session.bulkCloseSheetActions.closeTabsToLeft', 'Close Tabs to the Left')
+      }
+    ]
+    return actions
+      .filter(({ mode }) => selectClosable(anchor.id, mode).length > 0)
+      .map(({ mode, id, label }) => ({
+        id,
+        label,
         destructive: true,
-        // Why: the confirm is its own native Modal; wait for this sheet to unmount (#10331).
+        // The confirmation modal must wait for this sheet to unmount (#10331).
         closeBeforePress: true,
         onPress: () => {
           void closeTabsAfterConfirmation(
-            () => selectClosable(anchor.id).map((candidate) => candidate.id),
-            deps.confirmBulkClose,
+            () => selectClosable(anchor.id, mode).map((candidate) => candidate.id),
+            () => deps.confirmBulkClose(mode),
             (tabIds) => void bulkClose(anchor, tabIds)
           )
         }
-      }
-    ]
+      }))
   }
 }
 

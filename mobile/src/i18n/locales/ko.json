@@ -1944,7 +1944,9 @@
       "title": "브라우저"
     },
     "bulkCloseSheetActions": {
-      "closeOtherTabs": "다른 탭 닫기"
+      "closeOtherTabs": "다른 탭 닫기",
+      "closeTabsToLeft": "왼쪽 탭 닫기",
+      "closeTabsToRight": "오른쪽 탭 닫기"
     },
     "bulkTabClose": {
       "confirm": "탭 닫기",

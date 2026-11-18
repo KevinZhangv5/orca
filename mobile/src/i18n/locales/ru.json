@@ -2094,7 +2094,9 @@
       "title": "Браузер"
     },
     "bulkCloseSheetActions": {
-      "closeOtherTabs": "Закрыть другие вкладки"
+      "closeOtherTabs": "Закрыть другие вкладки",
+      "closeTabsToLeft": "Закрыть вкладки слева",
+      "closeTabsToRight": "Закрыть вкладки справа"
     },
     "bulkTabClose": {
       "confirm": "Закрыть вкладки",

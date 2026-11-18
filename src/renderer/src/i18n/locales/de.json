@@ -4172,7 +4172,8 @@
             "1611a1324b": "Schließen",
             "5d6e89891f": "Tab duplizieren",
             "911542656f": "Tab anheften",
-            "c5aaee8c39": "Tab lösen"
+            "c5aaee8c39": "Tab lösen",
+            "9dd880bd56": "Alle Tabs rechts schließen"
           },
           "EditorFileTab": {
             "3da7445c84": "Datei {{value0}} umbenennen"
@@ -4185,7 +4186,8 @@
             "1ba8492c5b": "Schließen",
             "68cc610e7f": "Umbenennen",
             "fdd29eb669": "Tab anheften",
-            "8e9d603a09": "Tab lösen"
+            "8e9d603a09": "Tab lösen",
+            "e5ff31ccaf": "Alle Tabs rechts schließen"
           },
           "QuickLaunchButton": {
             "348a04c1ad": "Agenten-Einstellungen…",
@@ -4234,7 +4236,8 @@
             "60f958ec75": "Tab anheften",
             "417722e9c2": "Tab lösen",
             "splitTerminalRight": "Terminal nach rechts teilen",
-            "splitTerminalDown": "Terminal nach unten teilen"
+            "splitTerminalDown": "Terminal nach unten teilen",
+            "c1ee099c7e": "Alle Tabs rechts schließen"
           },
           "TabBar": {
             "b1a132357f": "Neuen Tab erstellen",
@@ -19558,15 +19561,18 @@
       "bar": {
         "SortableTabContextMenu": {
           "switchToTerminalView": "Mit Terminal-Agenten fortfahren",
-          "switchToChatView": "In der Chat-Oberfläche fortfahren"
+          "switchToChatView": "In der Chat-Oberfläche fortfahren",
+          "closeTabsToLeft": "Alle Tabs links schließen"
         },
         "BrowserTab": {
           "closeOthers": "Andere schließen",
           "muteTab": "Tab stummschalten",
-          "unmuteTab": "Stummschaltung des Tabs aufheben"
+          "unmuteTab": "Stummschaltung des Tabs aufheben",
+          "closeTabsToLeft": "Alle Tabs links schließen"
         },
         "EditorFileTabContextMenu": {
-          "closeOthers": "Andere schließen"
+          "closeOthers": "Andere schließen",
+          "closeTabsToLeft": "Alle Tabs links schließen"
         },
         "CopyTabIdMenuItem": {
           "copied": "Tab-ID kopiert",

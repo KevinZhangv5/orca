@@ -1,6 +1,12 @@
 import { ImeInput } from '@/lib/ime-text-field'
 import type { CSSProperties, RefObject } from 'react'
-import { MessageSquarePlus, SquareSplitVertical, SquareTerminal, X } from 'lucide-react'
+import {
+  MessageSquare,
+  MessageSquarePlus,
+  SquareSplitVertical,
+  SquareTerminal,
+  X
+} from 'lucide-react'
 import type { Terminal } from '@xterm/xterm'
 import type { ManagedPane, PaneManager } from '@/lib/pane-manager/pane-manager'
 import { Button } from '@/components/ui/button'
@@ -42,10 +48,10 @@ type TerminalPaneHeaderOverlayProps = {
   hiddenStartupStyle: CSSProperties
   managerRef: RefObject<PaneManager | null>
   paneTransportsRef: RefObject<Map<number, PtyTransport>>
-  /** True for native chat’s return-to-terminal control; entering chat uses the conversation action. */
   canShowTerminal?: boolean
-  /** Flip the active pane from the native chat view back to the terminal. */
   onShowTerminal?: () => void
+  canShowChat?: boolean
+  onShowChat?: () => void
   /** Offers the tab menu's "Switch to Chat" for the active pane's own conversation. */
   canResumeInNewNativeChat?: boolean
   canContinueAgentSessionInNewSession?: boolean
@@ -89,6 +95,8 @@ export default function TerminalPaneHeaderOverlay({
   paneTransportsRef,
   canShowTerminal,
   onShowTerminal,
+  canShowChat,
+  onShowChat,
   canResumeInNewNativeChat,
   canContinueAgentSessionInNewSession,
   onContinueAgentSessionInNewSession,
@@ -110,6 +118,10 @@ export default function TerminalPaneHeaderOverlay({
     'auto.components.terminal.pane.TerminalContextMenu.20e565d865',
     'Split Terminal Right'
   )
+  const viewSwitchLabel = canShowTerminal
+    ? translate('components.native-chat.toggle.showTerminal', 'Show terminal')
+    : translate('components.tab.bar.SortableTabContextMenu.switchToChatView', 'Continue in Chat UI')
+  const ViewSwitchIcon = canShowTerminal ? SquareTerminal : MessageSquare
 
   return (
     <div
@@ -251,27 +263,28 @@ export default function TerminalPaneHeaderOverlay({
                       </TooltipContent>
                     </Tooltip>
                   ) : null}
-                  {canShowTerminal && isActivePane ? (
+                  {(canShowTerminal || canShowChat) && isActivePane ? (
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <Button
                           type="button"
                           variant="pane-title"
                           size="icon-xs"
-                          aria-label={translate(
-                            'components.native-chat.toggle.showTerminal',
-                            'Show terminal'
-                          )}
+                          aria-label={viewSwitchLabel}
                           onClick={(event) => {
                             event.stopPropagation()
-                            onShowTerminal?.()
+                            if (canShowTerminal) {
+                              onShowTerminal?.()
+                            } else {
+                              onShowChat?.()
+                            }
                           }}
                         >
-                          <SquareTerminal className="size-3" />
+                          <ViewSwitchIcon className="size-3" />
                         </Button>
                       </TooltipTrigger>
                       <TooltipContent side="bottom" sideOffset={4}>
-                        {translate('components.native-chat.toggle.showTerminal', 'Show terminal')}
+                        {viewSwitchLabel}
                       </TooltipContent>
                     </Tooltip>
                   ) : canResumeInNewNativeChat && isActivePane ? (

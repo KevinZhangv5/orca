@@ -1944,7 +1944,9 @@
       "title": "浏览器"
     },
     "bulkCloseSheetActions": {
-      "closeOtherTabs": "关闭其他标签页"
+      "closeOtherTabs": "关闭其他标签页",
+      "closeTabsToLeft": "关闭左侧标签页",
+      "closeTabsToRight": "关闭右侧标签页"
     },
     "bulkTabClose": {
       "confirm": "关闭标签页",

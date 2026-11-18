@@ -3715,7 +3715,8 @@
             "1611a1324b": "Cerrar",
             "5d6e89891f": "Duplicar pestaña",
             "911542656f": "Fijar pestaña",
-            "c5aaee8c39": "Desanclar pestaña"
+            "c5aaee8c39": "Desanclar pestaña",
+            "9dd880bd56": "Cerrar todas las pestañas a la derecha"
           },
           "EditorFileTab": {
             "3da7445c84": "Cambiar el nombre del archivo {{value0}}"
@@ -3728,7 +3729,8 @@
             "1ba8492c5b": "Cerrar",
             "68cc610e7f": "Renombrar",
             "fdd29eb669": "Fijar pestaña",
-            "8e9d603a09": "Desanclar pestaña"
+            "8e9d603a09": "Desanclar pestaña",
+            "e5ff31ccaf": "Cerrar todas las pestañas a la derecha"
           },
           "QuickLaunchButton": {
             "348a04c1ad": "Ajustes de Agents…",
@@ -3777,7 +3779,8 @@
             "60f958ec75": "Fijar pestaña",
             "417722e9c2": "Desanclar pestaña",
             "splitTerminalRight": "Dividir terminal a la derecha",
-            "splitTerminalDown": "Dividir terminal hacia abajo"
+            "splitTerminalDown": "Dividir terminal hacia abajo",
+            "c1ee099c7e": "Cerrar todas las pestañas a la derecha"
           },
           "TabBar": {
             "b1a132357f": "Nueva pestaña",
@@ -19665,15 +19668,18 @@
       "bar": {
         "SortableTabContextMenu": {
           "switchToTerminalView": "Continuar con el agente de terminal",
-          "switchToChatView": "Continuar en la interfaz de chat"
+          "switchToChatView": "Continuar en la interfaz de chat",
+          "closeTabsToLeft": "Cerrar todas las pestañas a la izquierda"
         },
         "BrowserTab": {
           "closeOthers": "Cerrar otras",
           "muteTab": "Silenciar pestaña",
-          "unmuteTab": "Reactivar sonido de la pestaña"
+          "unmuteTab": "Reactivar sonido de la pestaña",
+          "closeTabsToLeft": "Cerrar todas las pestañas a la izquierda"
         },
         "EditorFileTabContextMenu": {
-          "closeOthers": "Cerrar otras"
+          "closeOthers": "Cerrar otras",
+          "closeTabsToLeft": "Cerrar todas las pestañas a la izquierda"
         },
         "CopyTabIdMenuItem": {
           "copied": "ID de pestaña copiado",

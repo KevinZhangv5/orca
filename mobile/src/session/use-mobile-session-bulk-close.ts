@@ -5,6 +5,7 @@ import {
 } from './mobile-bulk-close-sheet-actions'
 import type { RpcSuccess } from '../transport/types'
 import { mobileBulkTabCloseCopy } from './mobile-bulk-tab-close-copy'
+import type { BulkTabCloseMode } from './mobile-tab-close-selection'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { activateMobileSessionTab } from './mobile-session-tab-activation'
 import type { MobileSessionTab, SessionTabsResult } from './mobile-session-route-types'
@@ -35,13 +36,14 @@ export function useMobileSessionBulkClose(scope: MobileSessionCloseActionsModel)
   const [answerBulkClose, setAnswerBulkClose] = useState<((confirmed: boolean) => void) | null>(
     null
   )
+  const [bulkCloseMode, setBulkCloseMode] = useState<BulkTabCloseMode>('others')
   const resolveBulkCloseConfirm = (confirmed: boolean) => {
     answerBulkClose?.(confirmed)
     setAnswerBulkClose(null)
   }
   const bulkCloseConfirm = {
     visible: answerBulkClose !== null,
-    title: copy.title.others,
+    title: copy.title[bulkCloseMode],
     message: copy.description,
     confirmLabel: copy.confirm,
     destructive: true,
@@ -54,7 +56,10 @@ export function useMobileSessionBulkClose(scope: MobileSessionCloseActionsModel)
     activeSessionTabIdRef,
     switchSessionTab,
     closeSessionTab: handleCloseSessionTab,
-    confirmBulkClose: () => new Promise<boolean>((resolve) => setAnswerBulkClose(() => resolve))
+    confirmBulkClose: (mode) => {
+      setBulkCloseMode(mode)
+      return new Promise<boolean>((resolve) => setAnswerBulkClose(() => resolve))
+    }
   })
   const closeWithBulkActions = createCloseWithBulkActions(handleCloseSessionTab, bulkCloseActions)
 

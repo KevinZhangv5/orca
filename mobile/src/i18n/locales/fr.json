@@ -2021,7 +2021,9 @@
       "title": "Navigateur"
     },
     "bulkCloseSheetActions": {
-      "closeOtherTabs": "Fermer les autres onglets"
+      "closeOtherTabs": "Fermer les autres onglets",
+      "closeTabsToLeft": "Fermer les onglets à gauche",
+      "closeTabsToRight": "Fermer les onglets à droite"
     },
     "bulkTabClose": {
       "confirm": "Fermer les onglets",

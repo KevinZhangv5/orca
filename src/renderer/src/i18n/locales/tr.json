@@ -4147,7 +4147,8 @@
             "1611a1324b": "Kapat",
             "5d6e89891f": "Sekmeyi Çoğalt",
             "911542656f": "Sekmeyi Sabitle",
-            "c5aaee8c39": "Sekme Sabitlemesini Kaldır"
+            "c5aaee8c39": "Sekme Sabitlemesini Kaldır",
+            "9dd880bd56": "Sağdaki tüm sekmeleri kapat"
           },
           "EditorFileTab": {
             "3da7445c84": "{{value0}} dosyasını yeniden adlandır"
@@ -4160,7 +4161,8 @@
             "1ba8492c5b": "Kapat",
             "68cc610e7f": "Yeniden Adlandır",
             "fdd29eb669": "Sekmeyi Sabitle",
-            "8e9d603a09": "Sekme Sabitlemesini Kaldır"
+            "8e9d603a09": "Sekme Sabitlemesini Kaldır",
+            "e5ff31ccaf": "Sağdaki tüm sekmeleri kapat"
           },
           "QuickLaunchButton": {
             "348a04c1ad": "Ajan ayarları…",
@@ -4209,7 +4211,8 @@
             "60f958ec75": "Sekmeyi Sabitle",
             "417722e9c2": "Sekme Sabitlemesini Kaldır",
             "splitTerminalRight": "Terminali sağa böl",
-            "splitTerminalDown": "Terminali aşağı böl"
+            "splitTerminalDown": "Terminali aşağı böl",
+            "c1ee099c7e": "Sağdaki tüm sekmeleri kapat"
           },
           "TabBar": {
             "b1a132357f": "Yeni sekme",
@@ -19542,15 +19545,18 @@
       "bar": {
         "SortableTabContextMenu": {
           "switchToTerminalView": "Terminal ajanıyla devam et",
-          "switchToChatView": "Sohbet arayüzünde devam et"
+          "switchToChatView": "Sohbet arayüzünde devam et",
+          "closeTabsToLeft": "Soldaki tüm sekmeleri kapat"
         },
         "BrowserTab": {
           "closeOthers": "Diğerlerini Kapat",
           "muteTab": "Sekmeyi sessize al",
-          "unmuteTab": "Sekmenin sesini aç"
+          "unmuteTab": "Sekmenin sesini aç",
+          "closeTabsToLeft": "Soldaki tüm sekmeleri kapat"
         },
         "EditorFileTabContextMenu": {
-          "closeOthers": "Diğerlerini Kapat"
+          "closeOthers": "Diğerlerini Kapat",
+          "closeTabsToLeft": "Soldaki tüm sekmeleri kapat"
         },
         "CopyTabIdMenuItem": {
           "copied": "Sekme kimliği kopyalandı",

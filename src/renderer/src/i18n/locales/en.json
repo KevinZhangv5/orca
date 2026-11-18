@@ -4237,7 +4237,8 @@
             "1611a1324b": "Close",
             "5d6e89891f": "Duplicate Tab",
             "911542656f": "Pin Tab",
-            "c5aaee8c39": "Unpin Tab"
+            "c5aaee8c39": "Unpin Tab",
+            "9dd880bd56": "Close All Tabs To The Right"
           },
           "EditorFileTab": {
             "3da7445c84": "Rename file {{value0}}"
@@ -4250,7 +4251,8 @@
             "1ba8492c5b": "Close",
             "68cc610e7f": "Rename",
             "fdd29eb669": "Pin Tab",
-            "8e9d603a09": "Unpin Tab"
+            "8e9d603a09": "Unpin Tab",
+            "e5ff31ccaf": "Close All Tabs To The Right"
           },
           "QuickLaunchButton": {
             "348a04c1ad": "Agent settings…",
@@ -4299,7 +4301,8 @@
             "60f958ec75": "Pin Tab",
             "417722e9c2": "Unpin Tab",
             "splitTerminalRight": "Split terminal right",
-            "splitTerminalDown": "Split terminal down"
+            "splitTerminalDown": "Split terminal down",
+            "c1ee099c7e": "Close All Tabs To The Right"
           },
           "TabBar": {
             "b1a132357f": "New tab",
@@ -20048,15 +20051,18 @@
       "bar": {
         "SortableTabContextMenu": {
           "switchToTerminalView": "Continue with Terminal Agent",
-          "switchToChatView": "Continue in Chat UI"
+          "switchToChatView": "Continue in Chat UI",
+          "closeTabsToLeft": "Close All Tabs To The Left"
         },
         "BrowserTab": {
           "closeOthers": "Close Others",
           "muteTab": "Mute Tab",
-          "unmuteTab": "Unmute Tab"
+          "unmuteTab": "Unmute Tab",
+          "closeTabsToLeft": "Close All Tabs To The Left"
         },
         "EditorFileTabContextMenu": {
-          "closeOthers": "Close Others"
+          "closeOthers": "Close Others",
+          "closeTabsToLeft": "Close All Tabs To The Left"
         },
         "CopyTabIdMenuItem": {
           "copied": "Tab ID copied",

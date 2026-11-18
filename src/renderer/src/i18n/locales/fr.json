@@ -3939,7 +3939,8 @@
             "1611a1324b": "Fermer",
             "5d6e89891f": "Dupliquer l'onglet",
             "911542656f": "Épingler l'onglet",
-            "c5aaee8c39": "Détacher l'onglet"
+            "c5aaee8c39": "Détacher l'onglet",
+            "9dd880bd56": "Fermer tous les onglets à droite"
           },
           "EditorFileTab": {
             "3da7445c84": "Renommer le fichier {{value0}}"
@@ -3952,7 +3953,8 @@
             "1ba8492c5b": "Fermer",
             "68cc610e7f": "Renommer",
             "fdd29eb669": "Épingler l'onglet",
-            "8e9d603a09": "Détacher l'onglet"
+            "8e9d603a09": "Détacher l'onglet",
+            "e5ff31ccaf": "Fermer tous les onglets à droite"
           },
           "QuickLaunchButton": {
             "348a04c1ad": "Paramètres de l'agent…",
@@ -4001,7 +4003,8 @@
             "60f958ec75": "Épingler l'onglet",
             "417722e9c2": "Détacher l'onglet",
             "splitTerminalRight": "Scinder le terminal vers la droite",
-            "splitTerminalDown": "Scinder le terminal vers le bas"
+            "splitTerminalDown": "Scinder le terminal vers le bas",
+            "c1ee099c7e": "Fermer tous les onglets à droite"
           },
           "TabBar": {
             "b1a132357f": "Nouvel onglet",
@@ -19885,15 +19888,18 @@
       "bar": {
         "SortableTabContextMenu": {
           "switchToTerminalView": "Continuer avec l’agent de terminal",
-          "switchToChatView": "Continuer dans l’interface de chat"
+          "switchToChatView": "Continuer dans l’interface de chat",
+          "closeTabsToLeft": "Fermer tous les onglets à gauche"
         },
         "BrowserTab": {
           "closeOthers": "Fermer les autres",
           "muteTab": "Couper le son de l'onglet",
-          "unmuteTab": "Réactiver le son de l'onglet"
+          "unmuteTab": "Réactiver le son de l'onglet",
+          "closeTabsToLeft": "Fermer tous les onglets à gauche"
         },
         "EditorFileTabContextMenu": {
-          "closeOthers": "Fermer les autres"
+          "closeOthers": "Fermer les autres",
+          "closeTabsToLeft": "Fermer tous les onglets à gauche"
         },
         "CopyTabIdMenuItem": {
           "copied": "ID de l'onglet copié",

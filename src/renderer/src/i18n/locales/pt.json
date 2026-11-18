@@ -16667,7 +16667,8 @@
             "60f958ec75": "Fixar Aba",
             "417722e9c2": "Desafixar Aba",
             "splitTerminalRight": "Dividir terminal à direita",
-            "splitTerminalDown": "Dividir terminal para baixo"
+            "splitTerminalDown": "Dividir terminal para baixo",
+            "c1ee099c7e": "Fechar todas as abas à direita"
           },
           "TabBarQuickCommandsButton": {
             "a2c7a33831": "Comando",
@@ -16701,7 +16702,8 @@
             "1ba8492c5b": "Fechar",
             "68cc610e7f": "Renomear",
             "fdd29eb669": "Fixar Aba",
-            "8e9d603a09": "Desafixar Aba"
+            "8e9d603a09": "Desafixar Aba",
+            "e5ff31ccaf": "Fechar todas as abas à direita"
           },
           "TabBar": {
             "b1a132357f": "Nova aba",
@@ -16740,7 +16742,8 @@
             "1611a1324b": "Fechar",
             "5d6e89891f": "Duplicar Aba",
             "911542656f": "Fixar Aba",
-            "c5aaee8c39": "Desafixar Aba"
+            "c5aaee8c39": "Desafixar Aba",
+            "9dd880bd56": "Fechar todas as abas à direita"
           },
           "QuickLaunchButton": {
             "348a04c1ad": "Configurações do agente…",
@@ -20590,15 +20593,18 @@
       "bar": {
         "SortableTabContextMenu": {
           "switchToTerminalView": "Alternar para visualização de terminal",
-          "switchToChatView": "Alternar para visualização de chat"
+          "switchToChatView": "Alternar para visualização de chat",
+          "closeTabsToLeft": "Fechar todas as abas à esquerda"
         },
         "BrowserTab": {
           "closeOthers": "Fechar Outras",
           "muteTab": "Silenciar Aba",
-          "unmuteTab": "Reativar Som da Aba"
+          "unmuteTab": "Reativar Som da Aba",
+          "closeTabsToLeft": "Fechar todas as abas à esquerda"
         },
         "EditorFileTabContextMenu": {
-          "closeOthers": "Fechar Outras"
+          "closeOthers": "Fechar Outras",
+          "closeTabsToLeft": "Fechar todas as abas à esquerda"
         },
         "CopyTabIdMenuItem": {
           "copied": "ID da aba copiado",

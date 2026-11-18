@@ -1944,7 +1944,9 @@
       "title": "瀏覽器"
     },
     "bulkCloseSheetActions": {
-      "closeOtherTabs": "關閉其他分頁"
+      "closeOtherTabs": "關閉其他分頁",
+      "closeTabsToLeft": "關閉左側分頁",
+      "closeTabsToRight": "關閉右側分頁"
     },
     "bulkTabClose": {
       "confirm": "關閉分頁",

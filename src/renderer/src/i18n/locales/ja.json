@@ -3649,7 +3649,8 @@
             "1611a1324b": "閉じる",
             "5d6e89891f": "タブの複製",
             "911542656f": "ピンタブ",
-            "c5aaee8c39": "タブの固定を解除する"
+            "c5aaee8c39": "タブの固定を解除する",
+            "9dd880bd56": "右側のすべてのタブを閉じる"
           },
           "EditorFileTab": {
             "3da7445c84": "ファイル {{value0}} の名前を変更します"
@@ -3662,7 +3663,8 @@
             "1ba8492c5b": "閉じる",
             "68cc610e7f": "名前を変更する",
             "fdd29eb669": "ピンタブ",
-            "8e9d603a09": "タブの固定を解除する"
+            "8e9d603a09": "タブの固定を解除する",
+            "e5ff31ccaf": "右側のすべてのタブを閉じる"
           },
           "QuickLaunchButton": {
             "348a04c1ad": "Agent 設定…",
@@ -3711,7 +3713,8 @@
             "60f958ec75": "ピンタブ",
             "417722e9c2": "タブの固定を解除する",
             "splitTerminalRight": "ターミナルを右に分割",
-            "splitTerminalDown": "ターミナルを下に分割"
+            "splitTerminalDown": "ターミナルを下に分割",
+            "c1ee099c7e": "右側のすべてのタブを閉じる"
           },
           "TabBar": {
             "b1a132357f": "新規タブ",
@@ -19133,15 +19136,18 @@
       "bar": {
         "SortableTabContextMenu": {
           "switchToTerminalView": "ターミナル Agent で続ける",
-          "switchToChatView": "チャット UI で続ける"
+          "switchToChatView": "チャット UI で続ける",
+          "closeTabsToLeft": "左側のすべてのタブを閉じる"
         },
         "BrowserTab": {
           "closeOthers": "その他を閉じる",
           "muteTab": "タブをミュート",
-          "unmuteTab": "タブのミュートを解除"
+          "unmuteTab": "タブのミュートを解除",
+          "closeTabsToLeft": "左側のすべてのタブを閉じる"
         },
         "EditorFileTabContextMenu": {
-          "closeOthers": "その他を閉じる"
+          "closeOthers": "その他を閉じる",
+          "closeTabsToLeft": "左側のすべてのタブを閉じる"
         },
         "CopyTabIdMenuItem": {
           "copied": "タブ ID をコピーしました",

@@ -44,6 +44,7 @@ export function TerminalPaneSurface({
     activePane,
     activePaneCanContinueInNewSession,
     activePaneCanResumeInChat,
+    activePaneCanToggleChat,
     activePaneIsChatLeaf,
     activatePaneTitleInteraction,
     agentSessionContinuation,
@@ -367,6 +368,8 @@ export function TerminalPaneSurface({
         onSelectTurnLine={controller.turnJump.goToLine}
         canShowTerminal={activePaneIsChatLeaf}
         onShowTerminal={handleToggleNativeChat}
+        canShowChat={activePaneCanToggleChat}
+        onShowChat={handleToggleNativeChat}
         canResumeInNewNativeChat={activePaneCanResumeInChat}
         canContinueAgentSessionInNewSession={activePaneCanContinueInNewSession}
         onContinueAgentSessionInNewSession={(pane) =>
