@@ -20673,6 +20673,8 @@
       "dashboardLabel": "Agent Dashboard",
       "activityPopout": "Activity popout",
       "closeActivityPopout": "Close activity popout",
+      "resizeActivityPopout": "Resize activity popout",
+      "resizeActivityPopoutInstructions": "Use the arrow keys to resize. Hold Shift for larger steps.",
       "openActivity": "View activity",
       "closeActivity": "Turn off activity view",
       "projects": "Projects",

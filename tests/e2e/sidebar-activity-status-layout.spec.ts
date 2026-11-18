@@ -393,6 +393,92 @@ test('activity popout shares the sidebar filter and opens with the sidebar colla
   await expect(popout).toBeHidden()
 })
 
+test('activity popout resizes on both axes and remembers its size across projects and reload', async ({
+  orcaPage,
+  electronApp
+}, testInfo) => {
+  await waitForSessionReady(orcaPage)
+  const { mainId } = await addRepoWithWorkspaces(orcaPage, testInfo, 0)
+  const wideViewport = { width: 1200, height: 900 }
+  await orcaPage.setViewportSize(wideViewport)
+  await orcaPage.evaluate(async () => {
+    const state = window.__store?.getState()
+    await state?.updateSettings({ uiLanguage: 'en', agentsSidebarIntroShown: true })
+    state?.setSidebarWidth(220)
+    state?.setSidebarOpen(true)
+  })
+
+  const trigger = orcaPage.getByRole('button', { name: 'Activity popout', exact: true })
+  const popout = orcaPage.getByRole('dialog', { name: 'View activity' })
+  const resizeHandle = popout.getByRole('button', { name: 'Resize activity popout' })
+  const close = popout.getByRole('button', { name: 'Close activity popout' })
+  const open = async () => {
+    await trigger.click()
+    await expect(popout).toHaveCSS('opacity', '1')
+  }
+  const size = () =>
+    popout.evaluate((element) => {
+      const { width, height } = element.getBoundingClientRect()
+      return { width, height }
+    })
+
+  await open()
+  await expect.poll(size).toEqual({ width: 720, height: 600 })
+  await expect(resizeHandle).toBeVisible()
+  const handleBounds = await resizeHandle.boundingBox()
+  if (!handleBounds) {
+    throw new Error('Activity popout resize handle geometry is unavailable')
+  }
+  const x = handleBounds.x + handleBounds.width / 2
+  const y = handleBounds.y + handleBounds.height / 2
+  await orcaPage.mouse.move(x, y)
+  await orcaPage.mouse.down()
+  await orcaPage.mouse.move(x - 140, y - 100, { steps: 8 })
+  await orcaPage.mouse.up()
+
+  const preferredSize = { width: 580, height: 500 }
+  await expect.poll(size).toEqual(preferredSize)
+  await close.click()
+  await expect(popout).toBeHidden()
+  await open()
+  await expect.poll(size).toEqual(preferredSize)
+
+  const narrowViewport = { width: 500, height: 380 }
+  await orcaPage.setViewportSize(narrowViewport)
+  await expect
+    .poll(async () => {
+      const bounds = await popout.boundingBox()
+      return Boolean(
+        bounds &&
+        bounds.x >= 0 &&
+        bounds.y >= 0 &&
+        bounds.x + bounds.width <= narrowViewport.width &&
+        bounds.y + bounds.height <= narrowViewport.height
+      )
+    })
+    .toBe(true)
+  await orcaPage.setViewportSize(wideViewport)
+  await expect.poll(size).toEqual(preferredSize)
+
+  await close.click()
+  await orcaPage.evaluate((id) => window.__store?.getState().setActiveWorktree(id), mainId)
+  await expect
+    .poll(() => orcaPage.evaluate(() => window.__store?.getState().activeWorktreeId))
+    .toBe(mainId)
+  await open()
+  await expect.poll(size).toEqual(preferredSize)
+
+  await orcaPage.reload()
+  await waitForSessionReady(orcaPage)
+  await open()
+  await expect.poll(size).toEqual(preferredSize)
+  expect(
+    await electronApp.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows().every((window) => !window.isVisible())
+    )
+  ).toBe(true)
+})
+
 test('single-worktree project titles activate and honor the card’s Agent setting', async ({
   orcaPage
 }, testInfo) => {

@@ -19757,6 +19757,8 @@
       "dashboardLabel": "智能体仪表盘",
       "activityPopout": "活动浮窗",
       "closeActivityPopout": "关闭活动浮窗",
+      "resizeActivityPopout": "调整活动浮窗大小",
+      "resizeActivityPopoutInstructions": "使用方向键调整大小。按住 Shift 可加大调整幅度。",
       "openActivity": "查看活动",
       "closeActivity": "关闭活动视图",
       "projects": "项目",

@@ -1,5 +1,5 @@
 import { useId, useRef, type ReactNode } from 'react'
-import { AppWindow, Bell, X } from 'lucide-react'
+import { AppWindow, Bell, MoveDiagonal2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -8,6 +8,12 @@ import { useShortcutKeyDetails } from '@/hooks/useShortcutLabel'
 import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
+import {
+  ACTIVITY_POPOUT_COLLISION_PADDING,
+  useActivityPopoutResize
+} from './use-activity-popout-resize'
+
+const viewportInset = ACTIVITY_POPOUT_COLLISION_PADDING * 2
 
 export function ActivityPopoutTrigger(): React.JSX.Element {
   useTranslation()
@@ -36,15 +42,26 @@ export function ActivityPopoutTrigger(): React.JSX.Element {
 export function ActivityPopoutContent({ children }: { children: ReactNode }): React.JSX.Element {
   useTranslation()
   const titleId = useId()
+  const resizeInstructionsId = useId()
   const previousFocus = useRef<HTMLElement | null>(null)
   const interactedOutside = useRef(false)
   const setOpen = useAppStore((s) => s.setActivityPopoutOpen)
+  const { panelRef, size, cancelResize, handleProps } = useActivityPopoutResize()
   return (
     <PopoverContent
+      ref={panelRef}
       align="start"
       side="bottom"
+      sticky="always"
+      collisionPadding={ACTIVITY_POPOUT_COLLISION_PADDING}
       surface="panel"
-      className="z-40 flex h-[min(24rem,var(--radix-popover-content-available-height))] w-[min(26rem,calc(100vw-1rem))] flex-col"
+      className="z-40 flex flex-col"
+      style={{
+        width: size.width,
+        height: size.height,
+        maxWidth: `calc(100vw - ${viewportInset}px)`,
+        maxHeight: `min(calc(100vh - ${viewportInset}px), var(--radix-popover-content-available-height))`
+      }}
       aria-labelledby={titleId}
       onInteractOutside={() => {
         interactedOutside.current = true
@@ -55,6 +72,7 @@ export function ActivityPopoutContent({ children }: { children: ReactNode }): Re
           document.activeElement instanceof HTMLElement ? document.activeElement : null
       }}
       onCloseAutoFocus={(event) => {
+        cancelResize()
         if (!interactedOutside.current && previousFocus.current?.isConnected) {
           previousFocus.current.focus()
           event.preventDefault()
@@ -76,6 +94,26 @@ export function ActivityPopoutContent({ children }: { children: ReactNode }): Re
         </Button>
       </div>
       {children}
+      <div className="flex shrink-0 justify-end px-1 pb-1 text-muted-foreground">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          className="cursor-nwse-resize touch-none select-none"
+          aria-label={translate('dashboard.sidebar.resizeActivityPopout', 'Resize activity popout')}
+          aria-describedby={resizeInstructionsId}
+          aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
+          {...handleProps}
+        >
+          <MoveDiagonal2 aria-hidden />
+        </Button>
+        <span id={resizeInstructionsId} className="sr-only">
+          {translate(
+            'dashboard.sidebar.resizeActivityPopoutInstructions',
+            'Use the arrow keys to resize. Hold Shift for larger steps.'
+          )}
+        </span>
+      </div>
     </PopoverContent>
   )
 }
