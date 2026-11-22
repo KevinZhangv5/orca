@@ -12,6 +12,7 @@
 - **Typecheck**: `pnpm tc` (or `tc:node` / `tc:cli` / `tc:web`)
 - **Test**: `pnpm test [path/to/file.test.ts]`; affected only: `pnpm test:changed [path] --maxWorkers=2` ([details](.github/CONTRIBUTING.md#targeting-local-tests))
 - **Lint**: `oxlint`; format: `pnpm format`
+- **清理构建产物**：结束相关 worktree 里的构建、开发服务和测试后，运行 `pnpm clean:build --apply`，清理所有本地 Git worktree 中可重建的打包、编译产物及构建缓存。用 `pnpm clean:build` 预览。保留源码、未提交改动、已安装依赖和跨版本测试缓存。脚本位于 `config/scripts/clean-build-artifacts.mjs`。
 
 # Ensure main is always releasable
 

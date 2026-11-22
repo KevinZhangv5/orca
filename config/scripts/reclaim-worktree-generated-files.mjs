@@ -4,7 +4,7 @@ import { runProcess } from '@orca/process-host'
 import { localRepositoryWorktrees } from './local-repository-worktrees.mjs'
 import { parseReclaimArguments } from './reclaim-worktree-command.mjs'
 
-const OUTPUTS = ['node_modules', 'out', 'dist', 'build']
+const BUILD_OUTPUTS = ['out', 'dist', 'build']
 const PACKAGE_ROOTS = [
   [],
   ['mobile'],
@@ -62,7 +62,54 @@ async function packageRoots(worktree) {
   return roots
 }
 
-async function ignoredAndUntracked(worktree, path) {
+async function generatedPaths(worktree, buildArtifactsOnly) {
+  const outputs = buildArtifactsOnly ? BUILD_OUTPUTS : ['node_modules', ...BUILD_OUTPUTS]
+  const paths = new Set(
+    [...(await packageRoots(worktree))].flatMap((root) => outputs.map((name) => join(root, name)))
+  )
+  if (!buildArtifactsOnly) {
+    return paths
+  }
+
+  for (const parts of [
+    ['dist-electron'],
+    ['release'],
+    ['.cache', 'fixtures'],
+    ['.cache', 'typecheck'],
+    ['.cache', 'vite'],
+    ['mobile', 'ios', 'build'],
+    ['mobile', 'android', 'build'],
+    ['mobile', 'android', 'app', 'build'],
+    ['.build', 'windows-security']
+  ]) {
+    paths.add(join(worktree, ...parts))
+  }
+  const native = await descend(worktree, ['native'])
+  if (native) {
+    for (const entry of await readdir(native, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        paths.add(join(native, entry.name, '.build'))
+      }
+    }
+    for (const name of ['windows-cli-launcher', 'windows-agent-hook']) {
+      paths.add(join(native, name, 'target'))
+    }
+    for (const name of ['windows-registry', 'windows-security']) {
+      paths.add(join(native, name, 'bin'))
+    }
+  }
+  const config = await descend(worktree, ['config'])
+  if (config) {
+    for (const name of await readdir(config)) {
+      if (/^tsconfig\..+\.tsbuildinfo$/.test(name)) {
+        paths.add(join(config, name))
+      }
+    }
+  }
+  return paths
+}
+
+async function ignoredAndUntracked(worktree, path, directory) {
   const run = (args) =>
     runProcess({
       program: 'git',
@@ -77,7 +124,7 @@ async function ignoredAndUntracked(worktree, path) {
   if (tracked.code !== 0 || tracked.timedOut || tracked.outputTruncated || tracked.stdout) {
     return false
   }
-  const ignored = await run(['check-ignore', '-q', '--', `${target}/`])
+  const ignored = await run(['check-ignore', '-q', '--', directory ? `${target}/` : target])
   return ignored.code === 0 && !ignored.timedOut && !ignored.outputTruncated
 }
 
@@ -86,8 +133,8 @@ function contains(root, path) {
   return part === '' || (!isAbsolute(part) && part !== '..' && !part.startsWith(`..${sep}`))
 }
 
-function sameDirectory(first, second) {
-  return second?.isDirectory() && first.dev === second.dev && first.ino === second.ino
+function sameEntry(first, second) {
+  return second && first.dev === second.dev && first.ino === second.ino
 }
 
 async function containsNestedRepository(root) {
@@ -137,6 +184,7 @@ async function makeDirectoriesWritable(root) {
 export async function reclaimWorktreeGeneratedFiles({
   repoRoot = process.cwd(),
   apply = false,
+  buildArtifactsOnly = false,
   generatedMinAgeDays = 30,
   excludeWorktree,
   report = console.log
@@ -144,9 +192,11 @@ export async function reclaimWorktreeGeneratedFiles({
   if (!Number.isFinite(generatedMinAgeDays) || generatedMinAgeDays < 0) {
     throw new Error('--generated-min-age-days requires a non-negative number')
   }
-  const protectedPaths = await Promise.all(
-    [repoRoot, process.cwd(), ...(excludeWorktree ? [excludeWorktree] : [])].map((p) => realpath(p))
-  )
+  const excluded = buildArtifactsOnly ? [] : [repoRoot, process.cwd()]
+  if (excludeWorktree) {
+    excluded.push(excludeWorktree)
+  }
+  const protectedPaths = await Promise.all(excluded.map((path) => realpath(path)))
   const { worktrees } = await localRepositoryWorktrees(repoRoot)
   const cutoff = Date.now() - generatedMinAgeDays * 86_400_000
   const candidates = []
@@ -159,51 +209,54 @@ export async function reclaimWorktreeGeneratedFiles({
     if (protectedPaths.some((path) => contains(worktree, path))) {
       continue
     }
-    for (const packageRoot of await packageRoots(worktree)) {
-      for (const name of OUTPUTS) {
-        const path = join(packageRoot, name)
-        const original = await info(path)
-        if (!original?.isDirectory() || original.mtimeMs > cutoff) {
-          continue
-        }
-        if (await ignoredAndUntracked(worktree, path)) {
-          candidates.push({ worktree, path, original })
-        }
+    for (const path of await generatedPaths(worktree, buildArtifactsOnly)) {
+      const parentParts = relative(worktree, path).split(sep).slice(0, -1)
+      if (!(await descend(worktree, parentParts))) {
+        continue
+      }
+      const original = await info(path)
+      const file = buildArtifactsOnly && path.endsWith('.tsbuildinfo')
+      if (!(file ? original?.isFile() : original?.isDirectory()) || original.mtimeMs > cutoff) {
+        continue
+      }
+      if (await ignoredAndUntracked(worktree, path, !file)) {
+        candidates.push({ worktree, path, parentParts, original, file })
       }
     }
   }
 
-  async function processCandidate({ worktree, path, original }) {
+  async function processCandidate({ worktree, path, parentParts, original, file }) {
     try {
-      const parts = relative(worktree, path).split(sep)
-      if (!(await descend(worktree, parts))) {
+      if (!(await descend(worktree, parentParts))) {
         result.protected += 1
         return
       }
       const current = await info(path)
       if (
-        !sameDirectory(original, current) ||
+        !sameEntry(original, current) ||
         current.mtimeMs > cutoff ||
-        !(await ignoredAndUntracked(worktree, path)) ||
-        (await containsNestedRepository(path))
+        !(await ignoredAndUntracked(worktree, path, !file)) ||
+        (!file && (await containsNestedRepository(path)))
       ) {
         result.protected += 1
         return
       }
       if (apply) {
-        const parent = await descend(worktree, parts)
+        const parent = await descend(worktree, parentParts)
         const ready = await info(path)
-        if (!parent || !sameDirectory(original, ready) || ready.mtimeMs > cutoff) {
+        if (!parent || !sameEntry(original, ready) || ready.mtimeMs > cutoff) {
           result.protected += 1
           return
         }
         try {
-          await rm(path, { recursive: true, force: true })
+          await rm(path, { recursive: !file, force: true })
         } catch (error) {
           if (
-            !['EACCES', 'EPERM'].includes(error.code) ||
-            !(await descend(worktree, parts)) ||
-            !sameDirectory(original, await info(path))
+            file ||
+            // Bun can report ENOTEMPTY when a read-only directory blocks recursive removal.
+            !['EACCES', 'EPERM', 'ENOTEMPTY'].includes(error.code) ||
+            !(await descend(worktree, parentParts)) ||
+            !sameEntry(original, await info(path))
           ) {
             throw error
           }
@@ -212,7 +265,9 @@ export async function reclaimWorktreeGeneratedFiles({
         }
       }
       result.entries += 1
-      report(`${apply ? 'removed' : 'would remove'} generated directory ${JSON.stringify(path)}`)
+      report(
+        `${apply ? 'removed' : 'would remove'} generated ${file ? 'file' : 'directory'} ${JSON.stringify(path)}`
+      )
     } catch (error) {
       result.failed += 1
       report(`failed to remove ${JSON.stringify(path)}: ${error.message}`)
@@ -223,10 +278,10 @@ export async function reclaimWorktreeGeneratedFiles({
     await Promise.all(candidates.slice(index, index + 4).map(processCandidate))
   }
   report(
-    `${apply ? 'Removed' : 'Would remove'} ${result.entries} generated directory(s); ${result.protected} changed; ${result.failed} failed. Shared pnpm stores and source files retained.`
+    `${apply ? 'Removed' : 'Would remove'} ${result.entries} generated path(s); ${result.protected} protected; ${result.failed} failed.`
   )
   if (result.failed) {
-    throw new Error('Some generated directories could not be removed; see failures above')
+    throw new Error('Some generated paths could not be removed; see failures above')
   }
   return result
 }
