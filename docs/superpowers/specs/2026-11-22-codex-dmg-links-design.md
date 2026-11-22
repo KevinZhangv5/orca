@@ -1,29 +1,25 @@
-# Codex 文件链接打开 DMG
+# 从 Codex 终端回复打开本地 DMG
 
-状态为讨论稿。目标是在 macOS 的 Orca 桌面版里，从 Codex 回复找到本机构建的磁盘映像，点一次明确的打开操作就能交给系统。本机已安装的 Orca 为 1.4.245-local。用户目前看到点击后进入 Side Chat，随后无法打开文件。还没有原始链接和点击录像，以下以本机文件路径为首个验收场景。
+讨论稿，依据 2026-11-22 的用户截图修订。用户在 macOS 的 Orca 终端里点击 Codex 回复中的「打开下载的 DMG」，希望由系统打开已下载的磁盘映像。右侧出现以 .dmg 结尾的标签，内容为「Could not open file: Not a UTF-8 text file: invalid utf-8 sequence of 1 bytes from index 0」。用户发来的 PNG 是这次操作的截图；原始磁盘映像的完整路径没有显示。
 
-## 稳定版已有行为
+## 根因和版本
 
-- v1.4.269 的聊天 Markdown 文件链接和终端识别出的文件链接共用文件打开逻辑。普通点击受链接偏好影响，可以显示操作菜单或在 Orca 中打开。网页地址使用独立的浏览器路由。
-- 上游 #40971 在不可预览的二进制编辑器中加入“用默认应用打开”。需要已经取得文件读取来源。文件加载出错时会先进入错误视图。
-- 文件菜单和二进制编辑器按钮最终都可调用桌面的 shell.openFilePath。上游 #37930 会检查路径、符号链接和文件种类。DMG 在受限制的扩展名列表内。对二进制 DMG，主进程会在 Finder 里选中它，并把这个结果作为成功返回给界面。用合并版本的分类函数和模拟文件头已验证该分支。
-- 源码能解释内部预览及菜单与结果不一致。用户所指的 Side Chat 是否是源标签旁的编辑器、聊天内部视图或内置浏览器，需用实际入口核对。
+本机安装了 Orca 1.4.245-local 和 Codex CLI 0.171.0。Codex 0.171.0 也是核对时的上游稳定版。源码和本机 Codex 二进制中的两段错误文案都与截图一致。
 
-## 建议行为
+1. Codex 把 Markdown 中指向文件的描述性链接渲染为内部文档链接，实际路径保存在该链接对象里。截图中「打开下载的 DMG」这段可见文字不含路径。[Markdown 链接生成](https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/tui/src/markdown_render.rs#L2436-L2459)
+2. 点击后，Codex 在自己的文档侧栏处理 OpenSidebarDocument。读取器获取文件字节后尝试 UTF-8 解码，二进制 DMG 触发截图中的错误。这个侧栏和聊天共用右侧区域。[点击分派](https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/tui/src/app/owned_transcript.rs#L1493-L1502) · [读取器](https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/tui/src/app_server_session/fs.rs#L74-L95) · [错误视图](https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/tui/src/app/sidebar_document.rs#L267)
+3. 对这类 Document 链接，Codex 的 terminal_destination() 返回 None。终端宿主没有从该标签得到包含路径的 OSC 8 超链接，无法单凭标签文字选中正确的文件。普通网页链接使用另一条分派路径。[终端与内部链接的区别](https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/tui/src/terminal_hyperlinks.rs#L238-L272)
+4. Orca v1.4.269 给自己的二进制编辑器增加了「用默认应用打开」。截图中的点击不会进入这个编辑器。即使另行走 Orca 的文件菜单，桌面 shell 对普通二进制 DMG 的实际操作也是在 Finder 中定位文件；合并版本的分类函数已验证这一点。[编辑器按钮](../../../src/renderer/src/components/editor/document-media/BinaryFileDefaultAppButton.tsx) · [桌面 shell](../../../src/main/ipc/shell/shell.ts) · [文件分类](../../../src/main/ipc/shell/launchable-file-type.ts)
 
-在本机 macOS 的约束下，保持用户现有的链接点击偏好。设置为显示菜单时，把已解析的本机 DMG 的主要操作显示为“用系统打开磁盘映像”，同时保留“在 Finder 中显示”。设置为直接打开时，点击同一链接执行系统打开。已经进入二进制预览的用户也能从该页面发起相同操作。成功时不新建空白编辑器，失败时保留源标签并给出可操作的原因。
+## 建议方案
 
-这是针对磁盘映像的建议。普通源码文件仍按原设置在 Orca 定位到行、列。网页下载链接继续遵循浏览器偏好；用户明确选择系统浏览器时交给系统浏览器下载。远程路径由所属主机读取，经用户选定本地保存位置后再处理。移动端和配对网页端沿用自身下载能力。
+优先在持有真实链接路径的 Codex TUI 处理。用户点击本机 DMG 时，建议在原链接位置或侧栏提供「用系统打开磁盘映像」和「在 Finder 中显示」。一次明确的系统打开操作交给 macOS，并让用户留在当前对话。源码和其他可预览文本继续支持侧栏及行号定位。界面应区分打开成功、仅定位到 Finder、用户取消和打开失败。
 
-## 实施顺序
+实施需要变更 Codex，或者由 Codex 向 Orca 提供带有文件路径和来源主机的显式交接。本轮 Orca 分支只记录设计。若范围只允许修改 Orca，可对终端中已经显示的绝对路径或已经提供文件目标的超链接改善菜单；这个范围不能完整解决截图中的纯文字链接。当前可行的替代操作是让 Codex 输出磁盘映像的完整路径，再从 Finder 打开。
 
-1. 用 Codex 终端和聊天回复的本地绝对路径、Markdown 链接、file URI 分别重现。记录入口、偏好、点击后的目标标签以及进入的主进程操作。另用 HTTPS 下载地址对照，避免把下载页识别成磁盘路径。如果两个入口都无法重现 Side Chat，先用用户提供的脱敏链接和入口定位实际分派链路，再确认修复范围。
-2. 在两个入口共用的文件操作层接入桌面主进程的打开决策，沿用已有的所有者解析和路径授权。针对用户明确打开的本地磁盘映像设计独立的系统交接。扩展名只用于界面提示，最终由主进程验证文件种类、主机归属与链接目标。保持其他程序、脚本、压缩包以及插件保存路径的现有检查。
-3. 让调用方区分系统已打开、已在 Finder 定位、用户取消、打开失败；新接口需兼容旧客户端。根据实际结果显示操作名称和反馈。文件列表已有的“打开方式”配置与菜单一并做回归。
-4. 用测试替身记录实际调用的系统操作。在隔离的 macOS 环境用无害的磁盘映像验证系统交接。覆盖大体积 DMG、空格及中文文件名、文件丢失、符号链接、误标扩展名、远程同名路径、下载取消，以及文件夹工作区。源码行号链接、PDF、网页链接和单纯在 Finder 中显示各做一条回归。
+## 实施与验收
 
-验收以点击实际效果为准。本地有效 DMG 由系统接手，聊天继续可用；Finder 定位准确标为“显示”；无法读取或无法打开时用户能看到原因。磁盘映像内软件的启动、复制和安装由用户自行操作。
-
-## 代码定位
-
-聊天点击从 [use-native-chat-file-link-click.ts](../../../src/renderer/src/components/native-chat/links/actions/use-native-chat-file-link-click.ts) 进入 [terminal-file-open-routing.ts](../../../src/renderer/src/components/terminal-pane/links/files/terminal-file-open-routing.ts)。二进制预览的按钮也会调用同一个 [桌面 shell 处理器](../../../src/main/ipc/shell/shell.ts)。主进程的[文件分类](../../../src/main/ipc/shell/launchable-file-type.ts)引用含有 dmg 的[扩展名列表](../../../src/shared/plugins/frames/plugin-save-as-extensions.ts)。
+1. 在隔离的 macOS 测试环境中打开 Codex TUI，用描述性 Markdown 链接指向一个无害的本地测试磁盘映像。以「原回复可继续使用、点击后没有 UTF-8 错误、系统收到正确磁盘映像」作为端到端验收条件。
+2. 在 Codex 的文档打开分派处区分文本预览和本地磁盘映像交接。在读取整份文件之前确认目标类型和所有者，使用平台文件打开接口。只由用户明确的交互发起该操作。文件不存在、失去访问权、路径误标或系统拒绝时，保留原对话并显示原因。镜像内应用的启动和安装留给用户操作。
+3. 远程 Codex / SSH 的路径属于远端。提供可用的下载或路径操作，由用户选择本地落点。其他平台沿用可用能力。保留现有对符号链接、可执行程序和脚本的处理。
+4. 回归样例覆盖中文和空格文件名、大体积 DMG、仓库外的本地下载目录、文件夹工作区、远端同名路径、带行号的源码、网页下载链接。用测试替身断言系统打开、Finder 定位和失败三个不同结果，最后在隔离环境确认磁盘映像确实由系统接手。
