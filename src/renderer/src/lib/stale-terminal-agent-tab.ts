@@ -15,7 +15,7 @@ import { agentTurnEndedUncleanly } from '../../../shared/agent-status/lifecycle/
 import { isHibernationDoneRecord } from '../../../shared/agent-session/lifecycle/resume/hibernation-done-record'
 import { sharedPromiseSettlementWaiters } from '../../../shared/concurrency/promise-settlement-waiters'
 import { getKnownExecutionHostIdForWorktree } from './workspace/ownership/worktree-runtime-owner'
-import { resolveTerminalCloseRoute } from './workspace/ownership/terminal-close-route'
+import { resolveWorktreeOperationRouteForHost } from './workspace/ownership/worktree-operation-route'
 import {
   getForegroundTerminalTabIds,
   getForegroundTerminalTabLastSeenAtById
@@ -39,12 +39,13 @@ import {
 function getTerminalOwner(state: AppState, tab: Tab) {
   const knownHost = getKnownExecutionHostIdForWorktree(state, tab.worktreeId)
   const host = parseExecutionHostId(tab.executionHostId ?? knownHost)
-  const route = resolveTerminalCloseRoute(state, tab.worktreeId, tab.entityId)
+  const route = host && resolveWorktreeOperationRouteForHost(state, tab.worktreeId, host.id)
   // Paired mirrors cannot compare-and-close a sleeping tab on its owner; user closes may replay later.
   return host &&
     host.id === knownHost &&
     host.kind !== 'runtime' &&
-    route?.runtimeEnvironmentId === null
+    route &&
+    !route.runtimeEnvironmentId
     ? host
     : null
 }

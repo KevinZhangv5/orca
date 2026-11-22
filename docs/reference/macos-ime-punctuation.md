@@ -4,7 +4,7 @@
 
 This documents a **fork-local patch**. It is not upstream and upstream has no
 equivalent, so it will keep meeting `git merge origin/main` in
-`src/renderer/src/components/terminal-pane/xterm-bypass-policy.ts`. The code
+`src/renderer/src/components/terminal-pane/input/keyboard/xterm-bypass-policy.ts`. The code
 carries an abbreviated version of this in a block comment; this file holds the
 recorded evidence and the conflict-resolution rules.
 
@@ -124,7 +124,7 @@ helper textarea receives the character, and xterm's own input handler
 `triggerDataEvent`s it. Only the route changes, not the bytes.
 
 The dashboard's terminal preview
-(`dashboard-popout/preview-terminal-key-handler.ts`) shares this policy and was
+(`standalone-terminal/input/preview-terminal-key-handler.ts`) shares this policy and was
 converted from a boolean `kittyKeyboardActive` to the flags number so it takes
 the same fix.
 

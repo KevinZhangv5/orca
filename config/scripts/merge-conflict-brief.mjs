@@ -20,7 +20,7 @@ const VERSION_SPEC = /^v?\d+\.\d+\.\d+/
 // resolver needs the fork's own rules instead of "take one side".
 const FORK_PATCH_GUIDANCE = [
   {
-    path: 'src/renderer/src/components/terminal-pane/xterm-bypass-policy.ts',
+    path: 'src/renderer/src/components/terminal-pane/input/keyboard/xterm-bypass-policy.ts',
     note: '这是本 fork 独有的补丁，上游没有。动手前必须读该文件顶部的注释块和 `docs/reference/macos-ime-punctuation.md` 的冲突解决表，按表里的规则合并，不要整块取上游。'
   },
   {

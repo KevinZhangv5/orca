@@ -54,7 +54,7 @@ describe('workspace session editor drafts', () => {
             language: 'markdown',
             mode: 'edit',
             isDirty: true
-          } as never,
+          },
           {
             id: '/tmp/clean.md',
             filePath: '/tmp/clean.md',
@@ -63,7 +63,7 @@ describe('workspace session editor drafts', () => {
             language: 'markdown',
             mode: 'edit',
             isDirty: false
-          } as never
+          }
         ],
         editorDrafts: {
           '/tmp/dirty.md': '',
@@ -96,7 +96,7 @@ describe('workspace session editor drafts', () => {
             mode: 'edit',
             isDirty: false,
             externalSshTargetId: 'ssh-1'
-          } as never
+          }
         ]
       })
     )
@@ -119,7 +119,7 @@ describe('workspace session editor drafts', () => {
             mode: 'edit',
             isDirty: true,
             lastKnownDiskSignature: 'abc123'
-          } as never,
+          },
           {
             id: '/tmp/clean.md',
             filePath: '/tmp/clean.md',
@@ -129,7 +129,7 @@ describe('workspace session editor drafts', () => {
             mode: 'edit',
             isDirty: false,
             lastKnownDiskSignature: 'def456'
-          } as never
+          }
         ],
         editorDrafts: {
           '/tmp/dirty.md': 'unsaved edits'
@@ -166,7 +166,7 @@ describe('workspace session editor drafts', () => {
             isDirty: true,
             readOnly: true,
             liveTail: true
-          } as never
+          }
         ],
         editorDrafts: {
           '/home/user/.claude/log.jsonl': 'stray draft that must not persist'
@@ -223,7 +223,7 @@ describe('workspace session editor drafts', () => {
             language: 'markdown',
             mode: 'edit',
             isDirty: false
-          } as never
+          }
         ]
       })
     )

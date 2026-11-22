@@ -1888,6 +1888,12 @@
       "keywordProfile": "browser profile",
       "keywordSignIn": "sign in"
     },
+    "fileExplorer": {
+      "sortByCreated": "Date Created",
+      "sortByModified": "Date Modified",
+      "sortByName": "Name (Folders First)",
+      "sortByNameMixed": "Name (Files and Folders Together)"
+    },
     "native-chat": {
       "approval": {
         "allow": "Allow",
@@ -2739,18 +2745,11 @@
           "line_other": "Unsaved edits in {{count}} files will be discarded: {{files}}"
         }
       }
-    },
-    "fileExplorer": {
-      "sortByCreated": "Date Created",
-      "sortByModified": "Date Modified",
-      "sortByName": "Name (Folders First)",
-      "sortByNameMixed": "Name (Files and Folders Together)"
     }
   },
   "dashboard": {
     "sidebar": {
-      "closeActivity": "Turn off activity view",
-      "openActivity": "View activity"
+      "closeActivity": "Turn off activity view"
     }
   },
   "dashboardPopout": {

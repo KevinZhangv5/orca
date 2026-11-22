@@ -16026,9 +16026,6 @@
             "deleteItems_one": "Delete {{count}} item?",
             "permanentlyDeleteItems_one": "Permanently delete {{count}} item?"
           },
-          "useFileExplorerHandlers": {
-            "32cd9fd991": "Cannot open symlink target"
-          },
           "useFileExplorerImport": {
             "importFailedCount_one": "Failed to import {{count}} file.",
             "importFailedCount_other": "Failed to import {{count}} files.",
@@ -19699,7 +19696,11 @@
           "hideOtherClients": "Hide other-client agents"
         },
         "ActivityThreadHoverCard": {
-          "jumpToWorkspace": "Jump to workspace"
+          "jumpToWorkspace": "Jump to workspace",
+          "copyPath": "Copy path",
+          "pathCopied": "Path copied to clipboard",
+          "copyPathFailed": "Failed to copy path",
+          "workspace": "Workspace"
         },
         "ActivityThreadRow": {
           "clearNotification": "Clear notification"

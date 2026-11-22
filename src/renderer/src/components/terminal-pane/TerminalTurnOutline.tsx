@@ -7,7 +7,7 @@ import { useCallback, useState } from 'react'
 import { ListTree } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 
 export type TerminalTurnOutlineEntry = {
@@ -34,6 +34,7 @@ export function TerminalTurnOutline({
   onSelect: (id: string) => void
   onLoadEarlier?: () => void
 }): React.JSX.Element {
+  const t = useTranslate()
   const [open, setOpen] = useState(false)
   const [snapshot, setSnapshot] = useState<TerminalTurnOutlineSnapshot>({
     entries: [],
@@ -48,7 +49,7 @@ export function TerminalTurnOutline({
     [read]
   )
 
-  const label = translate('components.terminalTurnOutline.label', 'Conversation outline')
+  const label = t('components.terminalTurnOutline.label', 'Conversation outline')
 
   return (
     <HoverCard open={open} onOpenChange={handleOpenChange} openDelay={150} closeDelay={100}>
@@ -70,7 +71,7 @@ export function TerminalTurnOutline({
       <HoverCardContent side="bottom" align="end" sideOffset={4} variant="conversation-outline">
         {snapshot.entries.length === 0 && !snapshot.hasMore ? (
           <p className="px-2 py-1.5 text-xs text-muted-foreground">
-            {translate('components.terminalTurnOutline.empty', 'No conversation turns yet')}
+            {t('components.terminalTurnOutline.empty', 'No conversation turns yet')}
           </p>
         ) : (
           <div className="scrollbar-sleek max-h-80 overflow-y-auto">
@@ -86,7 +87,7 @@ export function TerminalTurnOutline({
                   setSnapshot(read())
                 }}
               >
-                {translate('components.terminalTurnOutline.loadEarlier', 'Load earlier turns')}
+                {t('components.terminalTurnOutline.loadEarlier', 'Load earlier turns')}
               </button>
             ) : null}
             {snapshot.entries.map((entry, index) => (

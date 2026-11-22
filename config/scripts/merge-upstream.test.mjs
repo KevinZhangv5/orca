@@ -273,7 +273,7 @@ describe('buildConflictBrief', () => {
       conflicts: [
         {
           code: 'UU',
-          path: 'src/renderer/src/components/terminal-pane/xterm-bypass-policy.ts',
+          path: 'src/renderer/src/components/terminal-pane/input/keyboard/xterm-bypass-policy.ts',
           label: '双方都修改 (both modified)'
         },
         { code: 'UU', path: 'package.json', label: '双方都修改 (both modified)' }

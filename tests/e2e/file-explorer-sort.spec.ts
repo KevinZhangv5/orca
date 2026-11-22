@@ -7,7 +7,8 @@
  * notice. Ordering itself is unit-tested in file-explorer-sort.test.ts.
  */
 
-import { test, expect } from './desktop/electron-fixtures/orca-app'
+import { expect } from '@stablyai/playwright-test'
+import { test } from './desktop/electron-fixtures/orca-app'
 import {
   waitForSessionReady,
   waitForActiveWorktree,

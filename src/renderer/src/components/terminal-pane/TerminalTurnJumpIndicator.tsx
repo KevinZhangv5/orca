@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import type { TerminalTurnJumpIndicator as TerminalTurnJumpIndicatorState } from './use-terminal-turn-jump'
 
 /** Floating "jumped to turn N/M" toast; the hook clears `indicator` after 1.5s (no exit animation needed). */
@@ -8,6 +8,7 @@ export function TerminalTurnJumpIndicator({
 }: {
   indicator: TerminalTurnJumpIndicatorState | null
 }): React.JSX.Element | null {
+  const t = useTranslate()
   if (!indicator) {
     return null
   }
@@ -15,11 +16,11 @@ export function TerminalTurnJumpIndicator({
   const Icon = indicator.direction === 'previous' ? ArrowUp : ArrowDown
   const directionLabel =
     indicator.direction === 'previous'
-      ? translate(
+      ? t(
           'auto.components.terminal.pane.TerminalTurnJumpIndicator.4009efeddd',
           'Jumped to previous prompt'
         )
-      : translate(
+      : t(
           'auto.components.terminal.pane.TerminalTurnJumpIndicator.0b6d4a2548',
           'Jumped to next prompt'
         )

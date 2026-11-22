@@ -88,20 +88,20 @@ const threads: AgentPaneThread[] = source.map(([repo, title, branch, msg, age], 
 const noop = () => {}
 const labels = ['原版', 'A · 单行正文', 'B · 两行引文', 'C · 按需展开']
 const bodyStyles = `
-.review-row[data-mode="1"] .line-clamp-2 {
+[data-activity-review-row][data-mode="1"] .line-clamp-2 {
   -webkit-line-clamp: 1; color: var(--muted-foreground); font-size: 12px;
 }
-.review-row[data-mode="2"] .line-clamp-2 {
+[data-activity-review-row][data-mode="2"] .line-clamp-2 {
   margin: 3px 0; padding-left: 9px; border-left: 2px solid var(--border);
   color: color-mix(in srgb, var(--foreground) 72%, var(--background)); font-size: 12px;
 }
-.review-row[data-mode="3"]:not([data-expanded]) .line-clamp-2 { display: none; }
-.review-row[data-mode="3"][data-expanded] .line-clamp-2 {
+[data-activity-review-row][data-mode="3"]:not([data-expanded]) .line-clamp-2 { display: none; }
+[data-activity-review-row][data-mode="3"][data-expanded] .line-clamp-2 {
   display: block; margin-top: 4px; padding: 6px 9px; border-radius: var(--radius);
   background: var(--muted); font-size: 12px;
 }
-.review-row:not([data-mode="0"]) [role="listitem"] .flex-1.truncate { margin-right: 82px; }
-.review-row[data-mode="3"] [role="listitem"] .flex-1.truncate { margin-right: 146px; }
+[data-activity-review-row]:not([data-mode="0"]) [role="listitem"] .flex-1.truncate { margin-right: 82px; }
+[data-activity-review-row][data-mode="3"] [role="listitem"] .flex-1.truncate { margin-right: 146px; }
 `
 function Review() {
   const [mode, setMode] = useState(1),
@@ -161,7 +161,7 @@ function Review() {
         <ActivityPopoutContent>
           <div className="flex shrink-0 items-center gap-1 border-y px-2 py-1.5">
             <Input
-              className="h-7 text-xs shadow-none"
+              className="h-7"
               placeholder="筛选…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -192,7 +192,8 @@ function Review() {
                       items.map((t) => (
                         <div
                           key={t.paneKey}
-                          className="review-row relative"
+                          data-activity-review-row=""
+                          className="relative"
                           data-mode={mode}
                           data-expanded={expanded === t.paneKey || undefined}
                         >
@@ -213,8 +214,7 @@ function Review() {
                               {mode === 3 && (
                                 <Button
                                   variant="ghost"
-                                  size="xs"
-                                  className="h-4 gap-1 px-1 text-2xs text-muted-foreground"
+                                  size="inline"
                                   aria-expanded={expanded === t.paneKey}
                                   onClick={() =>
                                     setExpanded(expanded === t.paneKey ? '' : t.paneKey)
@@ -226,8 +226,7 @@ function Review() {
                               )}
                               <Button
                                 variant="ghost"
-                                size="xs"
-                                className="h-4 gap-1 px-1 text-2xs text-muted-foreground"
+                                size="inline"
                                 aria-label={`快速回复 ${t.paneTitle}`}
                                 onClick={() => setTarget(t)}
                               >

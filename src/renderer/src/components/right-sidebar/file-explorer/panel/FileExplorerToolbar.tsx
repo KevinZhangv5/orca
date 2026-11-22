@@ -14,7 +14,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { WorktreeOpenInMenuItems } from '@/components/sidebar/workspace-actions/open/WorktreeOpenInMenu'
-import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import {
@@ -66,16 +65,6 @@ const SORT_KEY_LABELS: readonly {
   { key: 'modified', token: 'components.fileExplorer.sortByModified', fallback: 'Date Modified' },
   { key: 'created', token: 'components.fileExplorer.sortByCreated', fallback: 'Date Created' }
 ]
-function formatOpenInAppLabel(appName: string): string {
-  return translate(
-    'auto.components.right.sidebar.FileExplorerToolbar.openInApp',
-    'Open in {{app}}',
-    {
-      app: appName
-    }
-  )
-}
-
 export function FileExplorerToolbar({
   repoName,
   worktreePath,
@@ -99,8 +88,8 @@ export function FileExplorerToolbar({
   const t = useTranslate()
   const isAscending = sort.direction === 'asc'
   const directionLabel = isAscending
-    ? translate('components.fileExplorer.sortAscending', 'Ascending')
-    : translate('components.fileExplorer.sortDescending', 'Descending')
+    ? t('components.fileExplorer.sortAscending', 'Ascending')
+    : t('components.fileExplorer.sortDescending', 'Descending')
   return (
     <div className="flex h-8 min-h-8 items-center gap-2 border-b border-border px-2">
       <span
@@ -216,9 +205,7 @@ export function FileExplorerToolbar({
             </DropdownMenuCheckboxItem>
           ) : null}
           <DropdownMenuSeparator />
-          <DropdownMenuLabel>
-            {translate('components.fileExplorer.sortBy', 'Sort By')}
-          </DropdownMenuLabel>
+          <DropdownMenuLabel>{t('components.fileExplorer.sortBy', 'Sort By')}</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={sort.key}
             onValueChange={(value) => {
@@ -229,7 +216,7 @@ export function FileExplorerToolbar({
           >
             {SORT_KEY_LABELS.map(({ key, token, fallback }) => (
               <DropdownMenuRadioItem key={key} value={key}>
-                {translate(token, fallback)}
+                {t(token, fallback)}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
@@ -255,7 +242,11 @@ export function FileExplorerToolbar({
             runtimeEnvironmentId={runtimeEnvironmentId}
             ownerUnresolved={ownerUnresolved}
             workspace={workspaceId ? { workspaceId } : null}
-            formatLabel={formatOpenInAppLabel}
+            formatLabel={(appName) =>
+              t('auto.components.right.sidebar.FileExplorerToolbar.openInApp', 'Open in {{app}}', {
+                app: appName
+              })
+            }
           />
         </DropdownMenuContent>
       </DropdownMenu>

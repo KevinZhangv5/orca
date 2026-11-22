@@ -14407,9 +14407,6 @@
             "recycleBinFailed": "無法將「{{name}}」移至資源回收筒。",
             "trashFailed": "無法將「{{name}}」移至垃圾桶。"
           },
-          "useFileExplorerHandlers": {
-            "32cd9fd991": "無法開啟符號連結目標"
-          },
           "useFileExplorerImport": {
             "importFailedCount_other": "無法匯入 {{count}} 個檔案。",
             "importSkippedCount_other": "已略過 {{count}} 個檔案。",

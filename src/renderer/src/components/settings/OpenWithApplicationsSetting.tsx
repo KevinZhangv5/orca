@@ -8,7 +8,7 @@ import {
 } from '../../../../shared/open-with-applications'
 import { Button } from '../ui/button'
 import { OpenInApplicationIcon } from '@/lib/files/os-open/open-in-app-catalog'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 
 type OpenWithApplicationsSettingProps = {
   applications: OpenWithApplication[] | undefined
@@ -32,12 +32,13 @@ export function OpenWithApplicationsSetting({
   defaults,
   updateSettings
 }: OpenWithApplicationsSettingProps): React.JSX.Element {
+  const t = useTranslate()
   const rows = applications ?? []
 
   if (rows.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
-        {translate(
+        {t(
           'components.settings.openWithApplications.empty',
           'Apps you pick from the file explorer’s Open With menu show up here.'
         )}
@@ -59,11 +60,9 @@ export function OpenWithApplicationsSetting({
               <div className="truncate text-xs">{application.label}</div>
               {fileTypes.length > 0 ? (
                 <div className="truncate text-[11px] text-muted-foreground">
-                  {translate(
-                    'components.settings.openWithApplications.pinned',
-                    'Default for {{types}}',
-                    { types: fileTypes.join(', ') }
-                  )}
+                  {t('components.settings.openWithApplications.pinned', 'Default for {{types}}', {
+                    types: fileTypes.join(', ')
+                  })}
                 </div>
               ) : null}
             </div>
@@ -71,11 +70,9 @@ export function OpenWithApplicationsSetting({
               variant="ghost"
               size="icon"
               className="size-6 shrink-0"
-              aria-label={translate(
-                'components.settings.openWithApplications.remove',
-                'Remove {{app}}',
-                { app: application.label }
-              )}
+              aria-label={t('components.settings.openWithApplications.remove', 'Remove {{app}}', {
+                app: application.label
+              })}
               onClick={() => {
                 // Why: normalize together so rules pointing at the removed app
                 // drop out instead of lingering as dead ids.

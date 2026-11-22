@@ -13937,9 +13937,6 @@
             "recycleBinFailed": "'{{name}}'을(를) 휴지통으로 이동하지 못했습니다.",
             "trashFailed": "'{{name}}'을(를) 휴지통으로 이동하지 못했습니다."
           },
-          "useFileExplorerHandlers": {
-            "32cd9fd991": "심볼릭 링크 대상을 열 수 없습니다"
-          },
           "useFileExplorerImport": {
             "importFailedCount_other": "파일 {{count}}개를 가져오지 못했습니다.",
             "importSkippedCount_other": "파일 {{count}}개를 건너뛰었습니다.",

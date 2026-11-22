@@ -15,7 +15,7 @@ import { useAppStore } from '@/store'
 import { useShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import { OpenInApplicationIcon } from '@/lib/files/os-open/open-in-app-catalog'
 import { NO_OPEN_IN_APPLICATIONS } from '@/lib/files/os-open/open-in-application-selection'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { getOpenWithFileTypeKey } from '../../../../shared/open-with-applications'
 import type { OpenWithApplication } from '../../../../shared/ui-chrome/ui-chrome-types'
 import { openFileExplorerPathWithSystemDefault } from './file-explorer-system-open'
@@ -48,6 +48,7 @@ export function FileExplorerOpenWithMenu({
   connectionId: string | null
   owner?: LocalPathOpenOwner
 }): React.JSX.Element {
+  const t = useTranslate()
   const entries = useOpenWithEntries()
   const openWithDefaults = useAppStore((s) => s.settings?.openWithDefaults)
   const systemDefaultShortcut = useShortcutLabel('fileExplorer.openWithSystemDefault')
@@ -58,15 +59,12 @@ export function FileExplorerOpenWithMenu({
     <ContextMenuSub>
       <ContextMenuSubTrigger>
         <FolderOpen />
-        {translate('components.right.sidebar.fileExplorerOpenWith.trigger', 'Open With')}
+        {t('components.right.sidebar.fileExplorerOpenWith.trigger', 'Open With')}
       </ContextMenuSubTrigger>
       <ContextMenuSubContent className="w-60">
         <ContextMenuItem onSelect={() => void openFileExplorerPathWithSystemDefault(path, owner)}>
           <AppWindow />
-          {translate(
-            'components.right.sidebar.fileExplorerOpenWith.systemDefault',
-            'System Default App'
-          )}
+          {t('components.right.sidebar.fileExplorerOpenWith.systemDefault', 'System Default App')}
           {systemDefaultShortcut !== 'Unassigned' ? (
             <ContextMenuShortcut>{systemDefaultShortcut}</ContextMenuShortcut>
           ) : null}
@@ -93,12 +91,12 @@ export function FileExplorerOpenWithMenu({
           }}
         >
           <ExternalLink />
-          {translate('components.right.sidebar.fileExplorerOpenWith.choose', 'Choose App…')}
+          {t('components.right.sidebar.fileExplorerOpenWith.choose', 'Choose App…')}
         </ContextMenuItem>
         {fileTypeKey && entries.length > 0 ? (
           <ContextMenuSub>
             <ContextMenuSubTrigger>
-              {translate(
+              {t(
                 'components.right.sidebar.fileExplorerOpenWith.setDefault',
                 'Always Open {{type}} With',
                 { type: fileTypeKey }
@@ -115,7 +113,7 @@ export function FileExplorerOpenWithMenu({
                     }
                   }}
                 >
-                  {translate(
+                  {t(
                     'components.right.sidebar.fileExplorerOpenWith.systemDefault',
                     'System Default App'
                   )}

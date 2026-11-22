@@ -14737,9 +14737,6 @@
             "recycleBinFailed": "「{{name}}」をごみ箱に移動できませんでした。",
             "trashFailed": "「{{name}}」をごみ箱に移動できませんでした。"
           },
-          "useFileExplorerHandlers": {
-            "32cd9fd991": "シンボリックリンクターゲットを開けません"
-          },
           "useFileExplorerImport": {
             "importFailedCount_other": "{{count}} 個のファイルのインポートに失敗しました。",
             "importSkippedCount_other": "{{count}} 個のファイルをスキップしました。",

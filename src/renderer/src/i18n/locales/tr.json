@@ -14750,9 +14750,6 @@
             "recycleBinFailed": "'{{name}}' geri dönüşüm kutusuna taşınamadı.",
             "trashFailed": "'{{name}}' çöp kutusuna taşınamadı."
           },
-          "useFileExplorerHandlers": {
-            "32cd9fd991": "Sembolik bağlantı hedefi açılamıyor"
-          },
           "useFileExplorerImport": {
             "importFailedCount_other": "{{count}} dosya içe aktarılamadı.",
             "importFailedCount_one": "{{count}} dosya içe aktarılamadı.",

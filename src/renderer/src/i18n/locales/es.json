@@ -14291,9 +14291,6 @@
             "recycleBinFailed": "No se pudo mover '{{name}}' a la Papelera de reciclaje.",
             "trashFailed": "No se pudo mover '{{name}}' a la Papelera."
           },
-          "useFileExplorerHandlers": {
-            "32cd9fd991": "No se puede abrir el destino del enlace simbólico"
-          },
           "useFileExplorerImport": {
             "importFailedCount_one": "No se pudo importar {{count}} archivo.",
             "importFailedCount_other": "No se pudieron importar {{count}} archivos.",

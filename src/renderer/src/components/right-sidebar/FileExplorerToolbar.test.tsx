@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/i18n/use-translate', () => ({
-  useTranslate: () => (_token: string, fallback: string) => fallback
-}))
+vi.mock('@/i18n/use-translate', async () => {
+  const { translate } = await import('@/i18n/i18n')
+  return { useTranslate: () => translate }
+})
 import { Ellipsis, ListCollapse, Loader2, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu'

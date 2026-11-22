@@ -6,7 +6,7 @@ import {
   type ResolveAuthorizedPathOptions
 } from '../../ipc/filesystem/access/filesystem-auth'
 import {
-  isDescendantOrEqual,
+  isDescendantOrEqualExact,
   isENOENT
 } from '../../filesystem/local-file-io/filesystem-path-containment'
 import { nativeChatScratchRootFor } from '../../native-chat/conversation-files/native-chat-scratch-folder'
@@ -30,7 +30,8 @@ export function resolveRuntimeAuthorizedPath(
   const { workspaceLinkRoot } = options
   return resolveAuthorizedPath(targetPath, store, {
     ...options,
-    ...(workspaceLinkRoot !== undefined && isDescendantOrEqual(resolve(targetPath), scratchRoot)
+    ...(workspaceLinkRoot !== undefined &&
+    isDescendantOrEqualExact(resolve(targetPath).normalize('NFC'), scratchRoot.normalize('NFC'))
       ? { workspaceLinkRoot: undefined }
       : {}),
     extraRoots: [scratchRoot, ...floating.extraRoots],

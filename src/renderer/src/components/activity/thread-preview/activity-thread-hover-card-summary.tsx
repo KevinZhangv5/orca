@@ -107,7 +107,7 @@ export function ActivityThreadHoverCardSummary({
     [executionHostId, onJumpToWorkspace, thread.paneKey, worktree.id]
   )
 
-  const handleCopyPath = useCallback(async () => {
+  const handleCopyPath = async (): Promise<void> => {
     if (!worktree.path) {
       return
     }
@@ -126,7 +126,7 @@ export function ActivityThreadHoverCardSummary({
         t('auto.components.activity.ActivityThreadHoverCard.copyPathFailed', 'Failed to copy path')
       )
     }
-  }, [repo?.connectionId, t, worktree])
+  }
 
   return (
     <div className="space-y-1.5">

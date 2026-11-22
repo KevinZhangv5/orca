@@ -85,23 +85,16 @@ beforeEach(() => {
   mocks.writeClipboardText.mockReset()
   mocks.state.keybindings = {}
   mocks.state.settings = { activeRuntimeEnvironmentId: null }
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture replaces only the browser API members exercised by this test.
-  ;(
-    globalThis as unknown as {
-      window: {
-        api: {
-          shell: { openFilePath: typeof mocks.openFilePath }
-          ui: { writeClipboardText: typeof mocks.writeClipboardText }
-        }
-      }
-    }
-  ).window.api = {
+  vi.stubGlobal('api', {
     shell: { openFilePath: mocks.openFilePath },
     ui: { writeClipboardText: mocks.writeClipboardText }
-  }
+  })
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 describe('open-with-default-app explorer shortcut', () => {
   it('opens the focused row with the OS default app on Mod+O', () => {

@@ -89,24 +89,15 @@ beforeEach(() => {
   mocks.openInFileManager.mockReset().mockResolvedValue({ ok: true })
   mocks.state.settings = { activeRuntimeEnvironmentId: null }
   mocks.state.repos = [{ id: 'repo-1', connectionId: null }]
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture replaces only the browser API members exercised by this test.
-  ;(
-    globalThis as unknown as {
-      window: {
-        api: {
-          shell: {
-            openFilePath: typeof mocks.openFilePath
-            openInFileManager: typeof mocks.openInFileManager
-          }
-        }
-      }
-    }
-  ).window.api = {
+  vi.stubGlobal('api', {
     shell: { openFilePath: mocks.openFilePath, openInFileManager: mocks.openInFileManager }
-  }
+  })
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 describe('file explorer open-with-default-app menu item', () => {
   it('launches the OS file association and leaves reveal untouched', async () => {

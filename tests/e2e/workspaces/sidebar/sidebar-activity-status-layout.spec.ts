@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises'
-import type { Locator, Page } from '@stablyai/playwright-test'
-import { expect, test } from '../../desktop/electron-fixtures/orca-app'
+import { expect, type Locator, type Page } from '@stablyai/playwright-test'
+import { test } from '../../desktop/electron-fixtures/orca-app'
 import { addRepoWithWorkspaces } from '../repository-fixtures/repo-with-workspaces'
 import {
   ensureTerminalVisible,
@@ -56,11 +56,10 @@ async function seedActivity(
       if (!tab) {
         throw new Error('The seeded workspace needs a terminal tab')
       }
-      store.setState({
-        agentStatusByPaneKey: {},
-        retainedAgentsByPaneKey: {},
-        acknowledgedAgentsByPaneKey: {}
-      })
+      for (const paneKey of store.getState().agentStatusByPaneKey.keys()) {
+        store.getState().removeAgentStatus(paneKey)
+      }
+      store.setState({ acknowledgedAgentsByPaneKey: {} })
       if (state === 'idle') {
         return
       }

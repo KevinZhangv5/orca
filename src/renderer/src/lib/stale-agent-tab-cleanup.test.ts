@@ -60,6 +60,10 @@ vi.mock('@/runtime/rpc/calls/runtime-rpc-call', async (load) => ({
   callRuntimeRpc: mocks.rpc
 }))
 
+const { closeTerminalTab: closeActualTerminalTab } = await vi.importActual<typeof terminalActions>(
+  '@/components/terminal/tab-lifecycle/terminal-tab-actions'
+)
+
 const WORKTREE = 'repo::/workspace'
 const NOW = Date.UTC(2026, 10, 18)
 const OLD = NOW - DEFAULT_STALE_AGENT_TAB_CLOSE_DAYS * DAY_MS
@@ -509,15 +513,13 @@ describe('stale terminal Agent tabs', () => {
 
   it('runs the real single-tab close lifecycle without killing PTYs again or removing adjacent tabs', async () => {
     installTerminal()
-    const { closeTerminalTab } = await vi.importActual<typeof terminalActions>(
-      '@/components/terminal/tab-lifecycle/terminal-tab-actions'
-    )
+
     const ptyKill = vi.fn()
     const commit = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('window', {
       api: { pty: { kill: ptyKill }, session: { closeTerminalSurface: commit } }
     })
-    mocks.closeTerminal.mockImplementation(closeTerminalTab)
+    mocks.closeTerminal.mockImplementation(closeActualTerminalTab)
     useAppStore.setState({
       closeUnifiedTab: useAppStore.getInitialState().closeUnifiedTab
     })

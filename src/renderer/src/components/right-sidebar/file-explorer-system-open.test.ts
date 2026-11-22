@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   isFileExplorerLocalOpenBlocked,
   openFileExplorerPathWithSystemDefault,
@@ -39,12 +39,7 @@ function stateWith(
 
 function stubOpenFilePath(opened: boolean): ReturnType<typeof vi.fn> {
   const openFilePath = vi.fn().mockResolvedValue(opened)
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture replaces only the browser API members exercised by this test.
-  ;(
-    globalThis as unknown as {
-      window: { api: { shell: { openFilePath: typeof openFilePath } } }
-    }
-  ).window = { api: { shell: { openFilePath } } }
+  vi.stubGlobal('window', { api: { shell: { openFilePath } } })
   return openFilePath
 }
 
@@ -52,6 +47,8 @@ beforeEach(() => {
   getStateMock.mockReset()
   toastErrorMock.mockReset()
 })
+
+afterEach(() => vi.unstubAllGlobals())
 
 describe('resolveActiveWorkspaceConnectionId', () => {
   it('returns the SSH connection that owns the active workspace', () => {

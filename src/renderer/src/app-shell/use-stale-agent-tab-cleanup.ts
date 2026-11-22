@@ -6,6 +6,7 @@ import {
   getWindowParkVisible,
   subscribeWindowParkVisibility
 } from '@/lib/window-activity/window-park-visibility'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { closeStaleStructuredAgentTab } from '@/lib/stale-structured-agent-tab'
 import { closeStaleTerminalAgentTab } from '@/lib/stale-terminal-agent-tab'
 import type { AgentHibernationConfirmationState } from '@/lib/agent-session/hibernation/agent-hibernation-confirmation'
@@ -74,13 +75,15 @@ export function useStaleAgentTabCleanup(ready: boolean): void {
         check()
       }
     }
-    const interval = setInterval(check, SCAN_INTERVAL_MS)
+    const stopInterval = installWindowVisibilityInterval({
+      run: checkWhenVisible,
+      intervalMs: SCAN_INTERVAL_MS
+    })
     const unsubscribe = subscribeWindowParkVisibility(checkWhenVisible)
     const unsubscribeResume = window.api?.ui?.onSystemResumed?.(checkWhenVisible)
-    check()
     return () => {
       controller.abort()
-      clearInterval(interval)
+      stopInterval()
       unsubscribe()
       unsubscribeResume?.()
     }

@@ -70,10 +70,11 @@ export function requireRuntimeFileProvider(
 ): LocalFilesystemProvider {
   return requireLocalRuntimeFileRoute(target).createProvider({
     requireStore: () => host.requireStore(),
-    resolveAuthorizedPath: workspaceLinkRoot
-      ? (path, store, options) =>
-          resolveRuntimeAuthorizedPath(path, store, { ...options, workspaceLinkRoot })
-      : resolveRuntimeAuthorizedPath
+    resolveAuthorizedPath: (path, store, options) =>
+      resolveRuntimeAuthorizedPath(path, store, {
+        ...options,
+        ...(workspaceLinkRoot ? { workspaceLinkRoot } : {})
+      })
   })
 }
 

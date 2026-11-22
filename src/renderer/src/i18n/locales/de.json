@@ -14601,9 +14601,6 @@
             "recycleBinFailed": "„{{name}}“ konnte nicht in den Papierkorb verschoben werden.",
             "trashFailed": "„{{name}}“ konnte nicht in den Papierkorb verschoben werden."
           },
-          "useFileExplorerHandlers": {
-            "32cd9fd991": "Ziel des symbolischen Links kann nicht geöffnet werden"
-          },
           "useFileExplorerImport": {
             "importFailedCount_one": "Import von {{count}} Datei fehlgeschlagen.",
             "importFailedCount_other": "Import von {{count}} Dateien fehlgeschlagen.",

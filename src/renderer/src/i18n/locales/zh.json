@@ -15058,9 +15058,6 @@
             "recycleBinFailed": "无法将“{{name}}”移到回收站",
             "trashFailed": "无法将“{{name}}”移到废纸篓"
           },
-          "useFileExplorerHandlers": {
-            "32cd9fd991": "无法打开符号链接目标"
-          },
           "useFileExplorerImport": {
             "importFailedCount_other": "无法导入 {{count}} 个文件",
             "importSkippedCount_other": "已跳过 {{count}} 个文件",

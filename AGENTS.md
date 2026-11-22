@@ -87,7 +87,7 @@ Upstream cuts each release tag from a different point on `main`, so consecutive 
 
 ## macOS CJK Input Methods (fork-local patch)
 
-`shouldBypassXtermForMacNativeText` in `src/renderer/src/components/terminal-pane/xterm-bypass-policy.ts` carries a patch this fork maintains and upstream does not have, so it will keep meeting `git merge origin/main`. Upstream's IME regression corpus is Apple's own input methods only; with a third-party IME (Sogou) xterm claims every unmodified ASCII-punctuation keydown before macOS can hand it to the input method, and 、，。？ all reach the PTY as their Latin key. Read the block comment at the top of that file and [`docs/reference/macos-ime-punctuation.md`](./docs/reference/macos-ime-punctuation.md) — including the conflict-resolution table — before changing or merging that function.
+`shouldBypassXtermForMacNativeText` in `src/renderer/src/components/terminal-pane/input/keyboard/xterm-bypass-policy.ts` carries a patch this fork maintains and upstream does not have, so it will keep meeting `git merge origin/main`. Upstream's IME regression corpus is Apple's own input methods only; with a third-party IME (Sogou) xterm claims every unmodified ASCII-punctuation keydown before macOS can hand it to the input method, and 、，。？ all reach the PTY as their Latin key. Read the block comment at the top of that file and [`docs/reference/macos-ime-punctuation.md`](./docs/reference/macos-ime-punctuation.md) — including the conflict-resolution table — before changing or merging that function.
 
 ## Workspace symlinks (fork-local patch)
 

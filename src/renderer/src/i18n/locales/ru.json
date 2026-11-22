@@ -15014,9 +15014,6 @@
             "permanentlyDeleteItems_few": "Безвозвратно удалить {{count}} элемента?",
             "permanentlyDeleteItems_many": "Безвозвратно удалить {{count}} элементов?"
           },
-          "useFileExplorerHandlers": {
-            "32cd9fd991": "Не удалось открыть цель символической ссылки"
-          },
           "useFileExplorerImport": {
             "importFailedCount_one": "Не удалось импортировать {{count}} файл.",
             "importFailedCount_few": "Не удалось импортировать {{count}} файла.",

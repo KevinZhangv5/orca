@@ -78,7 +78,7 @@ export async function resolveAuthorizedPath(
     workspaceLinkRoot !== undefined &&
     (typeof workspaceLinkRoot !== 'string' ||
       !isAbsolute(workspaceLinkRoot) ||
-      !isDescendantOrEqual(resolvedTarget, resolve(workspaceLinkRoot)))
+      !isDescendantOrEqualExact(resolvedTarget, resolve(workspaceLinkRoot)))
   ) {
     throw new Error(PATH_ACCESS_DENIED_MESSAGE)
   }

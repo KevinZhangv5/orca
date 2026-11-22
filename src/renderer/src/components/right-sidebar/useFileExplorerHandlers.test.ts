@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { error: toastError } }))
 import { useAppStore } from '@/store'
+import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
 import type { TreeNode } from './file-explorer/tree/file-explorer-types'
 import { activateFileExplorerNode } from './file-explorer/mutations/useFileExplorerHandlers'
 
@@ -133,7 +134,7 @@ describe('activateFileExplorerNode', () => {
       const openFile = vi.fn()
       useAppStore.setState({
         worktreesByRepo: {
-          'repo-1': [{ id: 'wt-1', repoId: 'repo-1', path: '/repo', hostId: 'local' } as never]
+          'repo-1': [makeWorktree({ id: 'wt-1', repoId: 'repo-1', path: '/repo', hostId: 'local' })]
         }
       })
 
@@ -167,12 +168,12 @@ describe('activateFileExplorerNode', () => {
     useAppStore.setState({
       worktreesByRepo: {
         'repo-1': [
-          {
+          makeWorktree({
             id: 'wt-1',
             repoId: 'repo-1',
             path: '/repo',
             hostId: 'runtime:runtime-env-1'
-          } as never
+          })
         ]
       }
     })
@@ -217,7 +218,7 @@ describe('activateFileExplorerNode', () => {
       const openFile = vi.fn()
       useAppStore.setState({
         worktreesByRepo: {
-          'repo-1': [{ id: 'wt-1', repoId: 'repo-1', path: '/repo', hostId: 'local' } as never]
+          'repo-1': [makeWorktree({ id: 'wt-1', repoId: 'repo-1', path: '/repo', hostId: 'local' })]
         }
       })
 
