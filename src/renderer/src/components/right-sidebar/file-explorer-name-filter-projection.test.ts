@@ -4,8 +4,8 @@ import {
   getFileExplorerNameFilterIgnoredQueryRelativePaths,
   getNameFilterCollapsedPathsAfterExpand,
   getNextNameFilterCollapsedPaths
-} from './file-explorer-name-filter-projection'
-import { buildIgnoredSet } from './status-display'
+} from './file-explorer/tree/file-explorer-name-filter-projection'
+import { buildIgnoredSet } from '../../../../shared/git/status/git-path-decoration'
 
 describe('getNextNameFilterCollapsedPaths', () => {
   it('collapses expanded filtered folders and expands collapsed filtered folders', () => {

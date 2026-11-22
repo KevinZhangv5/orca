@@ -5,21 +5,15 @@ import '@testing-library/jest-dom/vitest'
 
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterAll, beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Terminal } from '@xterm/xterm'
 import type * as I18nModule from '@/i18n/i18n'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
-import type { NativeChatMessage } from '../../../../shared/native-chat-types'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import type { NativeChatMessage } from '../../../../shared/native-chat/native-chat-types'
 import { PaneTurnOutline } from './PaneTurnOutline'
 import { NativeChatMessageList } from '../native-chat/NativeChatMessageList'
-import { installNativeChatMessageListTestViewport } from '../native-chat/native-chat-message-list-test-viewport'
 import { TooltipProvider } from '@/components/ui/tooltip'
-let restoreViewport = () => {}
-beforeAll(() => {
-  restoreViewport = installNativeChatMessageListTestViewport()
-})
-afterAll(() => restoreViewport())
-import type { NativeChatLiveSession } from '../native-chat/use-native-chat-live-session'
+import type { NativeChatLiveSession } from '../native-chat/session/terminal/read/native-chat-live-session-contract'
 
 vi.mock('@/i18n/i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof I18nModule>()),

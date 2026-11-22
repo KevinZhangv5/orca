@@ -5,11 +5,14 @@ import {
   diffPersistedUIWriteFields,
   persistedUIWriteFieldsToWireUpdate,
   type PersistedUIWriteBaseline
-} from './persisted-ui-write-baseline'
+} from './ui/persisted-ui-write-baseline'
 
 function makeBaseline(overrides: Partial<PersistedUIWriteBaseline> = {}): PersistedUIWriteBaseline {
   return {
     sidebarWidth: 280,
+    activityBarPosition: 'side',
+    gitGraphFiltersByWorktree: {},
+    notificationsMutedByWorktree: {},
     sidebarOpen: true,
     rightSidebarOpen: true,
     rightSidebarTab: 'explorer',

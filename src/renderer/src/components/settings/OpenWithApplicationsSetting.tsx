@@ -1,13 +1,13 @@
 import type React from 'react'
 import { Trash2 } from 'lucide-react'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
-import type { OpenWithApplication } from '../../../../shared/ui-chrome-types'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import type { OpenWithApplication } from '../../../../shared/ui-chrome/ui-chrome-types'
 import {
   normalizeOpenWithSettings,
   removeOpenWithApplication
 } from '../../../../shared/open-with-applications'
 import { Button } from '../ui/button'
-import { OpenInApplicationIcon } from '@/lib/open-in-app-catalog'
+import { OpenInApplicationIcon } from '@/lib/files/os-open/open-in-app-catalog'
 import { translate } from '@/i18n/i18n'
 
 type OpenWithApplicationsSettingProps = {

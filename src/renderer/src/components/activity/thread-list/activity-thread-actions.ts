@@ -1,0 +1,167 @@
+import { activateTabAndFocusPane } from '@/lib/workspace/tabs/activate-tab-and-focus-pane'
+import { revealFloatingWorkspacePanel } from '@/components/floating-terminal/workspace/floating-workspace-panel-reveal'
+import { activateStructuredAgentSessionTab } from '@/lib/agent-session/structured-agent-session-tab-activation'
+import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
+import { jumpToWorktreeFromSidebar } from '@/lib/workspace/activation/worktree-jump-navigation'
+import { useAppStore } from '@/store/index'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
+import {
+  getSettingsFocusedExecutionHostId,
+  getWorktreeExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID,
+  toRuntimeExecutionHostId,
+  type ExecutionHostId
+} from '../../../../../shared/execution-host/execution-host'
+import { findKnownWorktreeById } from '@/store/slices/worktrees/listing/detected-worktree-meta'
+import type { AppState } from '@/store/types'
+import type { AgentPaneThread } from '../threads/activity-thread-types'
+import { resolveActivityThreadTerminalTarget } from '../activity-thread-terminal-target'
+
+export function getActivityThreadExecutionHostId(
+  thread: AgentPaneThread,
+  defaultHostId: ExecutionHostId = LOCAL_EXECUTION_HOST_ID
+): ExecutionHostId {
+  const owner = thread.worktree.runtimeOwnerEnvironmentId?.trim()
+  return getWorktreeExecutionHostId(
+    thread.worktree,
+    thread.repo ?? undefined,
+    owner ? toRuntimeExecutionHostId(owner) : defaultHostId
+  )
+}
+
+type ActivityThreadWorkspaceCatalog = Pick<
+  AppState,
+  'worktreesByRepo' | 'detectedWorktreesByRepo' | 'folderWorkspaces' | 'floatingWorkspacePath'
+> & { defaultHostId: ExecutionHostId }
+
+function readActivityThreadWorkspaceCatalog(): ActivityThreadWorkspaceCatalog {
+  const state = useAppStore.getState()
+  return { ...state, defaultHostId: getSettingsFocusedExecutionHostId(state.settings) }
+}
+
+export function hasActivityThreadWorkspace(
+  thread: AgentPaneThread,
+  catalog: ActivityThreadWorkspaceCatalog = readActivityThreadWorkspaceCatalog()
+): boolean {
+  return Boolean(
+    findKnownWorktreeById(
+      catalog,
+      thread.worktree.id,
+      getActivityThreadExecutionHostId(thread, catalog.defaultHostId)
+    )
+  )
+}
+
+export function createActivityThreadActions({
+  getMarkAllReadThreads,
+  acknowledgeAgents,
+  unacknowledgeAgents,
+  setSelectedPaneKey
+}: {
+  /** Read current badge-coherent threads through a stable handler; Mark all read ignores search/scope so the badge reaches zero. */
+  getMarkAllReadThreads: () => AgentPaneThread[]
+  acknowledgeAgents: (paneKeys: string[], reads?: undefined, intent?: 'explicit') => void
+  unacknowledgeAgents: (paneKeys: string[]) => void
+  setSelectedPaneKey?: (paneKey: string | null) => void
+}): {
+  markThreadRead: (thread: AgentPaneThread) => void
+  markThreadUnread: (thread: AgentPaneThread) => void
+  markThreadsRead: (threads: readonly AgentPaneThread[]) => void
+  markThreadsUnread: (threads: readonly AgentPaneThread[]) => void
+  selectThread: (thread: AgentPaneThread) => boolean
+  jumpToWorkspace: (thread: AgentPaneThread) => void
+  markAllThreadsRead: () => void
+} {
+  const markThreadsRead = (threads: readonly AgentPaneThread[]): void => {
+    acknowledgeAgents(
+      threads.map((thread) => thread.paneKey),
+      undefined,
+      'explicit'
+    )
+  }
+
+  const markThreadsUnread = (threads: readonly AgentPaneThread[]): void => {
+    unacknowledgeAgents(threads.map((thread) => thread.paneKey))
+  }
+
+  const markThreadRead = (thread: AgentPaneThread): void => markThreadsRead([thread])
+
+  const markThreadUnread = (thread: AgentPaneThread): void => markThreadsUnread([thread])
+
+  const activateThreadTarget = (thread: AgentPaneThread): boolean => {
+    const isFloatingTerminal = thread.worktree.id === FLOATING_TERMINAL_WORKTREE_ID
+    const executionHostId = getActivityThreadExecutionHostId(thread)
+    // Activate before probing residency: cold SSH tabs are revived/seeded here; probing first made remote row clicks no-ops (#16731).
+    if (
+      !isFloatingTerminal &&
+      activateAndRevealWorkspace(thread.worktree.id, {
+        executionHostId,
+        revealInSidebar: false,
+        clearSidebarFilters: false
+      }) === false
+    ) {
+      return false
+    }
+    if (
+      activateStructuredAgentSessionTab({ worktreeId: thread.worktree.id, tabId: thread.tab.id })
+    ) {
+      if (isFloatingTerminal) {
+        revealFloatingWorkspacePanel(useAppStore.getState())
+      }
+      return true
+    }
+    // Read post-activation: the tab this thread points at may have only just been revived.
+    const activated = useAppStore.getState()
+    const target = resolveActivityThreadTerminalTarget(activated, thread, true)
+    if (!target) {
+      // Retained threads can outlive their pane while the tab or workspace survives.
+      return false
+    }
+    // Floating tabs have no catalog workspace; reveal their panel without changing the main workspace.
+    if (isFloatingTerminal) {
+      revealFloatingWorkspacePanel(activated)
+    }
+    activated.setActiveTabType('terminal', thread.worktree.id)
+    activateTabAndFocusPane(target.tab.id, target.leafId, {
+      flashFocusedPane: true,
+      scrollToBottomIfOutputSinceLastView: true
+    })
+    return true
+  }
+
+  const selectThread = (thread: AgentPaneThread): boolean => {
+    setSelectedPaneKey?.(thread.paneKey)
+    return activateThreadTarget(thread)
+  }
+
+  const jumpToWorkspace = (thread: AgentPaneThread): void => {
+    const catalog = readActivityThreadWorkspaceCatalog()
+    if (!hasActivityThreadWorkspace(thread, catalog)) {
+      return
+    }
+    markThreadRead(thread)
+    jumpToWorktreeFromSidebar(thread.worktree.id, {
+      executionHostId: getActivityThreadExecutionHostId(thread, catalog.defaultHostId)
+    })
+  }
+
+  const markAllThreadsRead = (): void => {
+    const unreadKeys = getMarkAllReadThreads()
+      .filter((t) => t.unread)
+      .map((t) => t.paneKey)
+    if (unreadKeys.length === 0) {
+      return
+    }
+    acknowledgeAgents(unreadKeys, undefined, 'explicit')
+  }
+
+  return {
+    markThreadRead,
+    markThreadUnread,
+    markThreadsRead,
+    markThreadsUnread,
+    selectThread,
+    jumpToWorkspace,
+    markAllThreadsRead
+  }
+}

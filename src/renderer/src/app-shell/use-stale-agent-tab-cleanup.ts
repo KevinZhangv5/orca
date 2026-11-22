@@ -1,12 +1,15 @@
 import { useEffect } from 'react'
 import { canCloseStaleAgentTabs, readStaleAgentTabCloseDays } from '@/lib/stale-agent-tab-policy'
 import { useAppStore } from '@/store'
-import { isPairedWebClientWindow } from '@/lib/desktop-window-chrome'
-import { getWindowParkVisible, subscribeWindowParkVisibility } from '@/lib/window-park-visibility'
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import {
+  getWindowParkVisible,
+  subscribeWindowParkVisibility
+} from '@/lib/window-activity/window-park-visibility'
 import { closeStaleStructuredAgentTab } from '@/lib/stale-structured-agent-tab'
 import { closeStaleTerminalAgentTab } from '@/lib/stale-terminal-agent-tab'
-import type { AgentHibernationConfirmationState } from '@/lib/agent-hibernation-confirmation'
-import { waitForNativeChatComposerDrafts } from '@/components/native-chat/native-chat-composer-draft-load'
+import type { AgentHibernationConfirmationState } from '@/lib/agent-session/hibernation/agent-hibernation-confirmation'
+import { waitForNativeChatComposerDrafts } from '@/components/native-chat/drafts/native-chat-composer-draft-load'
 
 const SCAN_INTERVAL_MS = 60 * 60 * 1000
 let scanInFlight: { promise: Promise<void>; signal: AbortSignal } | undefined

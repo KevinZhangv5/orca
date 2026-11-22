@@ -12,7 +12,7 @@
 import { execFileSync } from 'node:child_process'
 import { readdirSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { getLocalBuildIdentity } from './build-mac-local.mjs'
+import { getLocalBuildIdentity } from './desktop-distribution/macos/build-mac-local.mjs'
 import { ensureLocalCodesignCertificate } from './create-local-codesign-certificate.mjs'
 
 const PREBUILD_STEPS = [

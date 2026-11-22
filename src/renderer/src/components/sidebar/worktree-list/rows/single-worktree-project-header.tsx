@@ -1,15 +1,15 @@
 import type React from 'react'
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
-import { isActiveSidebarWorkspace } from '../../../../../../shared/sidebar-list/active-workspace'
-import { getWorktreeExecutionHostId } from '../../../../../../shared/execution-host'
-import { activateWorktreeFromSidebar } from '@/lib/sidebar-worktree-activation'
-import { getDeleteStateForWorktreeHost } from '../../worktree-delete-state-host-match'
+import { isActiveSidebarWorkspace } from '../../../../../../shared/sidebar-list/selection/active-workspace'
+import { getWorktreeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import { activateWorktreeFromSidebar } from '@/lib/workspace/activation/sidebar-worktree-activation'
+import { getDeleteStateForWorktreeHost } from '../../workspace-actions/deletion/worktree-delete-state-host-match'
 import type { WorktreeItemRow } from '../listing/renderable-rows'
 import type { WorktreeItemRowContext } from './item-row'
 import { getWorktreeOptionId } from './option-dom'
 import { useAppStore } from '@/store'
-import { getWorktreeCardDetails } from '../../../../../../shared/worktree/card-properties'
-import WorktreeCardAgents from '../../WorktreeCardAgents'
+import { getWorktreeCardDetails } from '../../../../../../shared/worktree/row-display/card-properties'
+import WorktreeCardAgents from '../../workspace-card/activity/WorktreeCardAgents'
 
 export function SingleWorktreeProjectAgents({ worktreeId }: { worktreeId: string }) {
   const inlineAgents = useAppStore(

@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { DirCache, TreeNode } from './file-explorer-types'
+import type { DirCache, TreeNode } from './file-explorer/tree/file-explorer-types'
 import {
   createVisibleFileExplorerRowProjection,
   getFileExplorerIgnoredQueryRelativePaths
-} from './useFileExplorerVisibleRowProjection'
-import { getEffectiveFileExplorerIgnoredPaths } from './use-file-explorer-ignored-paths'
+} from './file-explorer/tree/useFileExplorerVisibleRowProjection'
+import { getEffectiveFileExplorerIgnoredPaths } from './file-explorer/tree/use-file-explorer-ignored-paths'
 import {
   FILE_EXPLORER_NAME_FILTER_QUERY_MAX_BYTES,
   getFileExplorerNameFilterExpandedPaths,
   getFileExplorerNameFilterIgnoredQueryRelativePaths,
   getFileExplorerNameFilterTokens
-} from './file-explorer-name-filter-projection'
+} from './file-explorer/tree/file-explorer-name-filter-projection'
 
 function row(relativePath: string, isDirectory = false, depth?: number): TreeNode {
   return {

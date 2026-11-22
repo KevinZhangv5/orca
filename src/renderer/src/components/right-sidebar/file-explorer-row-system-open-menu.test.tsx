@@ -2,8 +2,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { FileExplorerRow } from './FileExplorerRow'
-import type { TreeNode } from './file-explorer-types'
+import { FileExplorerRow } from './file-explorer/panel/FileExplorerRow'
+import type { TreeNode } from './file-explorer/tree/file-explorer-types'
 
 const mocks = vi.hoisted(() => ({
   openFilePath: vi.fn(),
@@ -89,8 +89,8 @@ beforeEach(() => {
   mocks.openInFileManager.mockReset().mockResolvedValue({ ok: true })
   mocks.state.settings = { activeRuntimeEnvironmentId: null }
   mocks.state.repos = [{ id: 'repo-1', connectionId: null }]
-  ;// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture replaces only the browser API members exercised by this test.
-  (
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture replaces only the browser API members exercised by this test.
+  ;(
     globalThis as unknown as {
       window: {
         api: {

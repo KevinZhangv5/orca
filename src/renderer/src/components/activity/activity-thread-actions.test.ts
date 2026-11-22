@@ -1,14 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/constants'
-import { TOGGLE_FLOATING_TERMINAL_EVENT } from '@/lib/floating-terminal'
-import {
-  LEAF_ID,
-  LEAF_ID_2,
-  makeRepo,
-  makeTab,
-  makeWorktree
-} from './ActivityPrototypePage-test-fixtures'
-import type { AgentPaneThread } from './activity-thread-types'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
+import { TOGGLE_FLOATING_TERMINAL_EVENT } from '@/components/floating-terminal/workspace/floating-workspace-open-intent'
+import { LEAF_ID, LEAF_ID_2, makeRepo, makeTab, makeWorktree } from './activity-thread.test-fixture'
+import type { AgentPaneThread } from './threads/activity-thread-types'
 
 const mocks = vi.hoisted(() => ({
   getState: vi.fn(),
@@ -19,17 +13,20 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/store', () => ({ useAppStore: { getState: mocks.getState } }))
-vi.mock('@/lib/activate-tab-and-focus-pane', () => ({
+vi.mock('@/lib/workspace/tabs/activate-tab-and-focus-pane', () => ({
   activateTabAndFocusPane: mocks.activateTabAndFocusPane
 }))
 vi.mock('@/lib/agent-session/structured-agent-session-tab-activation', () => ({
   activateStructuredAgentSessionTab: mocks.activateStructuredAgentSessionTab
 }))
-vi.mock('@/lib/worktree-activation', () => ({
+vi.mock('@/lib/workspace/activation/worktree-activation', () => ({
   activateAndRevealWorkspace: mocks.activateAndRevealWorkspace
 }))
 
-import { createActivityThreadActions, hasActivityThreadWorkspace } from './activity-thread-actions'
+import {
+  createActivityThreadActions,
+  hasActivityThreadWorkspace
+} from './thread-list/activity-thread-actions'
 
 const REMOTE_HOST = 'ssh:devbox' as const
 

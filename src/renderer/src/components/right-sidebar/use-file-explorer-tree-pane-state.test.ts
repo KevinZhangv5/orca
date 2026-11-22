@@ -4,10 +4,10 @@
 
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { useFileExplorerSelection } from './useFileExplorerSelection'
-import type { useFileExplorerTree } from './useFileExplorerTree'
-import { createFileExplorerRowProjection } from './file-explorer-row-projection'
-import { useFileExplorerTreePaneState } from './use-file-explorer-tree-pane-state'
+import type { useFileExplorerSelection } from './file-explorer/selection/useFileExplorerSelection'
+import type { useFileExplorerTree } from './file-explorer/tree/useFileExplorerTree'
+import { createFileExplorerRowProjection } from './file-explorer/tree/file-explorer-row-projection'
+import { useFileExplorerTreePaneState } from './file-explorer/tree/use-file-explorer-tree-pane-state'
 
 const useFileExplorerHandlersMock = vi.hoisted(() =>
   // Param typed so `mock.calls[0]` keeps the tuple shape the assertion reads.
@@ -20,7 +20,7 @@ const useFileExplorerHandlersMock = vi.hoisted(() =>
 )
 
 // Mock target: the assertion below inspects exactly what this receives.
-vi.mock('./useFileExplorerHandlers', () => ({
+vi.mock('./file-explorer/mutations/useFileExplorerHandlers', () => ({
   useFileExplorerHandlers: useFileExplorerHandlersMock
 }))
 
@@ -40,19 +40,19 @@ vi.mock('@/store', () => {
   return { useAppStore }
 })
 
-vi.mock('@/lib/worktree-runtime-owner', () => ({
+vi.mock('@/lib/workspace/ownership/worktree-runtime-owner', () => ({
   runtimeEnvironmentIdOrLocalUnlessTwin: () => null
 }))
 
-vi.mock('@/lib/file-preview', () => ({
+vi.mock('@/lib/browser/documents/file-preview', () => ({
   useWorkspaceFileBrowserActionPredicate: () => vi.fn()
 }))
 
-vi.mock('./useFileDeletion', () => ({
+vi.mock('./file-explorer/mutations/useFileDeletion', () => ({
   useFileDeletion: () => ({ requestDelete: vi.fn(), requestDeleteAll: vi.fn() })
 }))
 
-vi.mock('./useFileExplorerDragDrop', () => ({
+vi.mock('./file-explorer/mutations/useFileExplorerDragDrop', () => ({
   useFileExplorerDragDrop: () => ({
     dragSourcePath: null,
     isNativeDragOver: false,
@@ -60,11 +60,11 @@ vi.mock('./useFileExplorerDragDrop', () => ({
   })
 }))
 
-vi.mock('./useFileExplorerImport', () => ({
+vi.mock('./file-explorer/mutations/useFileExplorerImport', () => ({
   useFileExplorerImport: vi.fn()
 }))
 
-vi.mock('./useFileExplorerInlineInput', () => ({
+vi.mock('./file-explorer/mutations/useFileExplorerInlineInput', () => ({
   useFileExplorerInlineInput: () => ({
     inlineInput: null,
     startRename: vi.fn(),
@@ -72,11 +72,11 @@ vi.mock('./useFileExplorerInlineInput', () => ({
   })
 }))
 
-vi.mock('./use-file-explorer-node-commands', () => ({
+vi.mock('./file-explorer/mutations/use-file-explorer-node-commands', () => ({
   useFileExplorerNodeCommands: vi.fn(() => ({}))
 }))
 
-vi.mock('./use-file-explorer-row-scrolling', () => ({
+vi.mock('./file-explorer/selection/use-file-explorer-row-scrolling', () => ({
   useFileExplorerRowScrolling: () => ({
     explorerShellRef: { current: null },
     virtualizer: { range: null },
@@ -84,11 +84,11 @@ vi.mock('./use-file-explorer-row-scrolling', () => ({
   })
 }))
 
-vi.mock('./use-file-explorer-tree-load-effects', () => ({
+vi.mock('./file-explorer/tree/use-file-explorer-tree-load-effects', () => ({
   useFileExplorerTreeLoadEffects: vi.fn()
 }))
 
-vi.mock('./useFileExplorerWatch', () => ({
+vi.mock('./file-explorer/watching/useFileExplorerWatch', () => ({
   useFileExplorerWatch: vi.fn()
 }))
 
@@ -148,6 +148,7 @@ describe('useFileExplorerTreePaneState glue', () => {
         activeFileId: null,
         openFiles: [],
         hasNameFilter: false,
+        hasNameFilterQuery: false,
         setNameFilterQuery: vi.fn(),
         handleToggleNameFilterDir: vi.fn(),
         tree,

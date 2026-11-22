@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { useAppStore } from '@/store'
-import { makeFolderWorkspace } from '@/store/slices/worktrees-slice-test-fixtures'
+import { makeFolderWorkspace } from '@/store/folder-workspaces/folder-workspace.test-fixture'
 import type { AppState } from '@/store/types'
-import { toAppSshPtyId } from '../../../../shared/ssh-pty-id'
+import { toAppSshPtyId } from '../../../../shared/remote-runtime/ssh/ssh-pty-id'
 import { toRemoteRuntimePtyId } from '../../../../shared/remote-runtime/remote-runtime-pty-id'
-import type { ExecutionHostId } from '../../../../shared/execution-host'
-import { folderWorkspaceToWorktree } from '../../../../shared/folder-workspace-worktree'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { folderWorkspaceToWorktree } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
 import {
   LEAF_ID,
   LEAF_ID_2,
@@ -13,12 +13,12 @@ import {
   makeRepo,
   makeTab,
   makeWorktree
-} from './ActivityPrototypePage-test-fixtures'
+} from './activity-thread.test-fixture'
 import {
   buildActivityThreadQuickReplyCard,
   resolveActivityThreadQuickReplyTarget
 } from './activity-thread-quick-reply'
-import type { AgentPaneThread } from './activity-thread-types'
+import type { AgentPaneThread } from './threads/activity-thread-types'
 
 function scenario(
   hostId: ExecutionHostId,
@@ -141,7 +141,10 @@ describe('activity quick reply', () => {
       hostKind: 'remote',
       executionHostId: 'ssh:devbox'
     })
-    state.worktreesByRepo[worktree.repoId].push({ ...worktree, runtimeOwnerEnvironmentId: 'hub-b' })
+    state.worktreesByRepo = {
+      ...state.worktreesByRepo,
+      [worktree.repoId]: [worktree, { ...worktree, runtimeOwnerEnvironmentId: 'hub-b' }]
+    }
     expect(resolveActivityThreadQuickReplyTarget(state, { ...thread, worktree })).toBeNull()
   })
 })

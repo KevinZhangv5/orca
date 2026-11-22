@@ -1,5 +1,5 @@
 import { translate } from '@/i18n/i18n'
-import { searchKeywords } from './settings-search-keywords'
+import { searchKeywords } from './search/settings-search-keywords'
 
 export const STALE_AGENT_TAB_CLOSE_SETTING_ID = 'stale-agent-tab-close'
 

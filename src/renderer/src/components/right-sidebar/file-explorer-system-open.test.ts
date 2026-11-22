@@ -39,8 +39,8 @@ function stateWith(
 
 function stubOpenFilePath(opened: boolean): ReturnType<typeof vi.fn> {
   const openFilePath = vi.fn().mockResolvedValue(opened)
-  ;// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture replaces only the browser API members exercised by this test.
-  (
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture replaces only the browser API members exercised by this test.
+  ;(
     globalThis as unknown as {
       window: { api: { shell: { openFilePath: typeof openFilePath } } }
     }

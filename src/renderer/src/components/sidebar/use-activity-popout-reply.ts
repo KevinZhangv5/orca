@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppStore } from '@/store'
-import type { AgentTerminalDialogCard } from '../dashboard-popout/AgentTerminalDialog'
+import type { AgentTerminalDialogCard } from '../dashboard/terminal-preview/AgentTerminalDialog'
 import {
   buildActivityThreadQuickReplyCard,
   resolveActivityThreadQuickReplyTarget
 } from '../activity/activity-thread-quick-reply'
-import type { AgentPaneThread } from '../activity/activity-thread-types'
+import type { AgentPaneThread } from '../activity/threads/activity-thread-types'
 
 function isReplyTriggerInView(trigger: HTMLButtonElement): boolean {
   const scroller = trigger.closest('[data-activity-virtual-list]')?.parentElement

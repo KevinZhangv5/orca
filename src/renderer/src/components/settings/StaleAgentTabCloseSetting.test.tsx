@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { getDefaultSettings } from '../../../../shared/constants'
+import { getDefaultSettings } from '../../../../shared/orca-profiles/constants'
 import { StaleAgentTabCloseSetting } from './StaleAgentTabCloseSetting'
-import { getAgentsPaneSearchEntries } from './agents-search'
-import { matchesSettingsSearch } from './settings-search'
+import { getAgentsPaneSearchEntries } from './agents/agents-search'
+import { matchesSettingsSearch } from './search/settings-search'
 import { getStaleAgentTabCloseSearchEntry } from './stale-agent-tab-close-search'
 
 vi.mock('@/store', () => ({

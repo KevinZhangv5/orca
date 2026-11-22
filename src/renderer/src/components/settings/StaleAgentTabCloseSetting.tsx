@@ -3,9 +3,9 @@ import {
   MAX_STALE_AGENT_TAB_CLOSE_DAYS,
   resolveStaleAgentTabCloseDays
 } from '../../../../shared/stale-agent-tab-close-days'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
-import { SearchableSetting } from './SearchableSetting'
-import { NumberField } from './SettingsFormControls'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import { SearchableSetting } from './section-layout/SearchableSetting'
+import { NumberField } from './form-controls/SettingsFormControls'
 import { getStaleAgentTabCloseSearchEntry } from './stale-agent-tab-close-search'
 
 type StaleAgentTabCloseSettingProps = {

@@ -3,7 +3,10 @@
 // through props. Each mounted list publishes its own reader/scroller here,
 // keyed by pane, and the header looks it up when the pane is in chat mode.
 
-import { isTextBlock, type NativeChatMessage } from '../../../../shared/native-chat-types'
+import {
+  isTextBlock,
+  type NativeChatMessage
+} from '../../../../shared/native-chat/native-chat-types'
 
 export type NativeChatOutlineTurn = {
   /** The message id — what `scrollToMessage` takes and what the DOM row carries. */

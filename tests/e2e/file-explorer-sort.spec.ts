@@ -7,9 +7,13 @@
  * notice. Ordering itself is unit-tested in file-explorer-sort.test.ts.
  */
 
-import { test, expect } from './helpers/orca-app'
-import { waitForSessionReady, waitForActiveWorktree, getActiveWorktreeId } from './helpers/store'
-import { openFileExplorer } from './helpers/file-explorer'
+import { test, expect } from './desktop/electron-fixtures/orca-app'
+import {
+  waitForSessionReady,
+  waitForActiveWorktree,
+  getActiveWorktreeId
+} from './desktop/renderer-probes/store'
+import { openFileExplorer } from './editor/file-explorer/file-explorer'
 
 test.describe('file explorer sort', () => {
   test('real listings carry timestamps and the sort setting round-trips', async ({ orcaPage }) => {

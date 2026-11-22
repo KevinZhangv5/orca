@@ -1,18 +1,18 @@
 import { useAppStore } from '@/store'
-import type { Tab } from '../../../shared/tab-types'
-import { structuredAgentSessionPaneKey } from '../../../shared/structured-agent-session-projection'
-import { structuredAgentSessionDraftScopeKey } from '@/components/native-chat/native-chat-composer-draft-store'
+import type { Tab } from '../../../shared/workspace-layout/tab-groups/tab-types'
+import { structuredAgentSessionPaneKey } from '../../../shared/agent-session/view/structured-agent-session-projection'
+import { structuredAgentSessionDraftScopeKey } from '@/components/native-chat/drafts/native-chat-draft-scope'
 import { admitStructuredAgentSession } from '@/lib/agent-session/structured-agent-session-busy'
 import {
   structuredAgentSessionOwnerForTab,
   structuredAgentSessionTargetForHost
-} from '@/runtime/structured-agent-session-owner'
+} from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { getStructuredAgentSessionLaunchLifecycle } from '@/lib/agent-session/launch/structured-agent-session-launch-registry'
-import { callRuntimeRpc } from '@/runtime/runtime-rpc-client'
-import { getRuntimeEnvironmentRevision } from '@/runtime/runtime-environment-revision'
-import { toRuntimeWorktreeSelector } from '@/runtime/runtime-worktree-selector'
-import type { RuntimeMobileSessionTabsResult } from '../../../shared/runtime-types'
-import { agentStatusAuthorityObservedAt } from '../../../shared/agent-status-freshness'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { getRuntimeEnvironmentRevision } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
+import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
+import type { RuntimeMobileSessionTabsResult } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import { agentStatusAuthorityObservedAt } from '../../../shared/agent-status/contracts/agent-status-freshness'
 import {
   agentCompletionActivityAt,
   canCloseStaleAgentTabs,
@@ -48,7 +48,7 @@ export async function closeStaleStructuredAgentTab(
   const stillEligible = (): boolean => {
     const state = useAppStore.getState()
     const freshTab = findStaleAgentTabSurface(state, tab)
-    const entry = state.agentStatusByPaneKey[paneKey]
+    const entry = state.agentStatusByPaneKey.get(paneKey)
     const launch = getStructuredAgentSessionLaunchLifecycle(worktreeId, entityId)
     const freshRuntime = getRuntime()
     return Boolean(

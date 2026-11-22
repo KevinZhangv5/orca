@@ -6,7 +6,7 @@
  */
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { parseGitCheckIgnorePaths } from './git-check-ignore-stdio'
+import { parseGitCheckIgnorePaths } from './git/paths/git-check-ignore-stdio'
 
 const SYMLINK_PATHSPEC_PATTERN = /pathspec '(.+)' is beyond a symbolic link/
 

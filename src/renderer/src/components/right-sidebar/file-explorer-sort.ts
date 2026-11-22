@@ -1,4 +1,4 @@
-import { compareFileNames } from '../../../../shared/file-name-sort'
+import { compareFileNames } from '../../../../shared/file-listing/file-name-sort'
 
 export type FileExplorerSortKey = 'name' | 'name-mixed' | 'modified' | 'created'
 export type FileExplorerSortDirection = 'asc' | 'desc'

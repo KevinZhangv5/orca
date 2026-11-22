@@ -2,10 +2,10 @@ import { useId, useRef, type ReactNode } from 'react'
 import { AppWindow, Bell, MoveDiagonal2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useShortcutKeyDetails } from '@/hooks/useShortcutLabel'
-import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
+import { useShortcutKeyDetails } from '@/lib/keyboard/useShortcutLabel'
+import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
 import {
@@ -14,6 +14,10 @@ import {
 } from './use-activity-popout-resize'
 
 const viewportInset = ACTIVITY_POPOUT_COLLISION_PADDING * 2
+
+export function ActivityPopoutAnchor({ left }: { left: number }): React.JSX.Element {
+  return <PopoverAnchor className="pointer-events-none fixed top-12" style={{ left }} aria-hidden />
+}
 
 export function ActivityPopoutTrigger(): React.JSX.Element {
   useTranslation()

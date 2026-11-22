@@ -1,7 +1,10 @@
 import type { AppState } from '@/store/types'
-import { parseLegacyNumericPaneKey, parsePaneKey } from '../../../../shared/stable-pane-id'
-import { layoutContainsLeafId } from '../../../../shared/workspace-layout/terminal-pane-tree'
-import type { AgentPaneThread } from './activity-thread-types'
+import {
+  parseLegacyNumericPaneKey,
+  parsePaneKey
+} from '../../../../shared/workspace-layout/stable-pane-id'
+import { layoutContainsLeafId } from '../../../../shared/workspace-layout/terminal-topology/terminal-pane-tree'
+import type { AgentPaneThread } from './threads/activity-thread-types'
 
 export function resolveActivityThreadTerminalTarget(
   state: Pick<AppState, 'tabsByWorktree' | 'terminalLayoutsByTabId'>,

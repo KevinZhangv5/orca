@@ -1,7 +1,7 @@
 import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, expect } from './helpers/orca-app'
+import { test, expect } from './desktop/electron-fixtures/orca-app'
 import {
   waitForSessionReady,
   waitForActiveWorktree,
@@ -9,8 +9,8 @@ import {
   getActiveTabType,
   getOpenFiles,
   ensureTerminalVisible
-} from './helpers/store'
-import { clickFileInExplorer, openFileExplorer } from './helpers/file-explorer'
+} from './desktop/renderer-probes/store'
+import { clickFileInExplorer, openFileExplorer } from './editor/file-explorer/file-explorer'
 
 async function switchToTerminal(
   page: Parameters<typeof getActiveWorktreeId>[0],

@@ -1,3 +1,8 @@
+export type StaleAgentTabSettings = {
+  /** Days before completed background agent tabs close automatically. Zero disables cleanup. */
+  staleAgentTabCloseDays?: number
+}
+
 export const DEFAULT_STALE_AGENT_TAB_CLOSE_DAYS = 30
 export const MAX_STALE_AGENT_TAB_CLOSE_DAYS = 3650
 

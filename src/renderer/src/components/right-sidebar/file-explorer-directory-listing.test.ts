@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 
 const readRuntimeDirectory = vi.fn()
-vi.mock('@/runtime/runtime-file-mutation-client', () => ({
+vi.mock('@/runtime/files/reads/runtime-directory-read', () => ({
   readRuntimeDirectory: (...args: unknown[]) => readRuntimeDirectory(...args)
 }))
-vi.mock('./file-explorer-operation-owner', () => ({
+vi.mock('./file-explorer/navigation/file-explorer-operation-owner', () => ({
   getFileExplorerOperationOwner: () => ({ kind: 'local' }),
   getFileExplorerOperationRoute: () => ({
     target: { kind: 'local' },
@@ -18,8 +18,8 @@ import {
   keepOpenedDirectoryLinks,
   clearFailedOpenedDirectoryLink,
   readFileExplorerDirectory
-} from './file-explorer-directory-listing'
-import type { DirCache, TreeNode } from './file-explorer-types'
+} from './file-explorer/tree/file-explorer-directory-listing'
+import type { DirCache, TreeNode } from './file-explorer/tree/file-explorer-types'
 
 describe('readFileExplorerDirectory', () => {
   it('re-sorts backend order — remote-runtime and paired-web routes return the host order verbatim', async () => {

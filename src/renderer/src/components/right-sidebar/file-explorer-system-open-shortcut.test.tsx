@@ -3,9 +3,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { useRef } from 'react'
-import { useFileExplorerKeys } from './useFileExplorerKeys'
-import { createFileExplorerRowProjection } from './file-explorer-row-projection'
-import type { TreeNode } from './file-explorer-types'
+import { useFileExplorerKeys } from './file-explorer/selection/useFileExplorerKeys'
+import { createFileExplorerRowProjection } from './file-explorer/tree/file-explorer-row-projection'
+import type { TreeNode } from './file-explorer/tree/file-explorer-types'
 
 const mocks = vi.hoisted(() => ({
   openFilePath: vi.fn(),
@@ -85,8 +85,8 @@ beforeEach(() => {
   mocks.writeClipboardText.mockReset()
   mocks.state.keybindings = {}
   mocks.state.settings = { activeRuntimeEnvironmentId: null }
-  ;// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture replaces only the browser API members exercised by this test.
-  (
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The fixture replaces only the browser API members exercised by this test.
+  ;(
     globalThis as unknown as {
       window: {
         api: {

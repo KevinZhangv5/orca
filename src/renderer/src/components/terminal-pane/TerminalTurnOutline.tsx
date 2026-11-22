@@ -8,7 +8,7 @@ import { ListTree } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
 import { translate } from '@/i18n/i18n'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/class-names'
 
 export type TerminalTurnOutlineEntry = {
   /** Opaque to this component — whatever `onSelect` needs to land the jump. */

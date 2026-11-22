@@ -5,10 +5,10 @@ import {
   isLocalPathOpenBlocked,
   showLocalPathOpenBlockedToast,
   type LocalPathOpenOwner
-} from '@/lib/local-path-open-guard'
-import { getResolvedExecutionHostIdForWorktree } from '@/lib/resolved-worktree-execution-host'
-import type { WorktreeRuntimeOwnerState } from '@/lib/worktree-runtime-owner-state'
-import { parseRoutableExecutionHostId } from '../../../../shared/execution-host'
+} from '@/lib/files/os-open/local-path-open-guard'
+import { getResolvedExecutionHostIdForWorktree } from '@/lib/workspace/ownership/resolved-worktree-execution-host'
+import type { WorktreeRuntimeOwnerState } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
+import { parseRoutableExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
 

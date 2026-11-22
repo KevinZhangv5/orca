@@ -1,11 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/i18n/use-translate', () => ({
+  useTranslate: () => (_token: string, fallback: string) => fallback
+}))
 import { Ellipsis, ListCollapse, Loader2, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu'
-import { WorktreeOpenInMenuItems } from '@/components/sidebar/WorktreeOpenInMenu'
-import { FileExplorerToolbar } from './FileExplorerToolbar'
+import { WorktreeOpenInMenuItems } from '@/components/sidebar/workspace-actions/open/WorktreeOpenInMenu'
+import { FileExplorerToolbar } from './file-explorer/panel/FileExplorerToolbar'
 import { DEFAULT_FILE_EXPLORER_SORT } from './file-explorer-sort'
-import { visit, type ReactElementLike } from './file-explorer-element-tree-test-harness'
+import {
+  visit,
+  type ReactElementLike
+} from './file-explorer/tree/file-explorer-element-tree-test-harness'
 
 function findRefreshButton(node: unknown): ReactElementLike {
   let found: ReactElementLike | null = null

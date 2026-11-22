@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { GroupHeaderRow } from '../../../../../../shared/sidebar-list/row-types'
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
-import { buildWorktreeOccurrencePlan } from '../../../../../../shared/worktree-occurrence-plan'
+import { buildWorktreeOccurrencePlan } from '../../../../../../shared/sidebar-list/lineage/worktree-occurrence-plan'
 import type { DetectedWorktreeListResult } from '../../../../../../shared/worktree/types'
-import { makeRepo, makeWorktree } from '../../../worktree-jump-palette-test-fixtures'
+import { makeRepo, makeWorktree } from '../../../worktree-jump/worktree-jump-palette-test-fixtures'
 import { buildRenderableRows } from './renderable-rows'
 import { getSingleWorktreeProjects } from './single-worktree-projects'
 

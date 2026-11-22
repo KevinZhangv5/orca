@@ -9,7 +9,7 @@ import {
   resolveOpenWithDefaultApplication,
   setOpenWithDefault
 } from './open-with-applications'
-import type { OpenWithApplication } from './ui-chrome-types'
+import type { OpenWithApplication } from './ui-chrome/ui-chrome-types'
 
 const preview: OpenWithApplication = {
   id: 'app-preview',

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { registerNativeChatOutlineSource } from './native-chat-outline-registry'
-import type { NativeChatRailItem } from './native-chat-message-rail-items'
+import type { NativeChatRailItem } from './viewport/rail/native-chat-message-rail-items'
 
 export function useNativeChatPaneOutline(
   paneKey: string | undefined,

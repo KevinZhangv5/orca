@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { FileExplorerOpenWithMenu } from './FileExplorerOpenWithMenu'
-import type { OpenWithApplication } from '../../../../shared/ui-chrome-types'
+import type { OpenWithApplication } from '../../../../shared/ui-chrome/ui-chrome-types'
 
 const preview: OpenWithApplication = {
   id: 'app-preview',

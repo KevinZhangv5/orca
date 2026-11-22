@@ -1,14 +1,14 @@
 import type { AppState } from '@/store/types'
 import { resolveStaleAgentTabCloseDays } from '../../../shared/stale-agent-tab-close-days'
-import type { Tab } from '../../../shared/tab-types'
-import type { AgentStatusEntry } from '../../../shared/agent-status-types'
-import { agentChildWorkLiveness } from '../../../shared/agent-status-child-work-liveness'
-import { agentStatusAuthorityObservedAt } from '../../../shared/agent-status-freshness'
-import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/constants'
-import { nativeChatComposerHasUserContent } from '@/components/native-chat/native-chat-pending-attachment-cache'
-import { readNativeChatComposerDraft } from '@/components/native-chat/native-chat-composer-draft-store'
-import { hasLoadedNativeChatComposerDrafts } from '@/components/native-chat/native-chat-composer-draft-load'
-import { findTabAndWorktree } from '@/store/slices/tab-group-state'
+import type { Tab } from '../../../shared/workspace-layout/tab-groups/tab-types'
+import type { AgentStatusEntry } from '../../../shared/agent-status/contracts/agent-status-types'
+import { agentChildWorkLiveness } from '../../../shared/agent-status/child-work/agent-status-child-work-liveness'
+import { agentStatusAuthorityObservedAt } from '../../../shared/agent-status/contracts/agent-status-freshness'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/workspace/identity/floating-workspace-id'
+import { nativeChatComposerHasUserContent } from '@/components/native-chat/attachments/chips/native-chat-pending-attachment-cache'
+import { readNativeChatComposerDraft } from '@/components/native-chat/drafts/native-chat-composer-draft-store'
+import { hasLoadedNativeChatComposerDrafts } from '@/components/native-chat/drafts/native-chat-composer-draft-load'
+import { findTabAndWorktree } from '@/store/slices/tabs/tab-group-state'
 
 export const DAY_MS = 24 * 60 * 60 * 1000
 

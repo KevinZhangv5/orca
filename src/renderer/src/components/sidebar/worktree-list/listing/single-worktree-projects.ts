@@ -1,8 +1,8 @@
-import type { HostSectionRow } from '../../../../../../shared/sidebar-list/host-section-rows'
-import { getWorktreeExecutionHostId } from '../../../../../../shared/execution-host'
+import type { HostSectionRow } from '../../../../../../shared/sidebar-list/hosts/host-section-rows'
+import { getWorktreeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
-import { isGitRepoKind } from '../../../../../../shared/repo-kind'
-import type { WorktreeOccurrencePlan } from '../../../../../../shared/worktree-occurrence-plan'
+import { isGitRepoKind } from '../../../../../../shared/repository/repo-kind'
+import type { WorktreeOccurrencePlan } from '../../../../../../shared/sidebar-list/lineage/worktree-occurrence-plan'
 import type { DetectedWorktreeListResult, Worktree } from '../../../../../../shared/worktree/types'
 import type { WorktreeItemRow } from './renderable-rows'
 

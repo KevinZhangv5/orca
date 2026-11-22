@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeSettingsUpdates } from './settings'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
-import type { OpenWithApplication } from '../../../../shared/ui-chrome-types'
+import { normalizeSettingsUpdates } from './settings/create-settings-slice'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import type { OpenWithApplication } from '../../../../shared/ui-chrome/ui-chrome-types'
 
 const preview: OpenWithApplication = {
   id: 'app-preview',

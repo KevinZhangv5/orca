@@ -1,4 +1,4 @@
-import type { OpenWithApplication } from './ui-chrome-types'
+import type { OpenWithApplication } from './ui-chrome/ui-chrome-types'
 
 export type OpenWithGlobalSettings = {
   openWithApplications?: OpenWithApplication[]

@@ -1,10 +1,10 @@
-import { createBrowserUuid } from '@/lib/browser-uuid'
+import { createNonSecureContextUuid as createBrowserUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import {
   showLocalPathOpenBlockedToast,
   getLocalPathOpenOwnerHostId,
   isRevealOrEditorOpenBlocked,
   type LocalPathOpenOwner
-} from '@/lib/local-path-open-guard'
+} from '@/lib/files/os-open/local-path-open-guard'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
@@ -15,7 +15,10 @@ import {
   resolveOpenWithDefaultApplication,
   setOpenWithDefault
 } from '../../../../shared/open-with-applications'
-import type { OpenInApplication, OpenWithApplication } from '../../../../shared/ui-chrome-types'
+import type {
+  OpenInApplication,
+  OpenWithApplication
+} from '../../../../shared/ui-chrome/ui-chrome-types'
 import {
   openFileExplorerPathWithSystemDefault,
   resolveActiveWorkspaceConnectionId,

@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { error: toastError } }))
 import { useAppStore } from '@/store'
-import type { TreeNode } from './file-explorer-types'
-import { activateFileExplorerNode } from './useFileExplorerHandlers'
+import type { TreeNode } from './file-explorer/tree/file-explorer-types'
+import { activateFileExplorerNode } from './file-explorer/mutations/useFileExplorerHandlers'
 
 describe('activateFileExplorerNode', () => {
   const directoryNode: TreeNode = {

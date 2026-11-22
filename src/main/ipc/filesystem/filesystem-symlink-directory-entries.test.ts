@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, symlink, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { classifyFilesystemDirectoryEntries } from './filesystem-symlink-directory-entries'
+import { classifyFilesystemDirectoryEntries } from '../../filesystem/local-file-io/filesystem-symlink-directory-entries'
 
 it('classifies folder links before activation and keeps broken links file-like', async () => {
   const root = await mkdtemp(join(tmpdir(), 'orca-directory-links-'))

@@ -1,10 +1,10 @@
-import '../unused-default-rpc-methods.test-fixture'
+import '../dispatch/testing/unused-default-rpc-methods.test-fixture'
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getDiskBaselineSignature } from '../../../../shared/disk-baseline-signature'
-import { folderWorkspaceKey } from '../../../../shared/workspace-scope'
+import { getDiskBaselineSignature } from '../../../../shared/file-write/disk-baseline-signature'
+import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { Store } from '../../../persistence/loading-store/store'
 import {
   closeTestStores,
@@ -12,7 +12,7 @@ import {
 } from '../../../persistence/persistence-test-harness'
 import { OrcaRuntimeService } from '../../orca-runtime'
 import { RpcDispatcher } from '../dispatcher'
-import { FILE_METHODS } from './files'
+import { FILE_METHODS } from './files/files'
 
 let profile: string
 

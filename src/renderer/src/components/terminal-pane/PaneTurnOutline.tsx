@@ -4,7 +4,7 @@
 
 import { useCallback, useMemo } from 'react'
 import type { Terminal } from '@xterm/xterm'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { TerminalTurnOutline, type TerminalTurnOutlineSnapshot } from './TerminalTurnOutline'
 import {
   getChatTurnOutlineSource,

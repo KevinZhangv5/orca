@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useAppStore } from '@/store'
-import { selectDetectedWorktreesByRepo } from '@/store/workspace-record-selectors'
+import { selectDetectedWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import type { VirtualizedWorktreeViewportProps } from '../viewport/viewport-props'
 import { getSingleWorktreeProjects } from './single-worktree-projects'
 import { buildRenderableRows } from './renderable-rows'

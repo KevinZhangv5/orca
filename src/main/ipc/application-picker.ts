@@ -1,5 +1,5 @@
 import { dialog } from 'electron'
-import type { ShellPickedApplication } from '../../shared/shell-open-types'
+import type { ShellPickedApplication } from '../../shared/shell/opening/shell-open-types'
 import { buildOpenWithCommand, deriveOpenWithLabel } from '../../shared/open-with-applications'
 
 /**

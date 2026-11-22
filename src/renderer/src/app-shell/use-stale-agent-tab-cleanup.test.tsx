@@ -2,8 +2,8 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store'
-import { getDefaultSettings } from '../../../shared/constants'
-import type { Tab } from '../../../shared/tab-types'
+import { getDefaultSettings } from '../../../shared/orca-profiles/constants'
+import type { Tab } from '../../../shared/workspace-layout/tab-groups/tab-types'
 import { useStaleAgentTabCleanup } from './use-stale-agent-tab-cleanup'
 
 const mocks = vi.hoisted(() => ({
@@ -27,7 +27,7 @@ vi.mock('@/store', async () => {
     }))
   }
 })
-vi.mock('@/components/native-chat/native-chat-composer-draft-load', () => ({
+vi.mock('@/components/native-chat/drafts/native-chat-composer-draft-load', () => ({
   waitForNativeChatComposerDrafts: mocks.drafts
 }))
 vi.mock('@/lib/stale-structured-agent-tab', () => ({
@@ -36,10 +36,10 @@ vi.mock('@/lib/stale-structured-agent-tab', () => ({
 vi.mock('@/lib/stale-terminal-agent-tab', () => ({
   closeStaleTerminalAgentTab: mocks.closeTerminal
 }))
-vi.mock('@/lib/desktop-window-chrome', () => ({
+vi.mock('@/app-shell/chrome/desktop-window-chrome', () => ({
   isPairedWebClientWindow: mocks.paired
 }))
-vi.mock('@/lib/window-park-visibility', () => ({
+vi.mock('@/lib/window-activity/window-park-visibility', () => ({
   getWindowParkVisible: mocks.visible,
   subscribeWindowParkVisibility: mocks.subscribeVisibility
 }))

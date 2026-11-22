@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { reclaimWorktreeGeneratedFiles } from './reclaim-worktree-generated-files.mjs'
+import { reclaimWorktreeGeneratedFiles } from './worktree-storage/reclaim-worktree-generated-files.mjs'
 
 try {
   const { values } = parseArgs({

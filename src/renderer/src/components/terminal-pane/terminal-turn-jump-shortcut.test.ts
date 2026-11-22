@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
   resolveTerminalShortcutAction,
   type TerminalShortcutEvent
-} from './terminal-shortcut-policy'
+} from './input/keyboard/terminal-shortcut-policy'
 
 function event(overrides: Partial<TerminalShortcutEvent>): TerminalShortcutEvent {
   return {

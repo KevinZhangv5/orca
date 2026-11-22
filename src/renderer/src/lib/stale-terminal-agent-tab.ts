@@ -1,34 +1,32 @@
 import { useAppStore } from '@/store'
-import { callRuntimeRpc } from '@/runtime/runtime-rpc-client'
-import { toRuntimeWorktreeSelector } from '@/runtime/runtime-worktree-selector'
-import type { RuntimeTerminalListResult } from '../../../shared/runtime-types'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
+import type { RuntimeTerminalListResult } from '../../../shared/terminal/runtime/runtime-terminal-contracts'
 import type { AppState } from '@/store/types'
-import { closeTerminalTab } from '@/components/terminal/terminal-tab-actions'
-import { resolveTerminalCloseTarget } from '@/components/terminal/terminal-close-target'
-import { parseExecutionHostId } from '../../../shared/execution-host'
-import { parsePaneKey } from '../../../shared/stable-pane-id'
-import type { Tab } from '../../../shared/tab-types'
-import { getPtyExecutionHost } from '../../../shared/terminal-execution-host'
-import {
-  agentProviderSessionsEqual,
-  getAgentResumeArgv
-} from '../../../shared/agent-session-resume'
-import { agentTurnEndedUncleanly } from '../../../shared/agent-main-agent-verdict'
-import { isHibernationDoneRecord } from '../../../shared/hibernation-done-record'
-import { sharedPromiseSettlementWaiters } from '../../../shared/promise-settlement-waiters'
-import { getKnownExecutionHostIdForWorktree } from './worktree-runtime-owner'
-import { resolveTerminalCloseRoute } from './terminal-close-route'
+import { closeTerminalTab } from '@/components/terminal/tab-lifecycle/terminal-tab-actions'
+import { resolveTerminalCloseTarget } from '@/components/terminal/tab-lifecycle/terminal-close-target'
+import { parseExecutionHostId } from '../../../shared/execution-host/execution-host'
+import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
+import type { Tab } from '../../../shared/workspace-layout/tab-groups/tab-types'
+import { getPtyExecutionHost } from '../../../shared/terminal/pty/lifecycle/terminal-execution-host'
+import { agentProviderSessionsEqual } from '../../../shared/agent-session/lifecycle/resume/agent-provider-session-equality'
+import { getAgentResumeArgv } from '../../../shared/agent-launch/startup/agent-resume-argv'
+import { agentTurnEndedUncleanly } from '../../../shared/agent-status/lifecycle/agent-main-agent-verdict'
+import { isHibernationDoneRecord } from '../../../shared/agent-session/lifecycle/resume/hibernation-done-record'
+import { sharedPromiseSettlementWaiters } from '../../../shared/concurrency/promise-settlement-waiters'
+import { getKnownExecutionHostIdForWorktree } from './workspace/ownership/worktree-runtime-owner'
+import { resolveTerminalCloseRoute } from './workspace/ownership/terminal-close-route'
 import {
   getForegroundTerminalTabIds,
   getForegroundTerminalTabLastSeenAtById
-} from './foreground-terminal-tabs'
-import { getAgentHibernationPaneOutputEpoch } from './agent-hibernation-output-activity'
-import { mergePendingTerminalInputActivity } from './terminal-input-activity-coalescing'
+} from '../components/terminal-pane/parking/retention/foreground-terminal-tabs'
+import { getAgentHibernationPaneOutputEpoch } from './agent-session/hibernation/agent-hibernation-output-activity'
+import { mergePendingTerminalInputActivity } from './terminal/input/terminal-input-activity-coalescing'
 import { isPtyLocked } from './pane-manager/mobile-driver-state'
-import { lastInputBlocksHibernation } from './agent-hibernation-input-guard'
-import { getEntryTabId } from './agent-hibernation-pane-eligibility'
-import { confirmAndHibernateExactCompletedPane } from './agent-hibernation-coordinator'
-import type { AgentHibernationConfirmationState } from './agent-hibernation-confirmation'
+import { lastInputBlocksHibernation } from './agent-session/hibernation/agent-hibernation-input-guard'
+import { getEntryTabId } from './agent-session/hibernation/agent-hibernation-pane-eligibility'
+import { confirmAndHibernateExactCompletedPane } from './agent-session/hibernation/agent-hibernation-coordinator'
+import type { AgentHibernationConfirmationState } from './agent-session/hibernation/agent-hibernation-confirmation'
 import {
   agentCompletionActivityAt,
   canCloseStaleAgentTabs,
@@ -86,7 +84,7 @@ function readTerminalCandidate(original: Tab, days: number) {
     return null
   }
   const paneKey = `${tabId}:${root.leafId}`
-  const entry = state.agentStatusByPaneKey[paneKey]
+  const entry = state.agentStatusByPaneKey.get(paneKey)
   const record = state.sleepingAgentSessionsByPaneKey[paneKey]
   if (!entry && !record) {
     return null
@@ -296,7 +294,11 @@ export async function closeStaleTerminalAgentTab(
   const final = current()
   if (!final?.ptyId && final?.record === slept.record && final.leafPtyId === slept.leafPtyId) {
     // The exact owner has certified that the layout's leftover PTY hint is no longer live.
-    closeTerminalTab(tab.id, { rejectPinned: true, localPtyTeardownOwnedExternally: true })
+    closeTerminalTab(tab.id, {
+      reason: 'cleanup',
+      rejectPinned: true,
+      localPtyTeardownOwnedExternally: true
+    })
   }
   return confirmationState
 }

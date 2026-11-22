@@ -6,10 +6,31 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { Worktree } from '../../../../shared/worktree/types'
-import { ActivityThreadHoverCard } from './activity-thread-hover-card'
-import { ActivityThreadRow } from './activity-thread-row'
-import type { AgentPaneThread } from './activity-thread-types'
-import { makeRepo, makeTab, makeWorktree } from './ActivityPrototypePage-test-fixtures'
+import { ActivityThreadHoverCard } from './thread-preview/activity-thread-hover-card'
+import { ActivityThreadRow } from './thread-list/activity-thread-row'
+import type { AgentPaneThread } from './threads/activity-thread-types'
+import { makeRepo, makeTab, makeWorktree } from './activity-thread.test-fixture'
+
+vi.mock('./thread-preview/activity-thread-hover-card-intent', () => ({
+  useActivityThreadHoverCardIntent: ({
+    enabled,
+    onOpenChange
+  }: {
+    enabled?: boolean
+    onOpenChange: (open: boolean) => void
+  }) => ({
+    resting: false,
+    triggerHandlers: {},
+    onOpenChange: React.useCallback(
+      (open: boolean) => {
+        if (enabled) {
+          onOpenChange(open)
+        }
+      },
+      [enabled, onOpenChange]
+    )
+  })
+}))
 
 vi.mock('@/components/ui/hover-card', () => ({
   HoverCard: ({

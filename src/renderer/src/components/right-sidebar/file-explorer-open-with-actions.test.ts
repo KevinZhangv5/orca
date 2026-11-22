@@ -6,7 +6,7 @@ import {
   pickAndRegisterOpenWithApplication,
   toggleOpenWithDefault
 } from './file-explorer-open-with-actions'
-import type { OpenWithApplication } from '../../../../shared/ui-chrome-types'
+import type { OpenWithApplication } from '../../../../shared/ui-chrome/ui-chrome-types'
 
 const mocks = vi.hoisted(() => ({
   getState: vi.fn(),

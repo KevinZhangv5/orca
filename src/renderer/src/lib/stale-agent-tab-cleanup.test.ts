@@ -1,20 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getDefaultSettings } from '../../../shared/constants'
+import { getDefaultSettings } from '../../../shared/orca-profiles/constants'
 import { useAppStore } from '@/store'
 import type * as admission from '@/lib/agent-session/structured-agent-session-busy'
-import type * as draftLoad from '@/components/native-chat/native-chat-composer-draft-load'
-import type * as attachments from '@/components/native-chat/native-chat-pending-attachment-cache'
-import type * as terminalActions from '@/components/terminal/terminal-tab-actions'
-import type * as rpcClient from '@/runtime/runtime-rpc-client'
-import { replaceRuntimeEnvironmentRevisions } from '@/runtime/runtime-environment-revision'
-import { createCompatibleRuntimeStatusResponse } from '@/runtime/runtime-compatibility-test-fixture'
-import type { Tab } from '../../../shared/tab-types'
-import type { AgentStatusEntry } from '../../../shared/agent-status-types'
-import type { SleepingAgentSessionRecord } from '../../../shared/agent-session-resume'
-import type { Repo } from '../../../shared/repo-types'
-import type { TerminalTab } from '../../../shared/terminal-tab-types'
-import { toAppSshPtyId } from '../../../shared/ssh-pty-id'
-import { structuredAgentSessionPaneKey } from '../../../shared/structured-agent-session-projection'
+import type * as draftLoad from '@/components/native-chat/drafts/native-chat-composer-draft-load'
+import type * as attachments from '@/components/native-chat/attachments/chips/native-chat-pending-attachment-cache'
+import type * as terminalActions from '@/components/terminal/tab-lifecycle/terminal-tab-actions'
+import type * as rpcClient from '@/runtime/rpc/calls/runtime-rpc-call'
+import { replaceRuntimeEnvironmentRevisions } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
+import { createCompatibleRuntimeStatusResponse } from '@/runtime/rpc/testing/runtime-compatibility-test-fixture'
+import type { Tab } from '../../../shared/workspace-layout/tab-groups/tab-types'
+import type { AgentStatusEntry } from '../../../shared/agent-status/contracts/agent-status-types'
+import type { SleepingAgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-resume'
+import type { Repo } from '../../../shared/repository/repo-types'
+import type { TerminalTab } from '../../../shared/workspace-layout/terminal-tab-types'
+import { toAppSshPtyId } from '../../../shared/remote-runtime/ssh/ssh-pty-id'
+import { structuredAgentSessionPaneKey } from '../../../shared/agent-session/view/structured-agent-session-projection'
 import { DEFAULT_STALE_AGENT_TAB_CLOSE_DAYS } from '../../../shared/stale-agent-tab-close-days'
 import { DAY_MS } from './stale-agent-tab-policy'
 import { closeStaleStructuredAgentTab } from './stale-structured-agent-tab'
@@ -22,13 +22,13 @@ import { closeStaleTerminalAgentTab } from './stale-terminal-agent-tab'
 import {
   observeHibernationPtyBindings,
   resetHibernationPaneAgeForTests
-} from './agent-hibernation-pane-age'
+} from './agent-session/hibernation/agent-hibernation-pane-age'
 import { hydrateDrivers } from './pane-manager/mobile-driver-state'
 import {
   recordAgentHibernationPaneOutput,
   resetAgentHibernationOutputActivityForTests
-} from './agent-hibernation-output-activity'
-import { deferred } from './agent-hibernation-coordinator-test-fixture'
+} from './agent-session/hibernation/agent-hibernation-output-activity'
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 
 const mocks = vi.hoisted(() => ({
   admit: vi.fn<typeof admission.admitStructuredAgentSession>(),
@@ -41,18 +41,21 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/agent-session/structured-agent-session-busy', () => ({
   admitStructuredAgentSession: mocks.admit
 }))
-vi.mock('@/components/native-chat/native-chat-composer-draft-load', async (load) => ({
+vi.mock('@/components/native-chat/drafts/native-chat-composer-draft-load', async (load) => ({
   ...(await load<typeof draftLoad>()),
   hasLoadedNativeChatComposerDrafts: mocks.readDrafts
 }))
-vi.mock('@/components/native-chat/native-chat-pending-attachment-cache', async (load) => ({
-  ...(await load<typeof attachments>()),
-  nativeChatComposerHasUserContent: mocks.hasUserContent
-}))
-vi.mock('@/components/terminal/terminal-tab-actions', () => ({
+vi.mock(
+  '@/components/native-chat/attachments/chips/native-chat-pending-attachment-cache',
+  async (load) => ({
+    ...(await load<typeof attachments>()),
+    nativeChatComposerHasUserContent: mocks.hasUserContent
+  })
+)
+vi.mock('@/components/terminal/tab-lifecycle/terminal-tab-actions', () => ({
   closeTerminalTab: mocks.closeTerminal
 }))
-vi.mock('@/runtime/runtime-rpc-client', async (load) => ({
+vi.mock('@/runtime/rpc/calls/runtime-rpc-call', async (load) => ({
   ...(await load<typeof rpcClient>()),
   callRuntimeRpc: mocks.rpc
 }))
@@ -140,14 +143,17 @@ let controller: AbortController
 function installChat(overrides?: Partial<AgentStatusEntry>): void {
   useAppStore.setState({
     unifiedTabsByWorktree: { [WORKTREE]: [CHAT, NEIGHBOR] },
-    agentStatusByPaneKey: {
-      [CHAT_PANE]: {
-        ...COMPLETE,
-        paneKey: CHAT_PANE,
-        tabId: CHAT.id,
-        ...overrides
-      }
-    }
+    agentStatusByPaneKey: acceptedAgentStatuses([
+      [
+        CHAT_PANE,
+        {
+          ...COMPLETE,
+          paneKey: CHAT_PANE,
+          tabId: CHAT.id,
+          ...overrides
+        }
+      ]
+    ])
   })
 }
 
@@ -165,8 +171,11 @@ function installTerminal(live = false): void {
       }
     },
     ...(live
-      ? { agentStatusByPaneKey: { [PANE]: COMPLETE } }
-      : { sleepingAgentSessionsByPaneKey: { [PANE]: SLEEPING }, agentStatusByPaneKey: {} })
+      ? { agentStatusByPaneKey: acceptedAgentStatuses([[PANE, COMPLETE]]) }
+      : {
+          sleepingAgentSessionsByPaneKey: { [PANE]: SLEEPING },
+          agentStatusByPaneKey: acceptedAgentStatuses()
+        })
   })
 }
 
@@ -231,7 +240,7 @@ describe('stale native Agent tabs', () => {
 
   it.each([0, 90])('honors a policy change to %i days during admission', async (days) => {
     installChat()
-    const wait = deferred<void>()
+    const wait = Promise.withResolvers<void>()
     mocks.admit.mockImplementation(async (_worktree, _tab, _intent, effect) => {
       await wait.promise
       await effect(false, { current: () => true, busy: () => false, signal: ADMISSION_SIGNAL })
@@ -351,7 +360,7 @@ describe('stale native Agent tabs', () => {
     'rechecks %s during asynchronous admission',
     async (change) => {
       installChat()
-      const wait = deferred<void>()
+      const wait = Promise.withResolvers<void>()
       mocks.admit.mockImplementation(async (_worktree, _tab, _intent, effect) => {
         await wait.promise
         await effect(false, { current: () => true, busy: () => false, signal: ADMISSION_SIGNAL })
@@ -385,7 +394,7 @@ describe('stale terminal Agent tabs', () => {
     'honors a policy change to %i days during liveness verification',
     async (days) => {
       installTerminal()
-      const wait = deferred<unknown>()
+      const wait = Promise.withResolvers<unknown>()
       mocks.rpc.mockReturnValueOnce(wait.promise)
       const scan = closeStaleTerminalAgentTab(TERMINAL, {}, controller.signal)
       expect(mocks.rpc).toHaveBeenCalledOnce()
@@ -407,6 +416,7 @@ describe('stale terminal Agent tabs', () => {
     await closeStaleTerminalAgentTab(TERMINAL, {}, controller.signal)
     expect(mocks.rpc).toHaveBeenCalledTimes(1)
     expect(mocks.closeTerminal).toHaveBeenCalledExactlyOnceWith(TAB_ID, {
+      reason: 'cleanup',
       rejectPinned: true,
       localPtyTeardownOwnedExternally: true
     })
@@ -500,7 +510,7 @@ describe('stale terminal Agent tabs', () => {
   it('runs the real single-tab close lifecycle without killing PTYs again or removing adjacent tabs', async () => {
     installTerminal()
     const { closeTerminalTab } = await vi.importActual<typeof terminalActions>(
-      '@/components/terminal/terminal-tab-actions'
+      '@/components/terminal/tab-lifecycle/terminal-tab-actions'
     )
     const ptyKill = vi.fn()
     const commit = vi.fn().mockResolvedValue(undefined)
@@ -517,7 +527,7 @@ describe('stale terminal Agent tabs', () => {
       expect(commit).toHaveBeenCalledExactlyOnceWith({
         worktreeId: WORKTREE,
         target: { kind: 'tab', tabId: TAB_ID },
-        reason: 'user'
+        reason: 'cleanup'
       })
       expect(ptyKill).not.toHaveBeenCalled()
     } finally {
@@ -527,7 +537,7 @@ describe('stale terminal Agent tabs', () => {
 
   it('keeps the terminal if its binding changes while probing the owner', async () => {
     installTerminal()
-    const wait = deferred<unknown>()
+    const wait = Promise.withResolvers<unknown>()
     mocks.rpc.mockReturnValue(wait.promise)
     const scan = closeStaleTerminalAgentTab(TERMINAL, {}, controller.signal)
     await Promise.resolve()

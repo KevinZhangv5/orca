@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { WorkspaceSessionState } from '../../../../../../shared/workspace-session-state-types'
+import type { WorkspaceSessionState } from '../../../../../../shared/workspace-session/workspace-session-state-types'
 import { buildOwnedEditorFileId } from '../file-ids/editor-file-ids'
-import { buildHydratedEditorSessionState } from './hydrated-editor-session-state'
+import { buildHydratedEditorSessionState } from '../hydration/hydrated-editor-session-state'
 
 const SIBLING = 'repo-a::/repo-a-2'
 const FILE_PATH = '/repo-a/src/a.ts'

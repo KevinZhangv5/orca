@@ -1,26 +1,29 @@
 import type { AppState } from '@/store/types'
-import { resolveTerminalTabPtyOwnership } from '@/lib/terminal-tab-for-pty-id'
-import { resolveWorktreeOperationRouteForHost } from '@/lib/worktree-operation-route'
-import { LOCAL_EXECUTION_HOST_ID, parseExecutionHostId } from '../../../../shared/execution-host'
+import { resolveTerminalTabPtyOwnership } from '@/lib/workspace/tabs/terminal-tab-for-pty-id'
+import { resolveWorktreeOperationRouteForHost } from '@/lib/workspace/ownership/worktree-operation-route'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  parseExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
 import {
   isRemoteRuntimePtyId,
   parseRemoteRuntimePtyId
 } from '../../../../shared/remote-runtime/remote-runtime-pty-id'
-import { parseAppSshPtyId } from '../../../../shared/ssh-pty-id'
-import type { DashboardCardHostKind } from '../../../../shared/dashboard-snapshot'
-import type { AgentTerminalDialogCard } from '../dashboard-popout/AgentTerminalDialog'
+import { parseAppSshPtyId } from '../../../../shared/remote-runtime/ssh/ssh-pty-id'
+import type { DashboardCardHostKind } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
+import type { AgentTerminalDialogCard } from '../dashboard/terminal-preview/AgentTerminalDialog'
 import {
   getDashboardTerminalPreviewPtyId,
   resolveDashboardCardTerminalInput
-} from '../dashboard/dashboard-card-terminal-input'
-import { readDashboardClientHost } from '../dashboard/dashboard-client-host'
+} from '../dashboard/snapshot/dashboard-card-terminal-input'
+import { readDashboardClientHost } from '../dashboard/snapshot/dashboard-client-host'
 import {
   getActivityThreadExecutionHostId,
   hasActivityThreadWorkspace
-} from './activity-thread-actions'
-import { activityThreadStatusId } from './activity-thread-presentation'
+} from './thread-list/activity-thread-actions'
+import { activityThreadStatusId } from './threads/activity-thread-presentation'
 import { resolveActivityThreadTerminalTarget } from './activity-thread-terminal-target'
-import type { AgentPaneThread } from './activity-thread-types'
+import type { AgentPaneThread } from './threads/activity-thread-types'
 
 export type OpenActivityThreadQuickReply = (
   thread: AgentPaneThread,

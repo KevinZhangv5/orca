@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveWindowShortcutAction } from './window-shortcut-policy'
+import { resolveWindowShortcutAction } from './keybindings/window-shortcut-policy'
 
 const input = {
   code: 'KeyD',

@@ -1,5 +1,5 @@
 import type React from 'react'
-import type { LocalPathOpenOwner } from '@/lib/local-path-open-guard'
+import type { LocalPathOpenOwner } from '@/lib/files/os-open/local-path-open-guard'
 import { AppWindow, Check, ExternalLink, FolderOpen } from 'lucide-react'
 import {
   ContextMenuItem,
@@ -12,12 +12,12 @@ import {
   ContextMenuSubTrigger
 } from '@/components/ui/context-menu'
 import { useAppStore } from '@/store'
-import { useShortcutLabel } from '@/hooks/useShortcutLabel'
-import { OpenInApplicationIcon } from '@/lib/open-in-app-catalog'
-import { NO_OPEN_IN_APPLICATIONS } from '@/lib/open-in-application-selection'
+import { useShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
+import { OpenInApplicationIcon } from '@/lib/files/os-open/open-in-app-catalog'
+import { NO_OPEN_IN_APPLICATIONS } from '@/lib/files/os-open/open-in-application-selection'
 import { translate } from '@/i18n/i18n'
 import { getOpenWithFileTypeKey } from '../../../../shared/open-with-applications'
-import type { OpenWithApplication } from '../../../../shared/ui-chrome-types'
+import type { OpenWithApplication } from '../../../../shared/ui-chrome/ui-chrome-types'
 import { openFileExplorerPathWithSystemDefault } from './file-explorer-system-open'
 import {
   mergeOpenWithMenuEntries,
