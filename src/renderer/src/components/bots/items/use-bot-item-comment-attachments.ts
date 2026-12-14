@@ -1,10 +1,13 @@
-// Whether an item's comments take attachments, and where they upload: the item's chat on the bot's
-// host, whose attachment store and claims then hold them as that chat's own.
+// Stage the files on the item's host. The host claims them for the chat receiving the comment.
 import { useMemo } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import { readCachedRuntimeEnvironmentCapability } from '@/runtime/rpc/compatibility/runtime-compatibility-cache'
+import { useBotHostHas, useBotHostVerified } from '@/lib/bot-host-status'
 import type { NativeChatStructuredAttachmentSession } from '../../native-chat/attachments/uploads/native-chat-attachment-owner'
-import { BOTS_ITEM_COMMENT_ATTACHMENTS_RUNTIME_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
+import {
+  BOTS_ITEM_ATTACHMENT_STAGING_RUNTIME_CAPABILITY,
+  BOTS_ITEM_COMMENT_ATTACHMENTS_RUNTIME_CAPABILITY
+} from '../../../../../shared/bot-runtime-capabilities'
+import { botItemAttachmentTarget } from '../../../../../shared/agent-session/agent-session-attachments'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotItem } from '../../../../../shared/bots/bot-items'
 import { useBotHostLabel } from '../use-bot-host-label'
@@ -25,22 +28,45 @@ export type BotItemCommentAttachments = {
 
 export function useBotItemCommentAttachments(
   bot: Pick<Bot, 'hostId'>,
-  item: Pick<BotItem, 'chat'>,
+  item: Pick<BotItem, 'chat' | 'uid'>,
   target: BotItemCommentAttachTarget | null
 ): BotItemCommentAttachments {
   const t = useTranslate()
   const hostLabel = useBotHostLabel(bot.hostId)
   const environmentId = target?.runtimeEnvironmentId ?? null
-  // An unknown answer is no: an older host refuses the images field.
-  const hostTakes =
-    environmentId === null ||
-    readCachedRuntimeEnvironmentCapability(
-      environmentId,
-      BOTS_ITEM_COMMENT_ATTACHMENTS_RUNTIME_CAPABILITY
-    ) === true
+  const hostVerified = useBotHostVerified(bot.hostId)
+  const hostTakesComments = useBotHostHas(
+    bot.hostId,
+    BOTS_ITEM_COMMENT_ATTACHMENTS_RUNTIME_CAPABILITY
+  )
+  const hostTakesStaging = useBotHostHas(
+    bot.hostId,
+    BOTS_ITEM_ATTACHMENT_STAGING_RUNTIME_CAPABILITY
+  )
+  // An unknown answer still blocks uploads until verified, without claiming the host is outdated.
+  const hostTakes = environmentId === null || hostTakesComments
   const { id, gone, title } = item.chat
+  const itemTarget =
+    environmentId === null || hostTakesStaging ? botItemAttachmentTarget(item.uid) : null
   return useMemo((): BotItemCommentAttachments => {
-    if (gone) {
+    if (!hostTakes) {
+      const host = hostLabel ?? t('bots.items.comment.thisServer', 'This server')
+      return {
+        session: null,
+        blocked: hostVerified
+          ? t(
+              'bots.items.comment.hostTooOld',
+              '{{host}} needs an update to attach files to comments.',
+              { host }
+            )
+          : t(
+              'bots.groups.attachmentsHostUnreachable',
+              "Can't reach {{host}}. Check that it's online and connected, then try again.",
+              { host }
+            )
+      }
+    }
+    if (!itemTarget && gone) {
       return {
         session: null,
         blocked: t(
@@ -50,19 +76,12 @@ export function useBotItemCommentAttachments(
         )
       }
     }
-    if (!hostTakes) {
-      return {
-        session: null,
-        blocked: t(
-          'bots.items.comment.hostTooOld',
-          '{{host}} needs an update to attach files to comments.',
-          { host: hostLabel ?? t('bots.items.comment.thisServer', 'This server') }
-        )
-      }
-    }
     if (!target) {
       return { session: null, blocked: null }
     }
-    return { session: { sessionId: id, runtimeEnvironmentId: environmentId }, blocked: null }
-  }, [environmentId, gone, hostLabel, hostTakes, id, t, target, title])
+    return {
+      session: { sessionId: itemTarget ?? id, runtimeEnvironmentId: environmentId },
+      blocked: null
+    }
+  }, [environmentId, gone, hostLabel, hostTakes, hostVerified, id, itemTarget, t, target, title])
 }

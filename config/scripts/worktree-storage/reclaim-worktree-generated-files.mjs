@@ -4,7 +4,11 @@ import { runProcess } from '@orca/process-host'
 import { localRepositoryWorktrees } from './local-repository-worktrees.mjs'
 import { parseReclaimArguments } from './reclaim-worktree-command.mjs'
 
+const DEPENDENCY_OUTPUTS = ['node_modules']
 const BUILD_OUTPUTS = ['out', 'dist', 'build']
+const OUTPUTS = [...DEPENDENCY_OUTPUTS, ...BUILD_OUTPUTS]
+export const DEFAULT_GENERATED_MIN_AGE_DAYS = 30
+export const DEFAULT_BUILD_OUTPUT_MIN_AGE_DAYS = 7
 const PACKAGE_ROOTS = [
   [],
   ['mobile'],
@@ -63,7 +67,7 @@ async function packageRoots(worktree) {
 }
 
 async function generatedPaths(worktree, buildArtifactsOnly) {
-  const outputs = buildArtifactsOnly ? BUILD_OUTPUTS : ['node_modules', ...BUILD_OUTPUTS]
+  const outputs = buildArtifactsOnly ? BUILD_OUTPUTS : OUTPUTS
   const paths = new Set(
     [...(await packageRoots(worktree))].flatMap((root) => outputs.map((name) => join(root, name)))
   )
@@ -185,12 +189,18 @@ export async function reclaimWorktreeGeneratedFiles({
   repoRoot = process.cwd(),
   apply = false,
   buildArtifactsOnly = false,
-  generatedMinAgeDays = 30,
+  generatedMinAgeDays = DEFAULT_GENERATED_MIN_AGE_DAYS,
+  buildOutputMinAgeDays,
   excludeWorktree,
   report = console.log
 } = {}) {
   if (!Number.isFinite(generatedMinAgeDays) || generatedMinAgeDays < 0) {
     throw new Error('--generated-min-age-days requires a non-negative number')
+  }
+  const effectiveBuildMinAgeDays =
+    buildOutputMinAgeDays ?? Math.min(DEFAULT_BUILD_OUTPUT_MIN_AGE_DAYS, generatedMinAgeDays)
+  if (!Number.isFinite(effectiveBuildMinAgeDays) || effectiveBuildMinAgeDays < 0) {
+    throw new Error('--build-min-age-days requires a non-negative number')
   }
   const excluded = buildArtifactsOnly ? [] : [repoRoot, process.cwd()]
   if (excludeWorktree) {
@@ -198,7 +208,10 @@ export async function reclaimWorktreeGeneratedFiles({
   }
   const protectedPaths = await Promise.all(excluded.map((path) => realpath(path)))
   const { worktrees } = await localRepositoryWorktrees(repoRoot)
-  const cutoff = Date.now() - generatedMinAgeDays * 86_400_000
+  const now = Date.now()
+  const dependencyCutoff = now - generatedMinAgeDays * 86_400_000
+  const buildCutoff = now - effectiveBuildMinAgeDays * 86_400_000
+  const cutoffFor = (name) => (DEPENDENCY_OUTPUTS.includes(name) ? dependencyCutoff : buildCutoff)
   const candidates = []
   const result = { entries: 0, protected: 0, failed: 0 }
   for (const root of new Set(worktrees)) {
@@ -210,22 +223,24 @@ export async function reclaimWorktreeGeneratedFiles({
       continue
     }
     for (const path of await generatedPaths(worktree, buildArtifactsOnly)) {
-      const parentParts = relative(worktree, path).split(sep).slice(0, -1)
+      const relativeParts = relative(worktree, path).split(sep)
+      const parentParts = relativeParts.slice(0, -1)
       if (!(await descend(worktree, parentParts))) {
         continue
       }
+      const cutoff = buildArtifactsOnly ? buildCutoff : cutoffFor(relativeParts.at(-1))
       const original = await info(path)
       const file = buildArtifactsOnly && path.endsWith('.tsbuildinfo')
       if (!(file ? original?.isFile() : original?.isDirectory()) || original.mtimeMs > cutoff) {
         continue
       }
       if (await ignoredAndUntracked(worktree, path, !file)) {
-        candidates.push({ worktree, path, parentParts, original, file })
+        candidates.push({ worktree, path, parentParts, original, file, cutoff })
       }
     }
   }
 
-  async function processCandidate({ worktree, path, parentParts, original, file }) {
+  async function processCandidate({ worktree, path, parentParts, original, file, cutoff }) {
     try {
       if (!(await descend(worktree, parentParts))) {
         result.protected += 1
@@ -251,9 +266,9 @@ export async function reclaimWorktreeGeneratedFiles({
         try {
           await rm(path, { recursive: !file, force: true })
         } catch (error) {
+          // A read-only directory makes rm reject with EACCES under Node but ENOTEMPTY under Bun on macOS.
           if (
             file ||
-            // Bun can report ENOTEMPTY when a read-only directory blocks recursive removal.
             !['EACCES', 'EPERM', 'ENOTEMPTY'].includes(error.code) ||
             !(await descend(worktree, parentParts)) ||
             !sameEntry(original, await info(path))

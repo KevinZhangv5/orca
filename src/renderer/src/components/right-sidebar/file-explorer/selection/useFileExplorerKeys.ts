@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { getExplorerTreeView } from '@/store/slices/right-sidebar/right-sidebar-route'
 import type React from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
+import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import type { InlineInput } from '../mutations/file-explorer-inline-input-row'
 import type { TreeNode } from '../tree/file-explorer-types'
 import type { FileExplorerRowProjection } from '../tree/file-explorer-row-projection'
@@ -23,6 +25,12 @@ import { keybindingMatchesAction } from '../../../../../../shared/keybindings/ma
 import { translate } from '@/i18n/i18n'
 import { isEditableTarget } from '@/lib/text-input/focus/editable-target'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
+import { tryHandleFileExplorerDotfilesShortcut } from './file-explorer-dotfiles-shortcut'
+import {
+  tryHandleFileExplorerFindShortcut,
+  tryHandleFileExplorerSearchShortcut,
+  type OpenExplorerSearchOptions
+} from './file-explorer-search-shortcut'
 
 export function shouldIgnoreFileExplorerKeyTarget(target: EventTarget | null): boolean {
   return (
@@ -48,46 +56,19 @@ export function useFileExplorerKeys(opts: {
   requestDelete: (node: TreeNode) => void
   requestDeleteAll: (nodes: TreeNode[]) => void
   scrollToIndex: (index: number) => void
+  onOpenSearch?: (options?: OpenExplorerSearchOptions) => void
   activeWorktreeId: string | null
   pathOwner: LocalPathOpenOwner
 }): void {
   const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
   const rightSidebarTab = useAppStore((s) => s.rightSidebarTab)
-  const rightSidebarExplorerView = useAppStore((s) => s.rightSidebarExplorerView)
+  const rightSidebarExplorerView = useAppStore(getExplorerTreeView)
   const keybindings = useAppStore((s) => s.keybindings)
 
-  const rowProjectionRef = useRef(opts.rowProjection)
-  rowProjectionRef.current = opts.rowProjection
-  const expandedPathsRef = useRef(opts.expandedPaths)
-  expandedPathsRef.current = opts.expandedPaths
-  const canToggleDirectoriesRef = useRef(opts.canToggleDirectories)
-  canToggleDirectoriesRef.current = opts.canToggleDirectories
-  const inlineInputRef = useRef(opts.inlineInput)
-  inlineInputRef.current = opts.inlineInput
-  const selectedPathsRef = useRef(opts.selectedPaths)
-  selectedPathsRef.current = opts.selectedPaths
-  const selectedNodeRef = useRef(opts.selectedNode)
-  selectedNodeRef.current = opts.selectedNode
-  const pathOwnerRef = useRef(opts.pathOwner)
+  const optsRef = useRef(opts)
   useLayoutEffect(() => {
-    pathOwnerRef.current = opts.pathOwner
-  }, [opts.pathOwner])
-  const startRenameRef = useRef(opts.startRename)
-  startRenameRef.current = opts.startRename
-  const requestDeleteRef = useRef(opts.requestDelete)
-  requestDeleteRef.current = opts.requestDelete
-  const requestDeleteAllRef = useRef(opts.requestDeleteAll)
-  requestDeleteAllRef.current = opts.requestDeleteAll
-  const activateNodeRef = useRef(opts.activateNode)
-  activateNodeRef.current = opts.activateNode
-  const moveSelectionRef = useRef(opts.moveSelection)
-  moveSelectionRef.current = opts.moveSelection
-  const toggleDirRef = useRef(opts.toggleDir)
-  toggleDirRef.current = opts.toggleDir
-  const scrollToIndexRef = useRef(opts.scrollToIndex)
-  scrollToIndexRef.current = opts.scrollToIndex
-  const activeWorktreeIdRef = useRef(opts.activeWorktreeId)
-  activeWorktreeIdRef.current = opts.activeWorktreeId
+    optsRef.current = opts
+  })
 
   useEffect(() => {
     // Use virtual-row data-index; inline rename has no TreeNode and falls back to the row above.
@@ -105,7 +86,7 @@ export function useFileExplorerKeys(opts: {
         return null
       }
       const idx = Number(raw)
-      if (rowProjectionRef.current.getRowAtIndex(idx) === null) {
+      if (optsRef.current.rowProjection.getRowAtIndex(idx) === null) {
         return idx > 0 ? idx - 1 : null
       }
       return idx
@@ -134,116 +115,120 @@ export function useFileExplorerKeys(opts: {
       button?.focus()
     }
 
-    const isDirExpanded = (path: string): boolean => {
-      return expandedPathsRef.current.has(path)
-    }
+    const isDirExpanded = (path: string): boolean => optsRef.current.expandedPaths.has(path)
 
     const onKeyDown = (e: KeyboardEvent): void => {
+      if (!rightSidebarOpen || rightSidebarTab !== 'explorer' || optsRef.current.inlineInput) {
+        return
+      }
+      const platform = getShortcutPlatform()
       if (
-        !rightSidebarOpen ||
-        rightSidebarTab !== 'explorer' ||
-        rightSidebarExplorerView !== 'files'
+        tryHandleFileExplorerFindShortcut({
+          event: e,
+          platform,
+          keybindings,
+          containerRef: opts.containerRef,
+          onOpenSearch: optsRef.current.onOpenSearch
+        })
       ) {
         return
       }
-      if (inlineInputRef.current) {
-        return
-      }
-      if (shouldIgnoreFileExplorerKeyTarget(e.target)) {
+      if (rightSidebarExplorerView !== 'files' || shouldIgnoreFileExplorerKeyTarget(e.target)) {
         return
       }
 
-      // Undo owns the whole shell, including Radix’s scrollbar sibling outside the viewport.
-      const inExplorer = focusInExplorer()
-      const platform = getShortcutPlatform()
+      // Undo and dotfiles toggle own the whole shell, including Radix’s scrollbar sibling outside the viewport.
+      if (!focusInExplorer()) {
+        return
+      }
+      if (
+        tryHandleFileExplorerDotfilesShortcut({
+          event: e,
+          platform,
+          keybindings,
+          activeWorktreeId: optsRef.current.activeWorktreeId,
+          containerRef: opts.containerRef
+        })
+      ) {
+        return
+      }
       const wantUndo =
         keybindingMatchesAction('fileExplorer.undo', e, platform, keybindings) &&
         fileExplorerHasUndo()
       const wantRedo =
         keybindingMatchesAction('fileExplorer.redo', e, platform, keybindings) &&
         fileExplorerHasRedo()
-      if (inExplorer && (wantUndo || wantRedo)) {
+      if (wantUndo || wantRedo) {
         e.preventDefault()
         const run = wantRedo ? redoFileExplorer() : undoFileExplorer()
         void run.catch((err: unknown) => {
           toast.error(
-            err instanceof Error
-              ? err.message
-              : translate(
-                  'auto.components.right.sidebar.useFileExplorerKeys.8adb953095',
-                  'Operation failed'
-                )
+            readIpcErrorDetail(err) ??
+              translate(
+                'auto.components.right.sidebar.useFileExplorerKeys.8adb953095',
+                'Operation failed'
+              )
           )
         })
         return
       }
 
-      if (focusInExplorer()) {
-        if (
-          applyFileExplorerNavigation(
-            {
-              rowProjection: rowProjectionRef.current,
-              activeWorktreeId: activeWorktreeIdRef.current,
-              selectedNode: selectedNodeRef.current,
-              isExpanded: isDirExpanded,
-              canToggleDirectories: canToggleDirectoriesRef.current,
-              findFocusedIndex,
-              handlers: {
-                moveSelection: moveSelectionRef.current,
-                toggleDir: toggleDirRef.current,
-                scrollToIndex: scrollToIndexRef.current,
-                focusRowAtIndex
-              }
-            },
-            e
-          )
-        ) {
-          return
-        }
-
-        if (e.key === ' ' && !e.shiftKey) {
-          const focused = findFocusedIndex()
-          const node =
-            (focused !== null ? rowProjectionRef.current.getRowAtIndex(focused) : null) ??
-            selectedNodeRef.current
-          if (node) {
-            e.preventDefault()
-            activateNodeRef.current(node)
-            return
-          }
-        }
-
-        const focused = findFocusedIndex()
-        const node =
-          (focused !== null ? rowProjectionRef.current.getRowAtIndex(focused) : null) ??
-          selectedNodeRef.current
-        // Rows listed through an outside folder link are browse-only; main refuses their writes.
-        if (node && !node.outsideProject) {
-          if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
-            e.preventDefault()
-            startRenameRef.current(node)
-            return
-          }
-          const wantsDelete = keybindingMatchesAction(
-            'fileExplorer.delete',
-            e,
-            platform,
-            keybindings
-          )
-          if (wantsDelete) {
-            e.preventDefault()
-            const selectedNodes = rowProjectionRef.current
-              .getRowsByPaths(selectedPathsRef.current)
-              .filter((selected) => !selected.outsideProject)
-            requestDeleteAllRef.current(selectedNodes.length > 1 ? selectedNodes : [node])
-            return
-          }
-        }
-      }
-
-      if (!focusInExplorer()) {
+      if (
+        applyFileExplorerNavigation(
+          {
+            rowProjection: optsRef.current.rowProjection,
+            activeWorktreeId: optsRef.current.activeWorktreeId,
+            selectedNode: optsRef.current.selectedNode,
+            isExpanded: isDirExpanded,
+            canToggleDirectories: optsRef.current.canToggleDirectories,
+            findFocusedIndex,
+            handlers: {
+              moveSelection: optsRef.current.moveSelection,
+              toggleDir: optsRef.current.toggleDir,
+              scrollToIndex: optsRef.current.scrollToIndex,
+              focusRowAtIndex
+            }
+          },
+          e
+        )
+      ) {
         return
       }
+
+      if (tryHandleFileExplorerSearchShortcut(e, optsRef.current.onOpenSearch)) {
+        return
+      }
+
+      const inToolbar =
+        document.activeElement instanceof Element &&
+        document.activeElement.closest('[data-explorer-toolbar]') !== null
+      const focused = findFocusedIndex()
+      const node =
+        (focused !== null ? optsRef.current.rowProjection.getRowAtIndex(focused) : null) ??
+        optsRef.current.selectedNode
+      if (!inToolbar && e.key === ' ' && !e.shiftKey && node) {
+        e.preventDefault()
+        optsRef.current.activateNode(node)
+        return
+      }
+
+      // Rows listed through an outside folder link are browse-only; main refuses their writes.
+      if (node && !node.outsideProject) {
+        if (
+          !inToolbar &&
+          e.key === 'Enter' &&
+          !e.metaKey &&
+          !e.ctrlKey &&
+          !e.altKey &&
+          !e.shiftKey
+        ) {
+          e.preventDefault()
+          optsRef.current.startRename(node)
+          return
+        }
+      }
+
+      const wantsDelete = keybindingMatchesAction('fileExplorer.delete', e, platform, keybindings)
       const wantsCopyRelativePath = keybindingMatchesAction(
         'fileExplorer.copyRelativePath',
         e,
@@ -262,17 +247,24 @@ export function useFileExplorerKeys(opts: {
         platform,
         keybindings
       )
-      if (!wantsCopyRelativePath && !wantsCopyPath && !wantsOpenWithSystemDefault) {
+      if (!wantsDelete && !wantsCopyRelativePath && !wantsCopyPath && !wantsOpenWithSystemDefault) {
         return
       }
 
-      const focused = findFocusedIndex()
-      const node =
-        (focused !== null ? rowProjectionRef.current.getRowAtIndex(focused) : null) ??
-        selectedNodeRef.current
-      const selectedNodes = rowProjectionRef.current.getRowsByPaths(selectedPathsRef.current)
-      const fallbackNodes = selectedNodes.length > 0 ? selectedNodes : node ? [node] : []
-      if (fallbackNodes.length === 0) {
+      // Act on the highlighted rows; the focused row can be one the user just deselected.
+      const selectedNodes = optsRef.current.rowProjection.getRowsByPaths(
+        optsRef.current.selectedPaths
+      )
+      const targetNodes = selectedNodes.length > 0 ? selectedNodes : node ? [node] : []
+      if (wantsDelete) {
+        const deletableNodes = targetNodes.filter((target) => !target.outsideProject)
+        if (deletableNodes.length > 0) {
+          e.preventDefault()
+          optsRef.current.requestDeleteAll(deletableNodes)
+        }
+        return
+      }
+      if (targetNodes.length === 0) {
         return
       }
       // ⌘O (Mac) / Ctrl+O — the type's pinned app, else the OS file association.
@@ -280,9 +272,9 @@ export function useFileExplorerKeys(opts: {
       if (wantsOpenWithSystemDefault) {
         e.preventDefault()
         void openPathWithPreferredApplication(
-          (node ?? fallbackNodes[0]).path,
+          (node ?? targetNodes[0]).path,
           undefined,
-          pathOwnerRef.current
+          optsRef.current.pathOwner
         )
         return
       }
@@ -290,14 +282,14 @@ export function useFileExplorerKeys(opts: {
       if (wantsCopyRelativePath) {
         e.preventDefault()
         window.api.ui.writeClipboardText(
-          formatFileExplorerPathsForClipboard(fallbackNodes, 'relative', pathOwnerRef.current)
+          formatFileExplorerPathsForClipboard(targetNodes, 'relative', optsRef.current.pathOwner)
         )
         return
       }
       if (wantsCopyPath) {
         e.preventDefault()
         window.api.ui.writeClipboardText(
-          formatFileExplorerPathsForClipboard(fallbackNodes, 'absolute', pathOwnerRef.current)
+          formatFileExplorerPathsForClipboard(targetNodes, 'absolute', optsRef.current.pathOwner)
         )
       }
     }

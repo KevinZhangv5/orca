@@ -1,3 +1,4 @@
+import { fileExplorerOwnerReadOnly } from '../tree/file-explorer-types'
 import { useCallback } from 'react'
 import type React from 'react'
 import type { RefObject } from 'react'
@@ -25,6 +26,7 @@ type UseFileExplorerHandlersParams = {
       mode: 'edit'
       runtimeEnvironmentId?: string | null
       followWorkspaceSymlinks?: boolean
+      readOnly?: boolean
     },
     options?: {
       preview?: boolean
@@ -137,6 +139,7 @@ export async function activateFileExplorerNode(args: {
       ...(fileRuntimeEnvironmentId && (linkedAncestor || node.isSymlink)
         ? { followWorkspaceSymlinks: true }
         : {}),
+      ...(fileExplorerOwnerReadOnly(node.operationOwner) ? { readOnly: true } : {}),
       language: detectLanguage(node.name),
       mode: 'edit'
     },

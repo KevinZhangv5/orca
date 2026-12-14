@@ -8,19 +8,21 @@ import type { NativeChatTimedRow } from './conversation/slots/native-chat-timed-
 import type { NativeChatSubagentView } from './subagents/native-chat-open-subagent'
 import type { StructuredAgentSubagentRoster } from '../../../../shared/agent-session/view/structured-agent-session-subagent-roster'
 import type { NativeChatRailOutlineEntry } from './viewport/rail/native-chat-message-rail-items'
-import type {
-  AgentJournalRenderItem,
-  AgentJournalSubmission
-} from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionLatestTurn } from '../../../../shared/agent-session/agent-session-wire'
 import type { NativeChatSettledTurns } from '../../../../shared/native-chat/transcript/turns/native-chat-turn-status'
 import type { NativeChatAwaitingInput } from '../../../../shared/native-chat/transcript/turns/native-chat-terminal-turn'
 import type { NativeChatBotKickoffView } from './native-chat-bot-kickoff-view'
-import type { useNativeChatMessageListHandle } from './messages/actions/use-native-chat-reveal-latest'
+import type { NativeChatMessageListHandle } from './messages/actions/use-native-chat-reveal-latest'
+import type {
+  AgentJournalRenderItem,
+  AgentJournalSubmission
+} from '../../../../shared/agent-session/journal/agent-session-journal-types'
 
 export type NativeChatMessageListProps = {
+  /** The worker chip, drawn at the transcript's end over it, above the docked task list. */
+  workerChip?: React.ReactNode
   turnBot?: BotChatIdentity | null
-  ref?: Parameters<typeof useNativeChatMessageListHandle>[0]
+  ref?: React.Ref<NativeChatMessageListHandle>
   session: NativeChatLiveSession
   structuredAttachments?: boolean
   journalItems?: readonly AgentJournalRenderItem[]
@@ -32,7 +34,7 @@ export type NativeChatMessageListProps = {
   journalHostWork?: StructuredAgentSessionHostWork
   /** Every subagent the session's rosters named, whether or not its roster row is loaded. */
   subagentRoster?: StructuredAgentSubagentRoster
-  /** The subagent shown in place of the conversation (its own rows, no turns), and how to open one. */
+  /** The subagent a sheet shows instead of the conversation (its own rows, no turns), and how to open one. */
   subagentView?: NativeChatSubagentView
   /** User messages older than the loaded window, from the host's outline. */
   railOutline?: readonly NativeChatRailOutlineEntry[] | null

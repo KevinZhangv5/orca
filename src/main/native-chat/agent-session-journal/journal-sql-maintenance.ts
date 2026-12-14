@@ -1,3 +1,4 @@
+import type { ConnectorFailure } from '../../../shared/connectors/connector-cloud-contract'
 import { prepareJournalLegacyClaimsInsert } from './database/journal-legacy-claims'
 import { createHash } from 'node:crypto'
 import type { LegacyDestinationIdentity } from './journal-legacy-retirement-files'
@@ -5,6 +6,7 @@ import type { LegacyClaim } from './journal-legacy-content-proof'
 import {
   JOURNAL_LEGACY_ORIGINAL,
   JOURNAL_LEGACY_RETIREMENT,
+  JOURNAL_LEGACY_RETIREMENT_REPORTED,
   type JournalLegacyRetirementState
 } from './journal-legacy-retirement-state'
 import { JOURNAL_LEGACY_SOURCE_RECEIPT } from './database/journal-legacy-source-receipt'
@@ -25,17 +27,22 @@ import {
   completeJournalDomainCompaction,
   journalDomainCompactionState,
   pruneJournalDomainRetiredPage,
-  reclaimJournalDomainPage,
   type JournalDomainMaintenance,
   type JournalDomainMaintenanceResult
 } from './journal-domain-maintenance'
+import { reclaimJournalDomainPage } from './journal-domain-page-reclaim'
 import { compactJournalStoredOutputPage } from './journal-stored-output-compaction'
+import { commitPreparedStoredOutputRow } from './journal-stored-output-oversized'
+import { cleanupJournalDerivedJsonPage } from './journal-derived-json-cleanup'
+import { backfillJournalPromptEligibility } from './database/journal-prompt-eligibility'
 import { pruneJournalSqlEventTail, type JournalSqlEventTailResult } from './journal-sql-event-tail'
 import {
   discardJournalDomainImportPage,
   type JournalDomainImportDiscard
 } from './journal-domain-import-discard'
+import { readDeletedChats } from './journal-deleted-chats'
 import { discardForgottenJournalChatPage } from './journal-forgotten-chats'
+import { applyRewindCheckpointStorage } from '../checkpoints/rewind-checkpoint-sqlite'
 import { installAgentSessionStoreRows } from '../../runtime/agent-session/records/agent-session-record-rows'
 import { storedAgentSessionBackground } from '../../runtime/agent-session/records/agent-session-tab-table'
 import type { JournalSqlStoredRecords } from './journal-sql-database-read'
@@ -45,12 +52,16 @@ import {
   cutJournalConnectorReplies,
   fillJournalConnectorReplies,
   recutJournalConnectorReplies,
+  holdJournalConnectorRepliesForRetry,
   releaseJournalConnectorClaim,
   sentJournalConnectorReplies
 } from './connector-replies/journal-connector-replies'
+import { updateJournalConnectorAcknowledgement } from './connector-replies/journal-connector-replies-read'
 import type {
+  JournalConnectorAcknowledgement,
   JournalConnectorReplyCut,
   JournalConnectorReplyCutRows,
+  JournalConnectorReplyRetryRows,
   JournalConnectorReplyFill,
   JournalConnectorReplyKey
 } from '../../../shared/agent-session/journal/journal-connector-reply'
@@ -62,9 +73,12 @@ export type JournalPagedMaintenanceKind =
   | 'page-reclaim'
   | 'chat-discard'
   | 'stored-output-compaction'
+  | 'derived-json-cleanup'
 
 export type JournalSqlMaintenance =
   | { kind: 'legacy-retirement-state' }
+  | { kind: 'prompt-eligibility-page'; sessionId: string }
+  | { kind: 'legacy-retirement-reported'; value: string }
   | { kind: 'legacy-claims-absorb'; claims: readonly LegacyClaim[] }
   | {
       kind: 'legacy-originals-keep'
@@ -97,19 +111,28 @@ export type JournalSqlMaintenance =
   | { kind: 'connector-replies-fill'; fills: readonly JournalConnectorReplyFill[]; now: number }
   | { kind: 'connector-replies-sent'; keys: readonly JournalConnectorReplyKey[]; now: number }
   | { kind: 'connector-replies-cut'; rows: JournalConnectorReplyCutRows }
-  | { kind: 'connector-replies-recut'; claimMessageId: string; cut: JournalConnectorReplyCut }
+  | {
+      kind: 'connector-replies-recut'
+      claimMessageId: string
+      cut: JournalConnectorReplyCut
+      failure?: ConnectorFailure
+    }
   | { kind: 'connector-replies-release'; claimMessageId: string }
+  | { kind: 'connector-replies-retry-hold'; rows: JournalConnectorReplyRetryRows }
+  | { kind: 'connector-replies-acknowledge'; acknowledgement: JournalConnectorAcknowledgement }
 
 export type JournalSqlProjectionState = JournalDomainImportState
 
 export type JournalSqlMaintenanceResult =
   | ({ kind: 'legacy-retirement-state' } & JournalLegacyRetirementState)
+  | ReturnType<typeof backfillJournalPromptEligibility>
   | { kind: 'records'; records: JournalSqlStoredRecords }
   | JournalForkStageResult
   | JournalSqlProjectionState
   | JournalSqlEventTailResult
   | JournalDomainMaintenanceResult
   | JournalDomainImportDiscard
+  | { kind: 'connector-reply-acknowledgements'; keys: JournalConnectorReplyKey[] }
   | ReturnType<typeof discardForgottenJournalChatPage>
   | boolean
   | string
@@ -120,6 +143,8 @@ export function applyJournalSqlMaintenance(
   operation: JournalSqlMaintenance
 ): JournalSqlMaintenanceResult {
   switch (operation.kind) {
+    case 'prompt-eligibility-page':
+      return backfillJournalPromptEligibility(db, operation.sessionId)
     case 'legacy-retirement-state': {
       const value = (key: string) =>
         db
@@ -131,7 +156,8 @@ export function applyJournalSqlMaintenance(
         receipt: value(JOURNAL_LEGACY_SOURCE_RECEIPT),
         kept: value(JOURNAL_LEGACY_REVISIONS_KEPT) !== null,
         convertedBy: value(JOURNAL_LEGACY_CONVERTED_BY),
-        retirement: value(JOURNAL_LEGACY_RETIREMENT)
+        retirement: value(JOURNAL_LEGACY_RETIREMENT),
+        reported: value(JOURNAL_LEGACY_RETIREMENT_REPORTED)
       }
     }
     case 'legacy-claims-absorb': {
@@ -155,6 +181,12 @@ export function applyJournalSqlMaintenance(
       }
       return true
     }
+    case 'legacy-retirement-reported':
+      db.prepare('INSERT OR REPLACE INTO agent_session_store_meta(key,value) VALUES(?,?)').run(
+        JOURNAL_LEGACY_RETIREMENT_REPORTED,
+        operation.value
+      )
+      return true
     case 'legacy-retirement-save':
       db.prepare('INSERT OR REPLACE INTO agent_session_store_meta(key,value) VALUES(?,?)').run(
         JOURNAL_LEGACY_RETIREMENT,
@@ -170,6 +202,7 @@ export function applyJournalSqlMaintenance(
         kind: 'records',
         records: {
           ...records,
+          deletedChats: readDeletedChats(db),
           sessionTabs: records.sessionTabs?.entries() ?? null,
           backgroundSessions: storedAgentSessionBackground(records.sessionTabs)
         }
@@ -187,8 +220,13 @@ export function applyJournalSqlMaintenance(
       return journalDomainImportState(db, operation.sessionId)
     case 'import-discard':
       return discardJournalDomainImportPage(db, operation.sessionId)
-    case 'chat-discard':
-      return discardForgottenJournalChatPage(db, operation.sessionId)
+    case 'chat-discard': {
+      const result = discardForgottenJournalChatPage(db, operation.sessionId)
+      if (result.discarded) {
+        applyRewindCheckpointStorage(db, { kind: 'mark-deleting', sessionId: operation.sessionId })
+      }
+      return result
+    }
     case 'connector-replies-fill':
       return fillJournalConnectorReplies(db, operation.fills, operation.now) > 0
     case 'connector-replies-sent':
@@ -197,9 +235,23 @@ export function applyJournalSqlMaintenance(
     case 'connector-replies-cut':
       return cutJournalConnectorReplies(db, operation.rows) > 0
     case 'connector-replies-recut':
-      return recutJournalConnectorReplies(db, operation.claimMessageId, operation.cut) > 0
+      return (
+        recutJournalConnectorReplies(
+          db,
+          operation.claimMessageId,
+          operation.cut,
+          operation.failure
+        ) > 0
+      )
     case 'connector-replies-release':
       return releaseJournalConnectorClaim(db, operation.claimMessageId) > 0
+    case 'connector-replies-retry-hold':
+      return holdJournalConnectorRepliesForRetry(db, operation.rows) > 0
+    case 'connector-replies-acknowledge':
+      return {
+        kind: 'connector-reply-acknowledgements',
+        keys: updateJournalConnectorAcknowledgement(db, operation.acknowledgement)
+      }
     case 'import-page':
       return insertJournalDomainImportPage(db, operation.target, operation.page)
     case 'import-finish':
@@ -222,5 +274,9 @@ export function applyJournalSqlMaintenance(
       return null
     case 'stored-output-compaction':
       return compactJournalStoredOutputPage(db)
+    case 'stored-output-commit-prepared':
+      return commitPreparedStoredOutputRow(db, operation.prepared)
+    case 'derived-json-cleanup':
+      return cleanupJournalDerivedJsonPage(db)
   }
 }

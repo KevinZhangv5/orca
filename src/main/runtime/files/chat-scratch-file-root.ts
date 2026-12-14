@@ -1,5 +1,5 @@
 import { lstat } from 'node:fs/promises'
-import { basename, dirname, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import type { RuntimeStore } from '../construction/runtime-store-contract'
 import {
   resolveAuthorizedPath,
@@ -20,12 +20,12 @@ function chatScratchRoot(): string {
   return nativeChatScratchRootFor(getProfileUserDataPath())
 }
 
-export function resolveRuntimeAuthorizedPath(
+export async function resolveRuntimeAuthorizedPath(
   targetPath: string,
   store: RuntimeStore,
   options: ResolveAuthorizedPathOptions = {}
 ): Promise<string> {
-  const floating = getFloatingWorkspaceFileRoots(store)
+  const floating = await getFloatingWorkspaceFileRoots(store)
   const scratchRoot = chatScratchRoot()
   const { workspaceLinkRoot } = options
   return resolveAuthorizedPath(targetPath, store, {
@@ -49,7 +49,11 @@ export async function resolveChatScratchSelectorFolder(selector: string): Promis
     return null
   }
   const folder = selector.slice(PATH_SELECTOR_PREFIX.length)
-  if (dirname(folder) !== chatScratchRoot() || !SCRATCH_FOLDER_NAME.test(basename(folder))) {
+  // Only the canonical spelling: a trailing separator would make lstat follow a symlinked folder.
+  if (
+    folder !== join(chatScratchRoot(), basename(folder)) ||
+    !SCRATCH_FOLDER_NAME.test(basename(folder))
+  ) {
     return null
   }
   try {

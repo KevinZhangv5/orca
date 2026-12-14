@@ -1,7 +1,9 @@
+import { CopyX, X } from 'lucide-react-native'
 import type { MarkdownDocState } from '../../files/session-documents/session-document-state'
 import type { MobileSessionTab } from './mobile-session-tabs'
 import type { ActionSheetAction } from '../../components/sheets/ActionSheetModal'
 import { selectBulkCloseTabs, type BulkTabCloseMode } from './mobile-tab-close-selection'
+import { countMobileSessionDesktopTabs } from './mobile-session-tab-rows'
 import { closeTabsAfterConfirmation } from '../../../../src/shared/workspace-layout/tab-groups/bulk-tab-close-confirmation'
 import { translate } from '../../i18n/mobile-i18n'
 
@@ -10,8 +12,8 @@ type BulkCloseSheetDeps = {
   markdownDocs: ReadonlyMap<string, MarkdownDocState>
   activeSessionTabIdRef: { readonly current: string | null }
   switchSessionTab: (tab: MobileSessionTab) => void
-  closeSessionTab: (tab: MobileSessionTab) => Promise<void>
-  confirmBulkClose: (mode: BulkTabCloseMode) => Promise<boolean>
+  closeSessionTab: (tab: MobileSessionTab) => Promise<unknown>
+  confirmBulkClose: (mode: BulkTabCloseMode, count: number) => Promise<boolean>
 }
 
 // Pass tab ids so long-press sheets share bulk-close orchestration without retaining full tabs.
@@ -54,20 +56,20 @@ export function createBulkCloseSheetActions(deps: BulkCloseSheetDeps) {
       {
         mode: 'others',
         id: 'closeOtherTabs',
-        label: translate('session.bulkCloseSheetActions.closeOtherTabs', 'Close Other Tabs')
+        label: translate('session.bulkCloseSheetActions.closeOtherTabs', 'Close other tabs')
       },
       {
         mode: 'right',
         id: 'closeTabsToRight',
         label: translate(
           'session.bulkCloseSheetActions.closeTabsToRight',
-          'Close Tabs to the Right'
+          'Close tabs to the right'
         )
       },
       {
         mode: 'left',
         id: 'closeTabsToLeft',
-        label: translate('session.bulkCloseSheetActions.closeTabsToLeft', 'Close Tabs to the Left')
+        label: translate('session.bulkCloseSheetActions.closeTabsToLeft', 'Close tabs to the left')
       }
     ]
     return actions
@@ -75,13 +77,21 @@ export function createBulkCloseSheetActions(deps: BulkCloseSheetDeps) {
       .map(({ mode, id, label }) => ({
         id,
         label,
+        icon: CopyX,
         destructive: true,
         // The confirmation modal must wait for this sheet to unmount (#10331).
         closeBeforePress: true,
         onPress: () => {
           void closeTabsAfterConfirmation(
             () => selectClosable(anchor.id, mode).map((candidate) => candidate.id),
-            () => deps.confirmBulkClose(mode),
+            // A split counts once, as the bar and the sheet count it.
+            () =>
+              deps.confirmBulkClose(
+                mode,
+                countMobileSessionDesktopTabs(
+                  selectClosable(anchor.id, mode).map((tab) => ({ tab }))
+                )
+              ),
             (tabIds) => void bulkClose(anchor, tabIds)
           )
         }
@@ -90,21 +100,17 @@ export function createBulkCloseSheetActions(deps: BulkCloseSheetDeps) {
 }
 
 export function createCloseWithBulkActions(
-  closeSessionTab: (tab: MobileSessionTab) => Promise<void>,
+  closeSessionTab: (tab: MobileSessionTab) => Promise<unknown>,
   bulkActions: ReturnType<typeof createBulkCloseSheetActions>
 ) {
-  return (target: MobileSessionTab | null, dismiss: () => void): ActionSheetAction[] => [
+  return (target: MobileSessionTab): ActionSheetAction[] => [
     {
       id: 'close',
-      label: translate('common.close', 'Close'),
+      label: translate('session.tabMenu.closeTab', 'Close tab'),
+      icon: X,
       destructive: true,
-      onPress: () => {
-        dismiss()
-        if (target) {
-          void closeSessionTab(target)
-        }
-      }
+      onPress: () => void closeSessionTab(target)
     },
-    ...bulkActions(target?.id)
+    ...bulkActions(target.id)
   ]
 }

@@ -32,7 +32,7 @@ export type WindowShortcutAction =
   | { type: 'toggleFloatingTerminal' }
   | { type: 'toggleLeftSidebar' }
   | { type: 'toggleRightSidebar' }
-  | { type: 'openQuickOpen' }
+  | { type: 'toggleQuickOpen' }
   | { type: 'toggleQuickCommandsMenu' }
   | { type: 'openNewWorkspace' }
   | { type: 'openWorkspaceBoard' }
@@ -149,12 +149,18 @@ export function nativeZoomCommandMatchesKeybindings(
   )
 }
 
+export type WindowShortcutResolveOptions = KeybindingMatchOptions & {
+  /** Absent = inactive: the chord then resolves to whatever else owns it, or passes through. */
+  floatingWorkspaceShortcutsActive?: boolean
+}
+
 export function resolveWindowShortcutAction(
   input: WindowShortcutInput,
   platform: NodeJS.Platform,
   keybindings?: KeybindingOverrides,
-  options: KeybindingMatchOptions = {}
+  resolveOptions: WindowShortcutResolveOptions = {}
 ): WindowShortcutAction | null {
+  const { floatingWorkspaceShortcutsActive, ...options } = resolveOptions
   if (keybindingMatchesAction('worktree.history.back', input, platform, keybindings, options)) {
     return {
       type: 'worktreeHistoryNavigate',
@@ -169,7 +175,10 @@ export function resolveWindowShortcutAction(
     }
   }
 
-  if (keybindingMatchesAction('floatingTerminal.toggle', input, platform, keybindings, options)) {
+  if (
+    floatingWorkspaceShortcutsActive === true &&
+    keybindingMatchesAction('floatingTerminal.toggle', input, platform, keybindings, options)
+  ) {
     return { type: 'toggleFloatingTerminal' }
   }
 
@@ -206,7 +215,7 @@ export function resolveWindowShortcutAction(
   }
 
   if (keybindingMatchesAction('worktree.quickOpen', input, platform, keybindings, options)) {
-    return { type: 'openQuickOpen' }
+    return { type: 'toggleQuickOpen' }
   }
 
   // Route workspace-create through main so contentEditable/browser guests cannot bypass it. Keep Shift for the former Create-from chord.
@@ -289,7 +298,7 @@ const WINDOW_SHORTCUT_ACTION_IDS = {
   toggleFloatingTerminal: 'floatingTerminal.toggle',
   toggleLeftSidebar: 'sidebar.left.toggle',
   toggleRightSidebar: 'sidebar.right.toggle',
-  openQuickOpen: 'worktree.quickOpen',
+  toggleQuickOpen: 'worktree.quickOpen',
   toggleQuickCommandsMenu: 'tab.openQuickCommandsMenu',
   openNewWorkspace: 'workspace.create',
   openWorkspaceBoard: 'workspace.openBoard',

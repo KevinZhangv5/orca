@@ -14,12 +14,16 @@ import {
 import type { AgentSessionModelCatalogResult } from '../../agent-session/agent-session-wire'
 import type { AgentSessionModelOption } from '../../agent-session/options/model-catalog/agent-session-model-option'
 import {
+  agentMenuRowReady,
   agentMenuRowSupportsChat,
   orderAgentLaunchPickerAgents,
   type NewTabAgentMenuRow
 } from './agent-launch-picker-rows'
 import type { TuiAgent } from '../catalog/tui-agent'
-import type { AgentChatPermissionMode } from '../permissions/agent-chat-permission-mode'
+import type {
+  AgentChatPermissionChoice,
+  AgentChatPermissionMode
+} from '../permissions/agent-chat-permission-mode'
 import type { CurrentActionSelection } from '../../source-control/ai/recipes/source-control-action-selection'
 
 export type AgentPickerSurface = 'chat' | 'terminal'
@@ -29,6 +33,18 @@ export type AgentPickerModel = AgentSessionModelOption & {
   /** Listed only by a matching search, or while it is the current choice. */
   hidden?: true
 }
+export type AgentPickerKeptDefaultPermission =
+  | {
+      status: 'ready'
+      choice: AgentChatPermissionChoice
+      badgeLabel: string
+      tooltip: string
+    }
+  | {
+      status: 'unavailable'
+      label: string
+      badgeLabel: string
+    }
 export type AgentPickerEntry = {
   textGeneration?: TextActionPickerCatalog
   agent: TuiAgent
@@ -50,9 +66,15 @@ export type AgentPickerEntry = {
   worktreeId?: string
   defaultsPending?: boolean
   structuredDefaultsPending?: boolean
+  /** The workspace's chat seed could not be read: the host applies its own default, so no
+   *  listed model is shown as chosen. */
+  structuredDefaultsUnread?: boolean
   /** Chooses a setup to keep (a bot's), not a launch: these permissions in the card with
    *  the inherited one as a choice, or none where the permission is set beside the picker. */
-  keptSetup?: { permissions?: readonly AgentChatPermissionMode[]; inheritLabel?: string }
+  keptSetup?: {
+    permissions?: readonly AgentChatPermissionMode[]
+    defaultPermission?: AgentPickerKeptDefaultPermission
+  }
 }
 export type AgentPickerDraft = {
   agent: TuiAgent
@@ -196,25 +218,31 @@ export function agentPickerEntriesFromRows(
   defaultAgent: TuiAgent | 'blank' | null | undefined
 ): AgentPickerEntry[] {
   // Why: rows are grouped by surface, so first appearance would rank every chat agent above every CLI one.
-  return orderAgentLaunchPickerAgents(defaultAgent, [...new Set(rows.map((row) => row.agent))]).map(
-    (agent) => {
-      const own = rows.filter((row) => row.agent === agent)
-      const chatDefault = own.some((row) => row.kind === 'chat')
-      const chat = own.some(agentMenuRowSupportsChat)
-      return {
-        agent,
-        label: label(agent),
-        rows: own,
-        surfaces: [
-          ...(chat ? ['chat' as const] : []),
-          ...(detected.includes(agent) ? ['terminal' as const] : [])
-        ],
-        defaultSurface: chatDefault ? 'chat' : 'terminal',
-        ...seed(agent),
-        catalog: { origin: 'unknown' }
-      }
+  const entries = orderAgentLaunchPickerAgents(defaultAgent, [
+    ...new Set(rows.map((row) => row.agent))
+  ]).map((agent): AgentPickerEntry => {
+    const own = rows.filter((row) => row.agent === agent)
+    const chatDefault = own.some((row) => row.kind === 'chat')
+    const chat = own.some(agentMenuRowSupportsChat)
+    return {
+      agent,
+      label: label(agent),
+      rows: own,
+      surfaces: [
+        ...(chat ? ['chat' as const] : []),
+        ...(detected.includes(agent) ? ['terminal' as const] : [])
+      ],
+      defaultSurface: chatDefault ? 'chat' : 'terminal',
+      ...seed(agent),
+      catalog: { origin: 'unknown' }
     }
-  )
+  })
+  // Agents ready on this host lead, so the many it lacks never bury the few it has.
+  const ready = entries.map((entry) => entry.rows.some(agentMenuRowReady))
+  return [
+    ...entries.filter((_, index) => ready[index]),
+    ...entries.filter((_, index) => !ready[index])
+  ]
 }
 
 export { agentPickerHydrationQueue } from './agent-launch-picker-rows'

@@ -5,12 +5,19 @@ import {
 import {
   requireLocalRuntimeFileRoute,
   requireRuntimeFileProvider,
+  requireRuntimeReadFileProvider,
   runtimeFileSshTargetId,
   resolveFileExplorerPath
 } from '../file-target'
 import type { RuntimeFileCommandHost } from '../file-command-host'
 import { stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { isWslUncPath } from '../../../../shared/file-access/wsl-paths'
+import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
+import {
+  isUnavailablePathError,
+  watchForPathAvailability
+} from '../../../filesystem/path-availability-watch'
 import { isPathOutsideAllowedDirectoriesError } from '../../../../shared/file-access/local-file-access'
 import type { DirEntry } from '../../../../shared/file-listing/directory-entry'
 import type { FsChangeEvent } from '../../../../shared/file-watch/filesystem-change-event'
@@ -23,6 +30,7 @@ import {
   closeFileExplorerWatcherInWatcherProcess,
   watchFileExplorerInWatcherProcess
 } from './file-watcher-host'
+import { findWslHostWindowsDrivePath } from '../../terminal/launch/wsl-host-windows-drive-guard'
 
 type RuntimeFileWatchHost = Pick<
   RuntimeFileCommandHost,
@@ -37,14 +45,23 @@ export class RuntimeFileWatches {
   async readFileExplorerDir(
     worktreeSelector: string,
     relativePath: string,
-    options: { followSymlinks?: boolean; followWorkspaceSymlinks?: boolean } = {}
+    options: {
+      followSymlinks?: boolean
+      allowProjectFolderLinks?: boolean
+      followWorkspaceSymlinks?: boolean
+    } = {}
   ): Promise<DirEntry[]> {
     const target = await resolveFileExplorerPath(this.host, worktreeSelector, relativePath)
     // Providers do not guarantee directory ordering.
     return sortDirEntries(
-      await requireRuntimeFileProvider(target, this.host).readDir(target.path, {
-        workspaceLinkRoot: options.followWorkspaceSymlinks ? target.worktree.path : undefined
-      })
+      options.followWorkspaceSymlinks
+        ? await requireRuntimeFileProvider(target, this.host).readDir(target.path, {
+            followSymlinks: options.followSymlinks,
+            workspaceLinkRoot: target.worktree.path
+          })
+        : await requireRuntimeReadFileProvider(target, this.host, {
+            allowProjectFolderLinks: options.allowProjectFolderLinks
+          }).readDir(target.path, { followSymlinks: options.followSymlinks })
     )
   }
 
@@ -69,6 +86,11 @@ export class RuntimeFileWatches {
         if (!rootStats.isDirectory()) {
           throw new Error('not_a_directory')
         }
+        // A WSL host's drvfs root: inotify misses edits made from Windows, and the delivery canary
+        // (it probes tmpdir) would still read healthy. Clients refresh this tree on window focus.
+        if (await findWslHostWindowsDrivePath(rootPath)) {
+          return { unsubscribe: async () => undefined, rootPaths: [target.path, rootPath] }
+        }
         if (process.platform === 'win32') {
           const close = await this.windowsWatches.watch(rootPath, callback, onTerminalError, signal)
           return { unsubscribe: close, rootPaths: [target.path, rootPath] }
@@ -85,7 +107,35 @@ export class RuntimeFileWatches {
         finishInstall()
       }
     }
-    const initial = await open()
+    let recovering = false
+    const openInitial = async (): ReturnType<typeof open> => {
+      for (;;) {
+        signal?.throwIfAborted()
+        try {
+          return await open()
+        } catch (error) {
+          if (sshTargetId || isWslUncPath(target.path) || !isUnavailablePathError(error)) {
+            throw error
+          }
+        }
+        recovering = true
+        let stopWaiting: (() => void) | undefined
+        try {
+          await waitForPromiseWithSignal(
+            new Promise<void>((ready) => {
+              stopWaiting = watchForPathAvailability(target.path, ready, (s) => s.isDirectory())
+            }),
+            signal
+          )
+        } finally {
+          stopWaiting?.()
+        }
+      }
+    }
+    const initial = await openInitial()
+    if (recovering) {
+      callback([{ kind: 'overflow', absolutePath: target.path }])
+    }
     return registerRuntimeFileWatcherRelease(
       this.host.getRuntimeId(),
       sshTargetId,

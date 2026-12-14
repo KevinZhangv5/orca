@@ -1,11 +1,12 @@
 import React, { useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { SidebarActivityBadge, useSidebarActivitySummary } from './sidebar-activity-badge'
+import { activityThreadStatusId } from '@/components/activity/threads/activity-thread-presentation'
+import { agentListStatusNeedsYou } from '../../../../../shared/agent-status/presentation/agent-list-status'
 import { Input } from '@/components/ui/input'
 import { useAppStore } from '@/store'
 import { getFocusedAgentPaneKeyForWorktree } from '../../sidebar/workspace-card/activity/focused-agent-row-highlight'
-import { SidebarActivityBadge } from './sidebar-activity-badge'
-import { activityThreadStatusId } from '@/components/activity/threads/activity-thread-presentation'
 import { useTranslate } from '@/i18n/use-translate'
 
 import { hasActivityThreadWorkspace } from '../thread-list/activity-thread-actions'
@@ -25,6 +26,7 @@ import {
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import { ActivityPopoutContent } from '../../sidebar/activity-popout'
 import { useActivityPopoutReply } from '../../sidebar/use-activity-popout-reply'
+import { appStoreActions } from '@/store/actions'
 
 /** Select threads by revealing their existing panes; threads whose panes are gone remain listed but inert. */
 export type SidebarAgentsListProps = {
@@ -34,15 +36,78 @@ export type SidebarAgentsListProps = {
   setGroupBy: (groupBy: ActivityGroupBy) => void
   query: string
   setQuery: (query: string) => void
+  badgeTarget?: HTMLElement | null
+  badgeTooltipTarget?: HTMLElement | null
   optionsTarget?: HTMLElement | null
   scrollTopRef?: React.MutableRefObject<number>
   sidebarTarget?: HTMLElement | null
   active?: boolean
-  badgeTarget?: HTMLElement | null
   popoutOpen?: boolean
 }
 
 export default function SidebarAgentsList({
+  active = true,
+  badgeTarget,
+  badgeTooltipTarget,
+  popoutOpen,
+  ...listProps
+}: SidebarAgentsListProps): React.JSX.Element | null {
+  useTranslation()
+  const showChildAgents = useAppStore((s) => s.agentsShowChildAgents)
+  const selectedPaneKey = useAppStore((s) =>
+    (active || popoutOpen) && s.activeWorktreeId
+      ? getFocusedAgentPaneKeyForWorktree(s, s.activeWorktreeId)
+      : null
+  )
+
+  const threads = useAgentPaneThreads({
+    query: listProps.query,
+    readFilter: listProps.readFilter,
+    groupBy: listProps.groupBy,
+    selectedPaneKey,
+    showChildAgents,
+    badgeOnly: !active && !popoutOpen
+  })
+  const { visibleThreads } = threads
+
+  const counts = { attention: 0, working: 0 }
+  for (const thread of visibleThreads) {
+    if (!thread.currentAgentState) {
+      continue
+    }
+    const status = activityThreadStatusId(thread)
+    if (agentListStatusNeedsYou(status)) {
+      counts.attention += 1
+    } else if (status === 'working' || status === 'monitoring') {
+      counts.working += 1
+    }
+  }
+
+  const summary = useSidebarActivitySummary(counts)
+  const badge = (
+    <>
+      {badgeTarget ? createPortal(<SidebarActivityBadge summary={summary} />, badgeTarget) : null}
+      {badgeTooltipTarget && summary ? createPortal(summary, badgeTooltipTarget) : null}
+    </>
+  )
+  if (!active && !popoutOpen) {
+    return badge
+  }
+
+  return (
+    <>
+      {badge}
+      <SidebarAgentsListBody
+        {...listProps}
+        active={active}
+        popoutOpen={popoutOpen}
+        threads={threads}
+      />
+    </>
+  )
+}
+
+function SidebarAgentsListBody({
   readFilter,
   setReadFilter,
   groupBy,
@@ -51,25 +116,22 @@ export default function SidebarAgentsList({
   setQuery,
   optionsTarget,
   scrollTopRef,
-  active = true,
+  active,
   sidebarTarget,
-  badgeTarget,
-  popoutOpen
-}: SidebarAgentsListProps): React.JSX.Element {
+  popoutOpen,
+  threads
+}: Omit<SidebarAgentsListProps, 'badgeTarget' | 'badgeTooltipTarget'> & {
+  threads: ReturnType<typeof useAgentPaneThreads>
+}): React.JSX.Element {
   const t = useTranslate()
   // Subscribe here because the translated search row mounts conditionally.
   useTranslation()
   const compactMode = useAppStore((s) => s.agentsCompactMode)
-  const setCompactMode = useAppStore((s) => s.setAgentsCompactMode)
+  const setCompactMode = appStoreActions.setAgentsCompactMode
   const showSearch = useAppStore((s) => s.agentsShowSearch)
-  const setShowSearch = useAppStore((s) => s.setAgentsShowSearch)
+  const setShowSearch = appStoreActions.setAgentsShowSearch
   const showChildAgents = useAppStore((s) => s.agentsShowChildAgents)
-  const setShowChildAgents = useAppStore((s) => s.setAgentsShowChildAgents)
-  const selectedPaneKey = useAppStore((s) =>
-    (active || popoutOpen) && s.activeWorktreeId
-      ? getFocusedAgentPaneKeyForWorktree(s, s.activeWorktreeId)
-      : null
-  )
+  const setShowChildAgents = appStoreActions.setAgentsShowChildAgents
   const sidebarInputRef = useRef<HTMLInputElement | null>(null)
   const popoutInputRef = useRef<HTMLInputElement | null>(null)
   const popoutViewRef = useRef<HTMLDivElement | null>(null)
@@ -94,14 +156,7 @@ export default function SidebarAgentsList({
     visibleThreads,
     markAllReadThreads,
     visibleThreadGroups
-  } = useAgentPaneThreads({
-    query,
-    readFilter,
-    groupBy,
-    selectedPaneKey,
-    showChildAgents,
-    badgeOnly: !active && !popoutOpen
-  })
+  } = threads
 
   const {
     markThreadRead,
@@ -148,22 +203,6 @@ export default function SidebarAgentsList({
     ]
   )
 
-  const counts = { attention: 0, working: 0 }
-  for (const thread of visibleThreads) {
-    if (!thread.currentAgentState) {
-      continue
-    }
-    const status = activityThreadStatusId(thread)
-    if (status === 'waiting' || status === 'blocked') {
-      counts.attention += 1
-    } else if (status === 'working' || status === 'monitoring') {
-      counts.working += 1
-    }
-  }
-
-  const badge = badgeTarget
-    ? createPortal(<SidebarActivityBadge counts={counts} />, badgeTarget)
-    : null
   const renderView = (
     activityFilterInputRef: React.RefObject<HTMLInputElement | null>,
     viewScrollTopRef: React.MutableRefObject<number> | undefined,
@@ -261,7 +300,6 @@ export default function SidebarAgentsList({
     active && sidebarTarget ? renderView(sidebarInputRef, scrollTopRef, false) : null
   return (
     <>
-      {badge}
       {sidebarTarget && sidebarView ? createPortal(sidebarView, sidebarTarget) : sidebarView}
       {popoutOpen ? (
         <ActivityPopoutContent

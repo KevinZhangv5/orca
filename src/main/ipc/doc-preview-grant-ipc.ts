@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 import {
   buildDocPreviewUrl,
   DOC_PREVIEW_AUTHORIZE_DIRECTORY_CHANNEL,
@@ -14,6 +15,7 @@ import {
   revokeDocPreviewGrant,
   type DocPreviewOwner
 } from '../browser/document-preview/doc-preview-grant-registry'
+import { trackDocPreviewGrantOwner } from '../browser/document-preview/doc-preview-grant-owners'
 import { isTrustedBrowserRenderer } from './browser/browser-renderer-trust'
 
 export type DocPreviewGrantRequest = {
@@ -37,19 +39,17 @@ function isValidGrantRequest(request: DocPreviewGrantRequest): boolean {
   if (typeof request.browserPageId !== 'string' || !request.browserPageId.trim()) {
     return false
   }
-  if (request.owner.kind === 'ssh') {
-    return Boolean(request.owner.connectionId.trim())
-  }
   return Boolean(
+    request.owner.kind === 'runtime' &&
     request.owner.environmentId.trim() &&
     request.owner.worktreeSelector.trim() &&
     request.owner.worktreeRoot.trim()
   )
 }
 
-/** Grants retain existing read scopes: SSH uses the filesystem provider and runtime uses worktree-scoped files.read. */
-export function registerDocPreviewGrantHandlers(): void {
-  ipcMain.handle(
+/** Grants read through the owning server's worktree-scoped files.read or its file grants. */
+export function registerDocPreviewGrantHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
+  ipc.handle(
     DOC_PREVIEW_MINT_GRANT_CHANNEL,
     (event, request: DocPreviewGrantRequest): DocPreviewGrantResult => {
       // Granting filesystem-read authority requires a trusted renderer even if guests cannot currently invoke IPC.
@@ -70,6 +70,7 @@ export function registerDocPreviewGrantHandlers(): void {
         entryRelativePath: request.entryRelativePath,
         browserPageId: request.browserPageId
       })
+      trackDocPreviewGrantOwner(grant.id, event.sender.id)
       return {
         grantId: grant.id,
         url: buildDocPreviewUrl(grant.id, grant.entryRelativePath)
@@ -77,11 +78,11 @@ export function registerDocPreviewGrantHandlers(): void {
     }
   )
 
-  ipcMain.handle(DOC_PREVIEW_REVOKE_GRANT_CHANNEL, (event, grantId: string): boolean =>
+  ipc.handle(DOC_PREVIEW_REVOKE_GRANT_CHANNEL, (event, grantId: string): boolean =>
     isTrustedBrowserRenderer(event.sender) ? revokeDocPreviewGrant(grantId) : false
   )
 
-  ipcMain.handle(
+  ipc.handle(
     DOC_PREVIEW_AUTHORIZE_DIRECTORY_CHANNEL,
     (event, grantId: unknown, relativePath: unknown): boolean =>
       isTrustedBrowserRenderer(event.sender) &&
@@ -90,10 +91,12 @@ export function registerDocPreviewGrantHandlers(): void {
       authorizeDocPreviewDirectory(grantId, relativePath)
   )
 
-  // Guest senders are untrusted; the policy checks a live bound grant and web URL.
-  ipcMain.on(DOC_PREVIEW_LINK_CLICK_CHANNEL, (event, url: unknown, modifiers?: unknown) => {
-    if (typeof url === 'string') {
-      reportDocPreviewLinkClick(event.sender, url, modifiers)
-    }
-  })
+  if (ipc === ipcMain) {
+    // Guest senders are untrusted; the policy checks a live bound grant and web URL.
+    ipcMain.on(DOC_PREVIEW_LINK_CLICK_CHANNEL, (event, url: unknown, modifiers?: unknown) => {
+      if (typeof url === 'string') {
+        reportDocPreviewLinkClick(event.sender, url, modifiers)
+      }
+    })
+  }
 }

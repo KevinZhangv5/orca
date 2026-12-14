@@ -11,6 +11,10 @@ import type { RuntimeFileOpenPosition } from '../../../shared/file-access/runtim
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { ShellPathExistence } from '../../../shared/file-access/path-existence-batch'
 import type { PreloadApi } from '../../api-types'
+import type {
+  ForwardedUrlOpenRequest,
+  ForwardedUrlOpenResult
+} from '../../../shared/workspace/ports/forwarded-url-open'
 
 export const shellApi = {
   openPath: (path: string, ownerHostId: ExecutionHostId): Promise<void> =>
@@ -29,6 +33,9 @@ export const shellApi = {
 
   openUrl: (url: string): Promise<void> => ipcRenderer.invoke('shell:openUrl', url),
 
+  openForwardedUrl: (request: ForwardedUrlOpenRequest): Promise<ForwardedUrlOpenResult> =>
+    ipcRenderer.invoke('shell:openForwardedUrl', request),
+
   openFilePath: (
     path: string,
     ownerHostId: ExecutionHostId,
@@ -42,6 +49,8 @@ export const shellApi = {
     ipcRenderer.invoke('shell:pathsExist', paths),
   pathExists: (path: string, options?: { wakeWslDistro?: boolean }): Promise<boolean> =>
     ipcRenderer.invoke('shell:pathExists', path, options),
+  confirmUncHostAccess: (host: string): Promise<'allow-once' | 'always-allow' | 'cancel'> =>
+    ipcRenderer.invoke('shell:confirmUncHostAccess', host),
 
   pickApplication: (): Promise<ShellPickedApplication | null> =>
     ipcRenderer.invoke('shell:pickApplication'),

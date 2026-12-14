@@ -4,7 +4,6 @@ import {
   createCloseWithBulkActions
 } from './mobile-bulk-close-sheet-actions'
 import type { RpcSuccess } from '../../transport/rpc/rpc-wire-types'
-import { mobileBulkTabCloseCopy } from './mobile-bulk-tab-close-copy'
 import type { BulkTabCloseMode } from './mobile-tab-close-selection'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { activateMobileSessionTab } from './mobile-session-tab-activation'
@@ -13,7 +12,6 @@ import type { MobileSessionCloseActionsModel } from './use-mobile-session-close-
 
 export function useMobileSessionBulkClose(scope: MobileSessionCloseActionsModel) {
   const t = useMobileTranslation()
-  const copy = mobileBulkTabCloseCopy(t)
   const {
     worktreeId,
     client,
@@ -36,16 +34,45 @@ export function useMobileSessionBulkClose(scope: MobileSessionCloseActionsModel)
   const [answerBulkClose, setAnswerBulkClose] = useState<((confirmed: boolean) => void) | null>(
     null
   )
+  // Kept once answered, so the confirm's words hold still while it slides away.
   const [bulkCloseMode, setBulkCloseMode] = useState<BulkTabCloseMode>('others')
+  const [bulkCloseCount, setBulkCloseCount] = useState(0)
   const resolveBulkCloseConfirm = (confirmed: boolean) => {
     answerBulkClose?.(confirmed)
     setAnswerBulkClose(null)
   }
   const bulkCloseConfirm = {
     visible: answerBulkClose !== null,
-    title: copy.title[bulkCloseMode],
-    message: copy.description,
-    confirmLabel: copy.confirm,
+    title:
+      bulkCloseMode === 'left'
+        ? bulkCloseCount === 1
+          ? t('session.bulkTabClose.titleLeft_one', 'Close {{count}} tab to the left?', {
+              count: bulkCloseCount
+            })
+          : t('session.bulkTabClose.titleLeft_other', 'Close {{count}} tabs to the left?', {
+              count: bulkCloseCount
+            })
+        : bulkCloseMode === 'right'
+          ? bulkCloseCount === 1
+            ? t('session.bulkTabClose.titleRight_one', 'Close {{count}} tab to the right?', {
+                count: bulkCloseCount
+              })
+            : t('session.bulkTabClose.titleRight_other', 'Close {{count}} tabs to the right?', {
+                count: bulkCloseCount
+              })
+          : bulkCloseCount === 1
+            ? t('session.bulkTabClose.titleOthers_one', 'Close {{count}} other tab?', {
+                count: bulkCloseCount
+              })
+            : t('session.bulkTabClose.titleOthers_other', 'Close {{count}} other tabs?', {
+                count: bulkCloseCount
+              }),
+    confirmLabel:
+      bulkCloseCount === 1
+        ? t('session.bulkTabClose.confirm_one', 'Close {{count}} tab', { count: bulkCloseCount })
+        : t('session.bulkTabClose.confirm_other', 'Close {{count}} tabs', {
+            count: bulkCloseCount
+          }),
     destructive: true,
     onConfirm: () => resolveBulkCloseConfirm(true),
     onCancel: () => resolveBulkCloseConfirm(false)
@@ -56,10 +83,12 @@ export function useMobileSessionBulkClose(scope: MobileSessionCloseActionsModel)
     activeSessionTabIdRef,
     switchSessionTab,
     closeSessionTab: handleCloseSessionTab,
-    confirmBulkClose: (mode) => {
-      setBulkCloseMode(mode)
-      return new Promise<boolean>((resolve) => setAnswerBulkClose(() => resolve))
-    }
+    confirmBulkClose: (mode, count) =>
+      new Promise<boolean>((resolve) => {
+        setBulkCloseMode(mode)
+        setBulkCloseCount(count)
+        setAnswerBulkClose(() => resolve)
+      })
   })
   const closeWithBulkActions = createCloseWithBulkActions(handleCloseSessionTab, bulkCloseActions)
 

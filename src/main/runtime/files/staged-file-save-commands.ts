@@ -1,4 +1,5 @@
-import { join } from 'node:path'
+import { stat } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import type {
   FileWriteDiskPrecondition,
   FileWriteResult
@@ -8,7 +9,10 @@ import { resolveRuntimeAuthorizedPath } from './chat-scratch-file-root'
 import type { RuntimeFileCommandHost } from './file-command-host'
 import { assertRuntimeFileMutationExpectation } from './file-mutation-expectation'
 import { requireLocalRuntimeFileRoute, resolveFileExplorerPath } from './file-target'
-import { StagedFileSaves } from './staged-file-saves'
+import { assertNotExists } from '../../filesystem/local-file-io/filesystem-create-path'
+import { assertWindowsUsableEntryName } from '../../filesystem/windows-entry-name'
+import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
+import { StagedFileSaves, type StagedSaveKind } from './staged-file-saves'
 
 // Private to this host's profile: a staged save never puts a file in the user's folders.
 function profileStagingDir(): string | null {
@@ -16,6 +20,17 @@ function profileStagingDir(): string | null {
     return join(getProfileUserDataPath(), 'staged-saves')
   } catch {
     return null
+  }
+}
+
+// Early and best effort: the commit's exclusive create is what actually refuses a taken name.
+async function assertUploadTargetFree(targetPath: string): Promise<void> {
+  const fsPath = windowsFsPath(targetPath)
+  assertWindowsUsableEntryName(fsPath)
+  await assertNotExists(fsPath)
+  const folder = await stat(dirname(fsPath)).catch(() => null)
+  if (!folder?.isDirectory()) {
+    throw new Error('The folder to upload into no longer exists')
   }
 }
 
@@ -39,7 +54,12 @@ export class RuntimeStagedFileSaves {
     private readonly saves = new StagedFileSaves({ stagingDir: profileStagingDir })
   ) {}
 
-  async begin(owner: string, params: StagedSaveTarget): Promise<{ saveId: string }> {
+  /** 'upload' creates a new file, so it is refused up front if the name is taken or its folder is gone. */
+  async begin(
+    owner: string,
+    params: StagedSaveTarget,
+    kind: StagedSaveKind = 'save'
+  ): Promise<{ saveId: string }> {
     const target = await resolveFileExplorerPath(this.host, params.worktree, params.relativePath)
     assertRuntimeFileMutationExpectation(
       target.executionHostId,
@@ -48,12 +68,17 @@ export class RuntimeStagedFileSaves {
       params.expectedSshConnectionGeneration
     )
     requireLocalRuntimeFileRoute(target)
-    const workspaceLinkRoot = params.followWorkspaceSymlinks ? target.worktree.path : undefined
-    const realPath = await this.authorize(target.path, workspaceLinkRoot)
+    const workspaceLinkRoot =
+      kind === 'save' && params.followWorkspaceSymlinks ? target.worktree.path : undefined
+    const realPath = await this.authorize(target.path, kind, workspaceLinkRoot)
+    if (kind === 'upload') {
+      await assertUploadTargetFree(realPath)
+    }
     return this.saves.begin(
       owner,
       { requestedPath: target.path, realPath, workspaceLinkRoot },
-      params.totalBytes
+      params.totalBytes,
+      kind
     )
   }
 
@@ -67,8 +92,12 @@ export class RuntimeStagedFileSaves {
     precondition: FileWriteDiskPrecondition | undefined
   ): Promise<FileWriteResult> {
     return this.saves.commit(owner, saveId, precondition, (path, workspaceLinkRoot) =>
-      this.authorize(path, workspaceLinkRoot)
+      this.authorize(path, 'save', workspaceLinkRoot)
     )
+  }
+
+  commitUpload(owner: string, saveId: string): Promise<void> {
+    return this.saves.commitUpload(owner, saveId, (path) => this.authorize(path, 'upload'))
   }
 
   abort(owner: string, saveId: string): Promise<void> {
@@ -84,7 +113,15 @@ export class RuntimeStagedFileSaves {
     void this.saves.sweepOrphans()
   }
 
-  private authorize(path: string, workspaceLinkRoot?: string): Promise<string> {
-    return resolveRuntimeAuthorizedPath(path, this.host.requireStore(), { workspaceLinkRoot })
+  // An upload keeps the leaf: a link already at that name makes the name taken, not a way through.
+  private authorize(
+    path: string,
+    kind: StagedSaveKind,
+    workspaceLinkRoot?: string
+  ): Promise<string> {
+    return resolveRuntimeAuthorizedPath(path, this.host.requireStore(), {
+      preserveSymlink: kind === 'upload',
+      ...(workspaceLinkRoot ? { workspaceLinkRoot } : {})
+    })
   }
 }
