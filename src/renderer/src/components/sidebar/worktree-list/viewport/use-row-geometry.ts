@@ -25,8 +25,9 @@ export function useWorktreeRowGeometry(args: {
   const indexes = useMemo(() => getWorktreeDragIndexes(rows), [rows])
   const ranges = useMemo(() => {
     const rowByGroupIdentity = new Map<string, Map<string, number>>()
-    rows.forEach((row, index) => {
-      if (row.type !== 'item') {
+    projection.rows.forEach((renderRow, index) => {
+      const row = renderRow.type === 'header' ? renderRow.singleWorktree : renderRow
+      if (row?.type !== 'item') {
         return
       }
       const group = indexes.groupKeyByRowKey.get(row.rowKey)
@@ -89,7 +90,7 @@ export function useWorktreeRowGeometry(args: {
       byGroup.set(group.key, ranges)
     }
     return { byRow, byGroup }
-  }, [indexes, projection, rows, units])
+  }, [indexes, projection, units])
   const getRects = useCallback(
     (group: string, retained: readonly string[] = []): WorktreeSidebarDragRect[] => {
       const selected = new Map<string, NonNullable<ReturnType<typeof ranges.byRow.get>>>()
@@ -149,7 +150,7 @@ export function useWorktreeRowGeometry(args: {
       }
       const measurements = virtualization.virtualizer.measurementsCache
       return (projection.occurrencesByIdentity.get(identity) ?? []).some((index) => {
-        if (rows[index]?.type !== 'folder-workspace') {
+        if (projection.rows[index]?.type !== 'folder-workspace') {
           return false
         }
         const frame = projection.frames[index]
@@ -177,7 +178,7 @@ export function useWorktreeRowGeometry(args: {
         })
       })
     },
-    [projection, rows, scrollRef, virtualization.virtualizer]
+    [projection, scrollRef, virtualization.virtualizer]
   )
   const captureFolderRetention = useCallback(
     (point: WorktreeReorderDropPoint | undefined, folderIdentities: ReadonlySet<string>) => {

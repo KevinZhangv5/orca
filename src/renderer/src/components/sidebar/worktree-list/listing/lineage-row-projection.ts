@@ -153,7 +153,13 @@ export function buildLineageRowProjection(
     const next = frames[index + 1]
     frame.after = next?.root === frame.root ? 0 : 6
   })
-  return { frames, occurrencesByIdentity, rowIndexByKey, restoreSignal: JSON.stringify(rowKeys) }
+  return {
+    rows,
+    frames,
+    occurrencesByIdentity,
+    rowIndexByKey,
+    restoreSignal: JSON.stringify(rowKeys)
+  }
 }
 
 export function useDraggedSubtreeRanges(
