@@ -1,4 +1,7 @@
+import type { z } from 'zod'
 import { defineMethod } from '../../core'
+import { BOT_FOLDER_READ, confinedFolderRead } from './files-bot-folder-read'
+import { folderConfinedTeammateOf } from '../../../../bots/team-share/teammate-workspace-view'
 import { FileDirRead } from '../../../../../shared/rpc-contract/filesystem/files-params'
 import {
   assertDirListingWithinRemoteBudget,
@@ -171,17 +174,20 @@ export const dirListingPageCache = new DirListingPageCache()
 
 export const FILE_READ_DIR_METHOD = defineMethod({
   name: 'files.readDir',
-  permission: 'workspace',
+  ...BOT_FOLDER_READ,
   params: FileDirRead,
-  handler: async (params, { runtime, clientKind, requestId, connectionId }) => {
-    const { worktree, relativePath, followSymlinks, followWorkspaceSymlinks } = params
+  handler: confinedFolderRead(async (params: z.infer<typeof FileDirRead>, context) => {
+    const { runtime, clientKind, requestId, connectionId } = context
+    const { worktree, relativePath, followSymlinks } = params
+    const allowProjectFolderLinks = folderConfinedTeammateOf(context) === null
     const list = () =>
-      followSymlinks === undefined && !followWorkspaceSymlinks
-        ? runtime.readFileExplorerDir(worktree, relativePath)
-        : runtime.readFileExplorerDir(worktree, relativePath, {
-            followSymlinks,
-            followWorkspaceSymlinks
-          })
+      runtime.readFileExplorerDir(worktree, relativePath, {
+        ...(followSymlinks === undefined ? {} : { followSymlinks }),
+        allowProjectFolderLinks,
+        ...(allowProjectFolderLinks && params.followWorkspaceSymlinks
+          ? { followWorkspaceSymlinks: true }
+          : {})
+      })
     const budget = remoteFileContentBudget(clientKind, requestId)
     if (params.after === undefined && params.limit === undefined) {
       return assertDirListingWithinRemoteBudget(await list(), budget)
@@ -189,5 +195,5 @@ export const FILE_READ_DIR_METHOD = defineMethod({
     const page = await dirListingPageCache.readPage(connectionId, params, list)
     assertDirListingWithinRemoteBudget(page.entries, budget)
     return page
-  }
+  })
 })

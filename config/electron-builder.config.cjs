@@ -836,7 +836,6 @@ module.exports = {
         context.packager
       )
       await packageMacTerminalHost(join(resourcesDir, '..', '..'), context)
-      await signMacLocalBuild(join(resourcesDir, '..', '..'))
     }
     const packagedArch = normalizeElectronArchitecture(context.arch)
     verifyPackagedRustTerminalHostBoots(resourcesDir, {
@@ -860,6 +859,9 @@ module.exports = {
       productFilename: context.packager.appInfo.productFilename,
       executableName: context.packager.executableName
     })
+    if (context.electronPlatformName === 'darwin') {
+      await signMacLocalBuild(join(resourcesDir, '..', '..'))
+    }
   },
   win: {
     executableName: 'Orca',

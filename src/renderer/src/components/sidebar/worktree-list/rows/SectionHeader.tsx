@@ -266,7 +266,7 @@ export function renderWorktreeSectionHeaderRow(
             style={{
               // Why: non-project headers like "All" are flat-list labels; don't reserve project hierarchy indent.
               paddingLeft:
-                isRepoHeader || isProjectGroupHeader
+                repo || isProjectGroupHeader
                   ? getProjectGroupHeaderPaddingLeft(row.projectGroupDepth ?? 0)
                   : sectionPaddingLeft
             }}
@@ -360,7 +360,7 @@ export function renderWorktreeSectionHeaderRow(
                     hostId={projectGroupHostIdForHeader}
                     onDelete={ctx.onDeleteProjectGroup}
                   />
-                  {isRepoHeader ? <RepoScanUnavailableIndicator repo={row.repo!} /> : null}
+                  {repo ? <RepoScanUnavailableIndicator repo={repo} /> : null}
                 </div>
               </div>
             </div>

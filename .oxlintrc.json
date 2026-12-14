@@ -551,6 +551,30 @@
       }
     },
     {
+      "files": [".anti-slop-plugin/vendor/eslint-stylistic/padding-line-between-statements.ts"],
+      "rules": {
+        "max-lines": ["error", { "max": 612, "skipBlankLines": true, "skipComments": true }]
+      }
+    },
+    {
+      "files": [".anti-slop-plugin/rules/no-widen-then-assert.ts"],
+      "rules": {
+        "max-lines": ["error", { "max": 325, "skipBlankLines": true, "skipComments": true }]
+      }
+    },
+    {
+      "files": [".anti-slop-plugin/shared/dictionary-types.ts"],
+      "rules": {
+        "max-lines": ["error", { "max": 475, "skipBlankLines": true, "skipComments": true }]
+      }
+    },
+    {
+      "files": [".anti-slop-plugin/rules/no-known-value-widening.ts"],
+      "rules": {
+        "max-lines": ["error", { "max": 390, "skipBlankLines": true, "skipComments": true }]
+      }
+    },
+    {
       "files": ["src/main/runtime/rpc/dispatcher.ts"],
       "rules": {
         "no-restricted-imports": [

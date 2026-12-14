@@ -245,17 +245,9 @@ export class RuntimeFileReads {
       if (preview?.kind !== 'image' && filePreviewExtension(imagePath) !== '') {
         throw new Error('not_an_image')
       }
-      const buffer = await readNodeFileWithinLimit(
+      const buffer = await readPreviewBytes(
         windowsFsPath(imagePath),
-        maxContentBytes === undefined
-          ? LOCAL_PREVIEWABLE_BINARY_MAX_BYTES
-          : previewableBinaryByteLimit(maxContentBytes),
-        { regularFileOnly: true }
-      ).then(
-        (result) => result.buffer,
-        (error) => {
-          throw error instanceof NodeFileReadTooLargeError ? new Error('file_too_large') : error
-        }
+        binaryPreviewMaxBytes(maxContentBytes)
       )
       const mimeType =
         preview?.kind === 'image' ? preview.mimeType : detectImageFileSignature(buffer)?.mimeType
@@ -267,6 +259,23 @@ export class RuntimeFileReads {
         maxContentBytes
       )
     })
+  }
+}
+
+function binaryPreviewMaxBytes(maxContentBytes: number | undefined): number {
+  return maxContentBytes === undefined
+    ? LOCAL_PREVIEWABLE_BINARY_MAX_BYTES
+    : previewableBinaryByteLimit(maxContentBytes)
+}
+
+async function readPreviewBytes(filePath: string, maxBytes: number): Promise<Buffer> {
+  try {
+    return (await readNodeFileWithinLimit(filePath, maxBytes, { regularFileOnly: true })).buffer
+  } catch (error) {
+    if (error instanceof NodeFileReadTooLargeError) {
+      throw new Error('file_too_large')
+    }
+    throw error
   }
 }
 

@@ -1,6 +1,6 @@
 import { useAppStore } from '@/store'
 import type { Tab } from '../../../shared/workspace-layout/tab-groups/tab-types'
-import { structuredAgentSessionPaneKey } from '../../../shared/agent-session/view/structured-agent-session-projection'
+import { chatPaneKey } from '../../../shared/agent-session/view/structured-agent-session-projection'
 import { structuredAgentSessionDraftScopeKey } from '@/components/native-chat/drafts/native-chat-draft-scope'
 import { admitStructuredAgentSession } from '@/lib/agent-session/structured-agent-session-busy'
 import {
@@ -43,7 +43,7 @@ export async function closeStaleStructuredAgentTab(
   const expectedEnvironmentRuntimeId = runtime?.status?.runtimeId
   const expectedEnvironmentPairingRevision = getPairingRevision()
 
-  const paneKey = structuredAgentSessionPaneKey(tab.id, entityId)
+  const paneKey = chatPaneKey(entityId)
   const scope = structuredAgentSessionDraftScopeKey(entityId)
   const stillEligible = (): boolean => {
     const state = useAppStore.getState()

@@ -14,7 +14,7 @@ import type { SleepingAgentSessionRecord } from '../../../shared/agent-session/l
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { TerminalTab } from '../../../shared/workspace-layout/terminal-tab-types'
 import { toAppSshPtyId } from '../../../shared/remote-runtime/ssh/ssh-pty-id'
-import { structuredAgentSessionPaneKey } from '../../../shared/agent-session/view/structured-agent-session-projection'
+import { chatPaneKey } from '../../../shared/agent-session/view/structured-agent-session-projection'
 import { DEFAULT_STALE_AGENT_TAB_CLOSE_DAYS } from '../../../shared/stale-agent-tab-close-days'
 import { DAY_MS } from './stale-agent-tab-policy'
 import { closeStaleStructuredAgentTab } from './stale-structured-agent-tab'
@@ -99,7 +99,7 @@ const CHAT: Tab = {
   entityId: 'test-session',
   contentType: 'agent-session'
 }
-const CHAT_PANE = structuredAgentSessionPaneKey(CHAT.id, CHAT.entityId)
+const CHAT_PANE = chatPaneKey(CHAT.entityId)
 const NEIGHBOR: Tab = {
   ...TERMINAL,
   id: 'test-shell',

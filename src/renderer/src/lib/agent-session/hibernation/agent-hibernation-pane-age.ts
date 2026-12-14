@@ -95,3 +95,8 @@ export function getHibernationBoundaryResolvedAtByPaneKey(
   }
   return Object.fromEntries(boundaryResolvedAtByPaneKey)
 }
+
+export function resetHibernationPaneAgeForTests(): void {
+  ptyBindingByPaneKey.clear()
+  boundaryResolvedAtByPaneKey.clear()
+}

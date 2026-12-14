@@ -305,9 +305,13 @@ export function FileExplorerToolbar({
                 ownerUnresolved={ownerUnresolved}
                 workspace={workspaceId ? { workspaceId } : null}
                 formatLabel={(appName) =>
-                  t('auto.components.right.sidebar.FileExplorerToolbar.openInApp', 'Open in {{app}}', {
-                    app: appName
-                  })
+                  t(
+                    'auto.components.right.sidebar.FileExplorerToolbar.openInApp',
+                    'Open in {{app}}',
+                    {
+                      app: appName
+                    }
+                  )
                 }
               />
             </>

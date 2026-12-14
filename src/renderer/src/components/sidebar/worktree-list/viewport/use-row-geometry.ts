@@ -62,7 +62,6 @@ function getCachedWorktreeDragUnitGroups(
 }
 
 function computeDragRanges(
-  rows: readonly RenderRow[],
   projection: LineageRowProjection,
   indexes: ReturnType<typeof getWorktreeDragIndexes>,
   units: readonly WorktreeDragUnitGroup[]
@@ -136,7 +135,6 @@ function getCachedDragRanges(
     draggingWorktreeId,
     () =>
       computeDragRanges(
-        rows,
         projection,
         indexes,
         getCachedWorktreeDragUnitGroups(rows, draggingWorktreeId)

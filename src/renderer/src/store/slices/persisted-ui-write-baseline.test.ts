@@ -10,6 +10,10 @@ import {
 function makeBaseline(overrides: Partial<PersistedUIWriteBaseline> = {}): PersistedUIWriteBaseline {
   return {
     sidebarWidth: 280,
+    activityBarOrder: [],
+    activityBarBotOrder: [],
+    activityBarHidden: [],
+    hidePoppedOutWorkspaces: false,
     activityBarPosition: 'side',
     gitGraphFiltersByWorktree: {},
     notificationsMutedByWorktree: {},

@@ -18,6 +18,8 @@ import { ensureLocalCodesignCertificate } from './create-local-codesign-certific
 const PREBUILD_STEPS = [
   'build:desktop',
   'build:computer-macos',
+  'build:menu-bar-macos',
+  'build:socket-owner-macos',
   'build:keyboard-layout-macos',
   'build:process-footprint-macos',
   'build:notification-status-macos',

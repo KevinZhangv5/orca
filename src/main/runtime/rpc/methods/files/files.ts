@@ -104,7 +104,9 @@ export const FILE_METHODS = [
     handler: confinedFolderRead(async (params: FileEditorReadParams, context) =>
       context.runtime.readMobileFile(params.worktree, params.relativePath, {
         ...projectFolderLinkOptions(context),
-        followWorkspaceSymlinks: params.followWorkspaceSymlinks
+        followWorkspaceSymlinks: projectFolderLinkOptions(context).allowProjectFolderLinks
+          ? params.followWorkspaceSymlinks
+          : undefined
       })
     )
   }),
@@ -163,7 +165,9 @@ export const FILE_METHODS = [
       const budget = remoteFileContentBudget(context.clientKind, context.requestId)
       return context.runtime.readFileExplorerPreview(params.worktree, params.relativePath, budget, {
         ...projectFolderLinkOptions(context),
-        followWorkspaceSymlinks: params.followWorkspaceSymlinks
+        followWorkspaceSymlinks: projectFolderLinkOptions(context).allowProjectFolderLinks
+          ? params.followWorkspaceSymlinks
+          : undefined
       })
     })
   }),
@@ -190,7 +194,9 @@ export const FILE_METHODS = [
         params.length,
         {
           ...projectFolderLinkOptions(context),
-          followWorkspaceSymlinks: params.followWorkspaceSymlinks
+          followWorkspaceSymlinks: projectFolderLinkOptions(context).allowProjectFolderLinks
+            ? params.followWorkspaceSymlinks
+            : undefined
         }
       )
     )
@@ -254,7 +260,9 @@ export const FILE_METHODS = [
     handler: confinedFolderRead(async (params: z.infer<typeof FileEditorStat>, context) =>
       context.runtime.statRuntimeFile(params.worktree, params.relativePath, {
         ...projectFolderLinkOptions(context),
-        followWorkspaceSymlinks: params.followWorkspaceSymlinks
+        followWorkspaceSymlinks: projectFolderLinkOptions(context).allowProjectFolderLinks
+          ? params.followWorkspaceSymlinks
+          : undefined
       })
     )
   }),
