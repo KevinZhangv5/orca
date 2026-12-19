@@ -40,6 +40,7 @@ import {
   replaceRecordEntries,
   replaceTabBuckets
 } from '../../record-transitions/keyed-record-transitions'
+import { recordClosedNativeChatTab } from '../../terminals/tabs/fork-recently-closed-agent-reopen'
 
 export function createTabsCloseActions(
   set: TabsSliceSet,
@@ -84,10 +85,17 @@ export function createTabsCloseActions(
           worktreeId,
           (other) => other.executionHostId === tab.executionHostId
         )
+      let chatProvisional = false
       if (tab.contentType === 'agent-session' && !retainedChatView) {
         const provisional =
           shouldRetainStructuredAgentSessionLaunchTab(worktreeId, tab.entityId) ||
           hasStructuredAgentSessionLaunchCancellationTombstone(worktreeId, tab.entityId)
+        chatProvisional = provisional
+        recordClosedNativeChatTab(set, state, worktreeId, tab, {
+          recordClose: opts?.recordClose,
+          provisional,
+          retainedChatView
+        })
         const target = structuredAgentSessionTargetForTab(state, tab)
         if (!tab.executionHostId || !target) {
           retireStructuredAgentSessionReadOwner(tab.entityId, null, tab.executionHostId ?? '')
@@ -233,7 +241,12 @@ export function createTabsCloseActions(
           nextActiveTabId,
           ...(isEditorTabContentType(tab.contentType)
             ? { recordClose: opts?.recordClose ?? editorTabReopenRecord(state, tab) }
-            : {}),
+            : tab.contentType === 'agent-session'
+              ? {
+                  recordClose:
+                    opts?.recordClose ?? (chatProvisional || retainedChatView ? 'cleanup' : 'user')
+                }
+              : {}),
           closeHere: () => {
             closeHere()
             retireEditor()

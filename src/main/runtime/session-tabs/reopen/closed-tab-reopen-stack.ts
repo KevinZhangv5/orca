@@ -8,6 +8,13 @@ import type {
   LayoutTab,
   WorkspaceLayout
 } from '../../../../shared/workspace-layout/workspace-layout-model'
+import {
+  captureMainAgentSessionRecord,
+  captureMainTerminalAgentMeta,
+  rebaseMainAgentTerminalMeta,
+  type ClosedMainAgentSessionTabRecord,
+  type ClosedMainAgentTerminalMeta
+} from './fork-closed-agent-tab-reopen'
 
 /** Where the tab sat: its group and index, and the tab before it (null: first). */
 export type ClosedTabPlace = { groupId: string; index: number; afterTabId: string | null }
@@ -24,7 +31,13 @@ type ClosedTabFields = {
 /** Terminals reopen as a fresh shell at their old folder, never the old terminal or its output. */
 export type ClosedTabRecord = ClosedTabFields &
   (
-    | { kind: 'terminal'; startupCwd?: string; shellOverride?: string }
+    | {
+        kind: 'terminal'
+        startupCwd?: string
+        shellOverride?: string
+        agentMeta?: ClosedMainAgentTerminalMeta
+      }
+    | ClosedMainAgentSessionTabRecord
     | {
         kind: 'editor'
         contentType: CommandOf<'openEditorTab'>['contentType']
@@ -83,12 +96,18 @@ export function closedTabRecordOf(
   }
   if (tab.kind === 'terminal') {
     const { startupCwd, shellOverride } = tab.terminal
+    const agentMeta = captureMainTerminalAgentMeta(workspace, tab)
     return {
       ...fields,
       kind: 'terminal',
       ...(startupCwd ? { startupCwd } : {}),
-      ...(shellOverride ? { shellOverride } : {})
+      ...(shellOverride ? { shellOverride } : {}),
+      ...(agentMeta ? { agentMeta } : {})
     }
+  }
+  const agentSession = captureMainAgentSessionRecord(tab)
+  if (agentSession) {
+    return { ...fields, ...agentSession }
   }
   if (tab.kind === 'browser') {
     const browserTab = workspace.browserTabs?.find((entry) => entry.id === tab.entityId)
@@ -208,7 +227,14 @@ function rebased(
   newWorkspaceId: string
 ): ClosedTabRecord | null {
   if (record.kind === 'terminal') {
-    return record.startupCwd ? { ...record, startupCwd: rebase(record.startupCwd) } : record
+    const agentMeta = rebaseMainAgentTerminalMeta(record.agentMeta, rebase)
+    return record.startupCwd || agentMeta !== record.agentMeta
+      ? {
+          ...record,
+          ...(record.startupCwd ? { startupCwd: rebase(record.startupCwd) } : {}),
+          ...(agentMeta ? { agentMeta } : {})
+        }
+      : record
   }
   if (record.kind !== 'editor') {
     return record

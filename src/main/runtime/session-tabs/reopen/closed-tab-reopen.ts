@@ -14,6 +14,12 @@ import {
   type ClosedTabRecord,
   type ClosedTabReopenStack
 } from './closed-tab-reopen-stack'
+import {
+  enrichMainClosedTerminalRecord,
+  reopenMainAgentSessionTab,
+  reopenMainAgentTerminalOrFallback,
+  type ClosedMainAgentTerminalMeta
+} from './fork-closed-agent-tab-reopen'
 
 export type ClosedTabReopenHost = {
   stack: ClosedTabReopenStack
@@ -31,6 +37,19 @@ export type ClosedTabReopenHost = {
   createTerminal: (
     worktreeId: string,
     terminal: { cwd?: string; shellOverride?: string; groupId?: string }
+  ) => Promise<string>
+  resolveTerminalAgentMeta?: (
+    worktreeId: string,
+    tabId: string
+  ) => ClosedMainAgentTerminalMeta | undefined
+  createAgentTerminal?: (
+    worktreeId: string,
+    terminal: {
+      cwd?: string
+      shellOverride?: string
+      groupId?: string
+      agentMeta: ClosedMainAgentTerminalMeta
+    }
   ) => Promise<string>
   /** Opens a page; answers its browser tab's entity id. */
   createBrowser: (
@@ -59,7 +78,11 @@ function closingRecord(
       ? undefined
       : (host.browserPageOf(worktreeId, tab.entityId) ??
         (closedPageUrl ? { url: closedPageUrl } : undefined))
-  return closedTabRecordOf(workspace, tab.id, page)
+  return enrichMainClosedTerminalRecord(
+    host,
+    worktreeId,
+    closedTabRecordOf(workspace, tab.id, page)
+  )
 }
 
 /** Runs main's closeTabs and records each tab a user close took (terminal closes from any client end here). */
@@ -104,7 +127,10 @@ export async function recordingUserClose<T extends RuntimeMobileSessionTabCloseR
   const workspace = host.layoutWorkspace(worktreeId)
   // An editor's row is named by its tab, a page's by its browser tab; terminals record in closeTabs.
   const tab = workspace?.tabs.find(
-    (entry) => entry.id === rowId || (entry.kind === 'browser' && entry.entityId === rowId)
+    (entry) =>
+      entry.id === rowId ||
+      (entry.kind === 'browser' && entry.entityId === rowId) ||
+      (entry.kind === 'agent-session' && `agent-session:${entry.entityId}` === rowId)
   )
   const record = workspace && tab ? closingRecord(host, worktreeId, workspace, tab.id) : null
   const outcome = await close()
@@ -168,7 +194,7 @@ export async function reopenClosedTab(
   }
   await restoreTabFields(host, worktreeId, tabId, record, place)
   host.publishRows(worktreeId)
-  if (record.kind === 'editor') {
+  if (record.kind === 'editor' || record.kind === 'agent-session') {
     await host.showToCaller(worktreeId, tabId)
   }
   return { reopened: true, tabId }
@@ -183,12 +209,11 @@ async function createFor(
   // The group only: moveTab then puts the tab at its index.
   const at = place ? { groupId: place.groupId } : {}
   if (record.kind === 'terminal') {
-    const entityId = await host.createTerminal(worktreeId, {
-      ...at,
-      ...(record.startupCwd ? { cwd: record.startupCwd } : {}),
-      ...(record.shellOverride ? { shellOverride: record.shellOverride } : {})
-    })
+    const entityId = await reopenMainAgentTerminalOrFallback(host, worktreeId, record, place)
     return host.tabIdOf(worktreeId, 'terminal', entityId)
+  }
+  if (record.kind === 'agent-session') {
+    return reopenMainAgentSessionTab(host, worktreeId, record, place)
   }
   if (record.kind === 'browser') {
     const entityId = await host.createBrowser(worktreeId, {

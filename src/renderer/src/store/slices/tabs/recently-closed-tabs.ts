@@ -1,7 +1,8 @@
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../../types'
+import { reopenClosedNativeChatTab } from '../../terminals/tabs/fork-recently-closed-agent-reopen'
 
-export type RecentlyClosedTabKind = 'terminal' | 'browser' | 'editor'
+export type RecentlyClosedTabKind = 'terminal' | 'browser' | 'editor' | 'agent-session'
 
 // Cross-type history exceeds per-type cap 10; drained snapshot kinds are skipped on pop.
 const MAX_RECENT_CLOSED_TAB_KINDS = 30
@@ -39,38 +40,45 @@ export const createRecentlyClosedTabsSlice: StateCreator<
   [],
   [],
   RecentlyClosedTabsSlice
-> = (set, get) => ({
-  recentlyClosedTabKindsByWorktree: {},
+> = (set, get, store) => {
+  void import('../../terminals/tabs/fork-recently-closed-agent-reopen').then(
+    ({ syncClosedNativeChatWorktreeLifecycle }) => syncClosedNativeChatWorktreeLifecycle(store)
+  )
+  return {
+    recentlyClosedTabKindsByWorktree: {},
 
-  reopenClosedTab: (worktreeId) => {
-    // Kind entries can outlive tighter/deduped snapshots; skip drained kinds, bounded by one shift per entry.
-    for (;;) {
-      let kind: RecentlyClosedTabKind | undefined
-      set((s) => {
-        const kinds = s.recentlyClosedTabKindsByWorktree[worktreeId] ?? []
-        kind = kinds[0]
-        if (!kind) {
-          return s
-        }
-        return {
-          recentlyClosedTabKindsByWorktree: {
-            ...s.recentlyClosedTabKindsByWorktree,
-            [worktreeId]: kinds.slice(1)
+    reopenClosedTab: (worktreeId) => {
+      // Kind entries can outlive tighter/deduped snapshots; skip drained kinds, bounded by one shift per entry.
+      for (;;) {
+        let kind: RecentlyClosedTabKind | undefined
+        set((s) => {
+          const kinds = s.recentlyClosedTabKindsByWorktree[worktreeId] ?? []
+          kind = kinds[0]
+          if (!kind) {
+            return s
           }
+          return {
+            recentlyClosedTabKindsByWorktree: {
+              ...s.recentlyClosedTabKindsByWorktree,
+              [worktreeId]: kinds.slice(1)
+            }
+          }
+        })
+        if (!kind) {
+          return false
         }
-      })
-      if (!kind) {
-        return false
-      }
-      const reopened =
-        kind === 'terminal'
-          ? get().reopenClosedTerminalTab(worktreeId)
-          : kind === 'browser'
-            ? get().reopenClosedBrowserTab(worktreeId) !== null
-            : get().reopenClosedEditorTab(worktreeId)
-      if (reopened) {
-        return true
+        const reopened =
+          kind === 'terminal'
+            ? get().reopenClosedTerminalTab(worktreeId)
+            : kind === 'browser'
+              ? get().reopenClosedBrowserTab(worktreeId) !== null
+              : kind === 'agent-session'
+                ? reopenClosedNativeChatTab(get, worktreeId)
+                : get().reopenClosedEditorTab(worktreeId)
+        if (reopened) {
+          return true
+        }
       }
     }
   }
-})
+}

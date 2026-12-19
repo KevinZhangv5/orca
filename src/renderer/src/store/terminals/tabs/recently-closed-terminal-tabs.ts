@@ -6,6 +6,11 @@ import {
   restoreRecentlyClosedTabPosition,
   type RecentlyClosedTabPosition
 } from '../../slices/tabs/recently-closed-tab-position'
+import {
+  remapClosedAgentTerminalMeta,
+  reopenClosedAgentTerminalSnapshot,
+  type ClosedAgentTerminalMeta
+} from './fork-recently-closed-agent-reopen'
 
 /** Reopen user-closed terminals as fresh shells at original cwd, never old PTYs, scrollback or agent sessions (Ghostty semantics). */
 export type ClosedTerminalTabSnapshot = {
@@ -14,6 +19,7 @@ export type ClosedTerminalTabSnapshot = {
   customTitle?: string
   color?: string
   position?: RecentlyClosedTabPosition
+  agentMeta?: ClosedAgentTerminalMeta
 }
 
 const MAX_RECENT_CLOSED_TERMINAL_TABS = 10
@@ -39,7 +45,14 @@ export function remapClosedTerminalTabSnapshotCwds(
     const startupCwd =
       snapshot.startupCwd &&
       rebasePathInsideRoot(snapshot.startupCwd, oldWorktreePath, newWorktreePath)
-    return startupCwd ? { ...snapshot, startupCwd } : snapshot
+    const agentMeta = remapClosedAgentTerminalMeta(
+      snapshot.agentMeta,
+      oldWorktreePath,
+      newWorktreePath
+    )
+    return startupCwd || agentMeta !== snapshot.agentMeta
+      ? { ...snapshot, ...(startupCwd ? { startupCwd } : {}), ...(agentMeta ? { agentMeta } : {}) }
+      : snapshot
   })
 }
 
@@ -81,6 +94,9 @@ export const createRecentlyClosedTerminalTabsSlice: StateCreator<
     })
     if (!snapshot) {
       return false
+    }
+    if (reopenClosedAgentTerminalSnapshot(get, worktreeId, snapshot)) {
+      return true
     }
 
     const needsImmediateMutation = Boolean(

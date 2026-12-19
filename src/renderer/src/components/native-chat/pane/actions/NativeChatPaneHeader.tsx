@@ -6,7 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { useShortcutKeyComboDetails } from '@/lib/keyboard/useShortcutLabel'
-import { agentForksConversations } from '../../../../../../shared/agent-launch/startup/agent-resume-argv'
+import { canDirectResumeChatInTerminal } from '../../../tab-bar/session-actions/fork-chat-to-terminal-direct-resume'
 import type { NativeChatTabSession } from '../../../tab-bar/session-actions/tab-session-history-switch'
 import { useDocumentDarkTheme } from '@/hooks/theme/use-document-dark-theme'
 import { useStructuredChatPaneActions } from './use-structured-chat-pane-actions'
@@ -120,7 +120,7 @@ export function NativeChatPaneHeader({
             </TooltipContent>
           </Tooltip>
         ) : null}
-        {!onBotPage && nativeChat.agent && agentForksConversations(nativeChat.agent) ? (
+        {!onBotPage && canDirectResumeChatInTerminal(nativeChat.agent) ? (
           <NativeChatResumeInCliButton
             tabId={tabId}
             worktreeId={worktreeId}

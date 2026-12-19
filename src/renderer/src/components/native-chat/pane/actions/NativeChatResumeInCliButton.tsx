@@ -9,16 +9,15 @@ import {
   selectWorktreesByRepo
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import { useTranslate } from '@/i18n/use-translate'
-import { AI_VAULT_AGENTS } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
 import {
-  runNativeChatCliFork,
-  useNativeChatCliForkPending
-} from '../../../tab-bar/session-actions/native-chat-cli-fork-run'
-import {
-  resolveTabSessionHistorySubject,
-  resolveNativeChatCliForkIdentity,
-  type NativeChatCliForkIdentity,
-  type NativeChatTabSession
+  canDirectResumeChatInTerminal,
+  resolveDirectResumeChatIdentity,
+  runDirectResumeChatInTerminal,
+  useDirectResumeChatPending
+} from '../../../tab-bar/session-actions/fork-chat-to-terminal-direct-resume'
+import type {
+  NativeChatCliForkIdentity,
+  NativeChatTabSession
 } from '../../../tab-bar/session-actions/tab-session-history-switch'
 
 function createExecutionHostSelector(
@@ -42,7 +41,7 @@ function createExecutionHostSelector(
       repos !== state.repos
     ) {
       scope =
-        resolveNativeChatCliForkIdentity(state, {
+        resolveDirectResumeChatIdentity(state, {
           tab: { id: tabId, worktreeId },
           nativeChat: { sessionId, agent }
         })?.executionHostScope ?? null
@@ -72,10 +71,10 @@ export function NativeChatResumeInCliButton({
     [tabId, worktreeId, sessionId, nativeAgent]
   )
   const executionHostScope = useAppStore(selectExecutionHost)
-  const pending = useNativeChatCliForkPending(
+  const pending = useDirectResumeChatPending(
     executionHostScope ? { executionHostScope, sessionId: nativeChat.sessionId } : null
   )
-  const agent = AI_VAULT_AGENTS.find((candidate) => candidate === nativeChat.agent)
+  const agent = canDirectResumeChatInTerminal(nativeChat.agent) ? nativeChat.agent : undefined
   const label = t(
     'components.tab.bar.SortableTabContextMenu.switchToTerminalView',
     'Continue in terminal'
@@ -95,13 +94,7 @@ export function NativeChatResumeInCliButton({
           aria-busy={pending || undefined}
           onClick={(event) => {
             event.stopPropagation()
-            const subject = resolveTabSessionHistorySubject(useAppStore.getState(), {
-              tab,
-              nativeChat
-            })
-            if (subject?.kind === 'chat') {
-              void runNativeChatCliFork({ subject, tab, agent })
-            }
+            void runDirectResumeChatInTerminal({ tab, nativeChat, agent })
           }}
         >
           <SquareTerminal className="size-3" />

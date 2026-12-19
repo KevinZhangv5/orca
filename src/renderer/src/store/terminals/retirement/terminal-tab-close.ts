@@ -6,6 +6,7 @@ import type { TerminalTab } from '../../../../../shared/workspace-layout/termina
 import { sweepRetiredTerminalTabState } from './retired-terminal-tab-state-sweep'
 import { getRecentlyClosedTabPosition } from '../../slices/tabs/recently-closed-tab-position'
 import { pushClosedTerminalTabSnapshot } from '../tabs/recently-closed-terminal-tabs'
+import { captureClosedTerminalAgentMetaPatch } from '../tabs/fork-recently-closed-agent-reopen'
 import { pushRecentlyClosedTabKind } from '../../slices/tabs/recently-closed-tabs'
 // Use store-free registry to avoid reentering slice creation through terminal-parked-tab-watchers.
 import { retireParkedTerminalTab } from '@/components/terminal-pane/parking/output-watchers/terminal-parked-watcher-registry'
@@ -136,7 +137,8 @@ export function createTerminalTabCloseActions(
                   ...(closedTab.shellOverride ? { shellOverride: closedTab.shellOverride } : {}),
                   ...(closedTab.customTitle ? { customTitle: closedTab.customTitle } : {}),
                   ...(closedTab.color ? { color: closedTab.color } : {}),
-                  ...(closedPosition ? { position: closedPosition } : {})
+                  ...(closedPosition ? { position: closedPosition } : {}),
+                  ...captureClosedTerminalAgentMetaPatch(s, closedWorktreeId, closedTab.id)
                 }
               : null
           const nextExpanded = omitByTabId(s.expandedPaneByTabId)

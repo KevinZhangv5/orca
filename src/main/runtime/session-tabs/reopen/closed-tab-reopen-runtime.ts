@@ -21,6 +21,10 @@ import {
   reopenClosedTab,
   type ClosedTabReopenHost
 } from './closed-tab-reopen'
+import {
+  buildMainAgentTerminalCreateParams,
+  resolveLiveMainTerminalAgentMeta
+} from './fork-closed-agent-tab-reopen'
 
 type ReopenCaller = {
   pairedDeviceId?: string
@@ -151,6 +155,27 @@ export abstract class OrcaRuntimeWithClosedTabReopen extends OrcaRuntimeWithRela
           ...(terminal.cwd ? { cwd: terminal.cwd } : {}),
           ...(terminal.shellOverride ? { shellOverride: terminal.shellOverride } : {}),
           ...(terminal.groupId ? { targetGroupId: terminal.groupId } : {}),
+          activate: true,
+          person: caller.person,
+          ...(navigation ? { navigation } : {}),
+          ...(caller.pairedDeviceId ? { clientNavigationId: caller.pairedDeviceId } : {})
+        })
+        return created.tab.parentTabId
+      },
+      resolveTerminalAgentMeta: (worktreeId, tabId) =>
+        resolveLiveMainTerminalAgentMeta(mainLayout(worktreeId), tabId, (paneKey) =>
+          this.getAgentStatusRowsForPane(paneKey)
+        ),
+      createAgentTerminal: async (worktreeId, terminal) => {
+        const created = await this.createMobileSessionTerminal(`id:${worktreeId}`, {
+          ...buildMainAgentTerminalCreateParams({
+            meta: terminal.agentMeta,
+            cwd: terminal.cwd,
+            shellOverride: terminal.shellOverride,
+            groupId: terminal.groupId,
+            platform: process.platform,
+            cmdOverrides: this.store?.getSettings?.().agentCmdOverrides
+          }),
           activate: true,
           person: caller.person,
           ...(navigation ? { navigation } : {}),

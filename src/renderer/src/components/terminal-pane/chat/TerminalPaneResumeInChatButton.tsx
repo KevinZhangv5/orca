@@ -9,6 +9,11 @@ import {
   runCliChatResume,
   useCliChatResumePending
 } from '../../tab-bar/session-actions/cli-chat-resume-run'
+import {
+  resolveEmptyCliToChatTarget,
+  runEmptyCliToChatSwitch,
+  useEmptyCliToChatPending
+} from '../../tab-bar/session-actions/fork-empty-cli-to-chat-switch'
 
 export function TerminalPaneResumeInChatButton({
   tabId,
@@ -28,7 +33,16 @@ export function TerminalPaneResumeInChatButton({
       }),
     shallow
   )
-  const pending = useCliChatResumePending(source)
+  const emptyTarget = useAppStoreWithHostStatuses(
+    (state, statuses) =>
+      source
+        ? null
+        : resolveEmptyCliToChatTarget(state, statuses, { tab: { id: tabId, worktreeId }, paneKey }),
+    shallow
+  )
+  const resumePending = useCliChatResumePending(source)
+  const emptyPending = useEmptyCliToChatPending(emptyTarget)
+  const pending = resumePending || emptyPending
   const updateRequired = source?.hostUpdateRequired === true
   const label = t('components.tab.bar.SortableTabContextMenu.switchToChatView', 'Continue in chat')
   const tooltip = updateRequired
@@ -49,12 +63,14 @@ export function TerminalPaneResumeInChatButton({
             size="icon-xs"
             // A disabled button's tooltip is unreachable by screen readers, so the label carries the reason.
             aria-label={updateRequired ? `${label}. ${tooltip}` : label}
-            disabled={!source || pending || updateRequired}
+            disabled={(!source && !emptyTarget) || pending || updateRequired}
             aria-busy={pending || undefined}
             onClick={(event) => {
               event.stopPropagation()
               if (source) {
                 void runCliChatResume(source, true)
+              } else if (emptyTarget) {
+                void runEmptyCliToChatSwitch(emptyTarget)
               }
             }}
           >
