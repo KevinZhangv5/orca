@@ -17,15 +17,10 @@ import { canOwnerResolveSleepingAgentId } from '../../../lib/agent-session/ident
 import { useAppStore } from '@/store/index'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import {
-  canPaneOfferResumeInNewChat,
-  resolvePaneResumeInNewChatOffer
-} from '../../tab-bar/session-actions/tab-session-history-switch'
-import { resolveCliChatResumeSource } from '../../tab-bar/session-actions/cli-chat-resume-source'
-import { runCliChatResume } from '../../tab-bar/session-actions/cli-chat-resume-run'
-import {
-  resolveEmptyCliToChatTarget,
-  runEmptyCliToChatSwitch
-} from '../../tab-bar/session-actions/fork-empty-cli-to-chat-switch'
+  resolvePaneChatOffer,
+  resolvePaneChatTarget,
+  runPaneChatSwitch
+} from './fork-cli-to-chat-switch'
 
 export function useTerminalPaneChatProjection({
   applyNativeChatLeafRoute,
@@ -166,27 +161,21 @@ export function useTerminalPaneChatProjection({
       activePaneCanResumeInChat:
         !activePaneIsChatLeaf &&
         activeLeafId !== null &&
-        (canPaneOfferResumeInNewChat(state, statuses, {
+        resolvePaneChatOffer(state, statuses, {
+          tabId,
           worktreeId,
           paneKey: makePaneKey(tabId, activeLeafId)
-        }) ||
-          resolveEmptyCliToChatTarget(state, statuses, {
-            tab: { id: tabId, worktreeId },
-            paneKey: makePaneKey(tabId, activeLeafId)
-          }) !== null),
+        }) !== null,
       // Adopting-only agents (e.g. agy) cannot toggle in place, so the menu falls back to resuming in a new chat.
       contextMenuCanResumeInChat:
         contextMenu.open &&
         !contextMenuCanToggleChat &&
         contextMenuLeafId !== null &&
-        (resolvePaneResumeInNewChatOffer(state, statuses, {
+        resolvePaneChatOffer(state, statuses, {
+          tabId,
           worktreeId,
           paneKey: makePaneKey(tabId, contextMenuLeafId)
-        }) === 'available' ||
-          resolveEmptyCliToChatTarget(state, statuses, {
-            tab: { id: tabId, worktreeId },
-            paneKey: makePaneKey(tabId, contextMenuLeafId)
-          }) !== null)
+        }) === 'available'
     }),
     shallow
   )
@@ -203,17 +192,12 @@ export function useTerminalPaneChatProjection({
     if (!leafId) {
       return
     }
-    const state = useAppStore.getState()
-    const statuses = readRuntimeStatuses()
-    const targetArgs = { tab: { id: tabId, worktreeId }, paneKey: makePaneKey(tabId, leafId) }
-    const source = resolveCliChatResumeSource(state, statuses, targetArgs)
+    const source = resolvePaneChatTarget(useAppStore.getState(), readRuntimeStatuses(), {
+      tab: { id: tabId, worktreeId },
+      paneKey: makePaneKey(tabId, leafId)
+    })
     if (source) {
-      void runCliChatResume(source, true)
-      return
-    }
-    const emptyTarget = resolveEmptyCliToChatTarget(state, statuses, targetArgs)
-    if (emptyTarget) {
-      void runEmptyCliToChatSwitch(emptyTarget)
+      void runPaneChatSwitch(source)
     }
   }, [getContextMenuLeafId, tabId, worktreeId])
   return {
