@@ -100,3 +100,18 @@
 - 唤醒延续判断：[src/main/agent-hooks/server/pane-agent-turn-continuity.ts](../../src/main/agent-hooks/server/pane-agent-turn-continuity.ts)
 - Antigravity `TuiConversationChanged` 归一化：[src/shared/agent-hook-listener/providers/antigravity/antigravity-events.ts](../../src/shared/agent-hook-listener/providers/antigravity/antigravity-events.ts)
 - OSC 7501 投影：[src/shared/program-status/agent-status-projector.ts](../../src/shared/program-status/agent-status-projector.ts)
+
+## 6. 续查结果（以本节修正第 3 节假设）
+
+### 25 个 PTY 的来源
+
+- 对照 02:56、10:23（文件名时间戳 1797819838005）两份 profile 备份，按 tabId 将事前恢复记录、事后 tab.ptyId 和 daemon 的 session-created 关联。25 个新 PTY 对应 23 个原 worktree-sleep 和 2 个原 live。不能直接用事前 25 条 worktree-sleep 等同于 25 个新进程，其中 2 条没有对应 tab。
+- 事前 25 条 worktree-sleep 全部 done，全部缺少 restoreOnTabOpenOnly。[isWorkspaceSleepRecord](../../src/shared/workspace/lifecycle/workspace-sleep.ts#L65) 对这些记录返回 false。因此它们能进入 [workspaceWakePanes](../../src/main/runtime/session-lifecycle/projection/slept-workspace-wake.ts#L36) 的第二个分支。用事前记录、事后 tab 存在性近似 mainHolds，实跑该函数得到 27 个候选，25 个匹配新建 PTY，另外两个 bf479265、97e2bf97 在事前已有连接且未见退出。这是离线回放，未还原当秒的布局所有权。
+- [移动端会话启动](../../mobile/src/session/use-mobile-session-startup.ts#L162) 和 [列表打开](../../mobile/src/host-screen/workspace-actions/use-host-worktree-actions.ts#L291) 都可发送 worktree.activate，navigation 为 caller。[主进程](../../src/main/runtime/workspaces/startup/workspace-activation.ts#L127) 在 !targetsHost 且 clientKind 为 mobile 时调用 queueSleepingAgentWake。随后 [批量启动](../../src/main/runtime/session-lifecycle/projection/restored-pane-materialize.ts#L154) 不传 automatic，默认 false，因而整批标为 user-resume。无需逐个打开 25 个 tab。这是目前最吻合的路径。事发时只见一次 session-attached，未找到入站 RPC 请求，不能确认具体设备、点击或重连。main.trace 的 sleep/wake 也可能是 recordOnly 记账，不能按命令次数推断物理休眠。
+
+### 首条 done 的新证据
+
+- 10:23 备份保留了 15 条 03:33 的 live 记录。11 条 updatedAt 与 last-status 的 stateStartedAt 精确到毫秒相同，mainAgent.stateStartedAt 早 1–2 ms，mainAgent.state 为 done 且无 outcome。另 4 条没有 mainAgent，不能由前 11 条外推。事后看到的 paneSleep 不能证明事发前状态。
+- 用真实 [OSC 投影器](../../src/shared/program-status/agent-status-projector.ts#L159) 和 [历史归并函数](../../src/shared/agent-status/lifecycle/agent-status-live-entry-state-history.ts#L16) 回放新进程的首个 OSC 7501，再输入 done + sessionBoundary。idle 产生无 outcome 的 done，带 sessionBoundary，历史为 0 条。done 产生 outcome=success 的 done，历史为 1 条。11 条快照更符合启动 idle。[恢复记录](../../src/shared/agent-session/lifecycle/resume/agent-resume-record-from-status.ts#L75) 保留 mainAgent 但不保存 sessionBoundary，无法据此认定首条没有边界标记。
+- [launch 占位](../../src/main/agent-hooks/server/server-ingest-launch.ts#L76) 有 providerSessionOnly，[状态分发](../../src/main/agent-hooks/server/server-status-application.ts#L107) 会提前返回。resumedAcceptedTurn 允许前一条 origin 为 launch 的 Antigravity，但要求前一条是真实完成，不能是边界或占位。两者都不能单独证明产生了新的 Activity 完成事件。
+- 尚缺当时原始 OSC 序列与渲染层 existing。复现时应在 workspace 激活、OSC 投影、主进程分发和渲染层历史归并处关联匿名 pane 标识，记录来源、state、sessionBoundary、outcome、时钟、历史增量和 recordOnly。不要记录提示词、输出、路径或会话凭据。验证启动边界是否在中间丢失或被另一条状态覆盖，再决定修复位置。
