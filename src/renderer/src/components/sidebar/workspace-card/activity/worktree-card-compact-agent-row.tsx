@@ -1,3 +1,4 @@
+import { ForkAgentTabClose } from './fork-agent-tabs'
 import React, { useCallback, useState } from 'react'
 import { DashboardAgentChildDisclosure } from '@/components/dashboard/rows/DashboardAgentChildDisclosure'
 import { AGENT_ROW_TITLE_BESIDE_MODEL_CHIP } from '@/components/dashboard/rows/agent-row-title-floor'
@@ -101,6 +102,7 @@ function getCompactAgentTime(
 }
 
 type CompactAgentRowProps = {
+  closeTabId?: string
   showModel?: boolean
   agent: DashboardAgentRowData
   now: number
@@ -123,6 +125,7 @@ type CompactAgentRowProps = {
 
 export const CompactAgentRow = React.memo(function CompactAgentRow({
   agent,
+  closeTabId,
   showModel = true,
   now,
   parentConversationDescription,
@@ -352,6 +355,9 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
       title={sendTargetDisabledReason}
     >
       {rowBody}
+      {closeTabId && agent.rowSource !== 'subagent' && (
+        <ForkAgentTabClose worktreeId={agent.tab.worktreeId} tabId={closeTabId} title={primary} />
+      )}
     </div>
   )
 })

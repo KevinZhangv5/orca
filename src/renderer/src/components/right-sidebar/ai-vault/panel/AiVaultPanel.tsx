@@ -245,6 +245,7 @@ export default function AiVaultPanel({
     hideEmptySessions,
     alwaysHideEmptySessions,
     searchHits,
+    searchSort,
     titleFallback,
     // A group room's member rows list once, in the group's home.
     roomRows: useAiVaultGroupRoomRows()

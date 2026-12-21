@@ -18007,6 +18007,7 @@
             "agents": "代理程式",
             "resumePastSessions": "恢復過往工作階段",
             "refreshSessionHistory": "重新整理工作階段歷史",
+            "searchPhraseHint": "搜尋工作階段，用「雙引號」精確搜尋",
             "searchSessions": "搜尋工作階段",
             "clearSearch": "清除搜尋",
             "noAgentSessionsFound": "未找到代理程式工作階段",

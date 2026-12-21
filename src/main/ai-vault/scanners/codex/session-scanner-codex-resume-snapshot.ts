@@ -118,6 +118,9 @@ function readAccumulator(value: unknown, filePath: string): AccumulatorSnapshot 
     modifiedAt: value.modifiedAt,
     previewMessages: value.previewMessages.map((message) => ({ ...message })),
     previewMessagesTruncated: value.previewMessagesTruncated,
+    ...(typeof value.firstPromptPreview === 'string'
+      ? { firstPromptPreview: value.firstPromptPreview }
+      : {}),
     title: null,
     fallbackTitle: null,
     cwd: null,

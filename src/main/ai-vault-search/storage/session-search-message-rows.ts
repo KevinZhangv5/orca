@@ -1,3 +1,4 @@
+import { separateHanTokens } from '../fork-han-tokenization'
 import type SyncDatabase from '../../sqlite/sync-database'
 import type { TranscriptMessage } from '../../ai-vault/transcripts/session-transcript-consumers'
 import { identifierShadowText } from './session-search-identifier-split'
@@ -86,7 +87,7 @@ export function insertSearchMessage(
     }
     insertStatementsByDb.set(db, stmts)
   }
-  const text = message.text
+  const text = separateHanTokens(message.text)
   const id = stmts.insertMessage.run(
     sessionId,
     message.role,

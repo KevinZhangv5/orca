@@ -6,6 +6,7 @@ export type SendTarget = { status: 'eligible' | 'disabled' | 'sending'; disabled
 
 export type BranchContext = {
   worktreeId: string
+  tabIds: ReadonlyMap<string, string>
   agentActivityDisplayMode: ReturnType<typeof useWorktreeAgentDisplay>['agentActivityDisplayMode']
   showAgentModels: boolean
   expansion: ReturnType<typeof useWorktreeAgentExpansionState>

@@ -1,6 +1,8 @@
+import { rankHistoryMatches } from './fork-history-ranking'
 import { useMemo } from 'react'
 import type {
   AiVaultGroup,
+  AiVaultSearchSort,
   AiVaultSession
 } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
 import type { AiVaultSearchHit } from '../../../../../../shared/ai-vault/search/ai-vault-search-types'
@@ -48,13 +50,14 @@ export function useAiVaultPanelSessions(
     alwaysHideEmptySessions = false,
     searchHits,
     titleFallback = null,
+    searchSort,
     roomRows = KEEP_ROWS
   }: AiVaultSessionFilterState & {
     /** Hide empty rows whatever the sidebar's setting. A hit with a text match stays: the index may
      * not have counted its turns yet, while an operator-only query lists sessions with no evidence. */
     alwaysHideEmptySessions?: boolean
     searchHits?: ReadonlyMap<string, Pick<AiVaultSearchHit, 'evidence'>>
-    /** History to title-filter and list after the hits, when no hit matched message text. */
+    searchSort?: AiVaultSearchSort
     titleFallback?: readonly AiVaultSession[] | null
     roomRows?: AiVaultRoomRows
   }
@@ -65,6 +68,7 @@ export function useAiVaultPanelSessions(
     const titleMatches = (rows: readonly AiVaultSession[]) =>
       filterAiVaultSessions(roomRows.place(rows), {
         query,
+        conversationOnly: mode !== 'browse',
         agents,
         scope,
         sort,
@@ -75,7 +79,10 @@ export function useAiVaultPanelSessions(
         hideEmptySessions: alwaysHideEmptySessions || hideEmptySessions
       })
     if (mode !== 'search-hits') {
-      return roomRows.fold(titleMatches(sessions))
+      const matches = titleMatches(sessions)
+      return roomRows.fold(
+        mode === 'search-titles' ? rankHistoryMatches(matches, query, searchSort) : matches
+      )
     }
     const placed = roomRows.place(sessions)
     const listedHits = hitEvidence
@@ -89,13 +96,20 @@ export function useAiVaultPanelSessions(
     }
     const listed = new Set(listedHits.flatMap(sessionIdentities))
     // Folded together, so a room with a member on each side still lists once.
-    return roomRows.fold([
-      ...listedHits,
-      ...titleMatches(titleFallback).filter(
-        (session) => !sessionIdentities(session).some((identity) => listed.has(identity))
+    return roomRows.fold(
+      rankHistoryMatches(
+        [
+          ...listedHits,
+          ...titleMatches(titleFallback).filter(
+            (session) => !sessionIdentities(session).some((identity) => listed.has(identity))
+          )
+        ],
+        query,
+        searchSort
       )
-    ])
+    )
   }, [
+    searchSort,
     mode,
     sessions,
     query,

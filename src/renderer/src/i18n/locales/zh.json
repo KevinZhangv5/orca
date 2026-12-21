@@ -16956,6 +16956,7 @@
             "sessionHistory": "智能体会话历史",
             "resumePastSessions": "恢复过往会话",
             "refreshSessionHistory": "刷新会话历史",
+            "searchPhraseHint": "搜索会话，用“引号”精确搜索",
             "searchSessions": "搜索会话",
             "clearSearch": "清除搜索",
             "noAgentSessionsFound": "未找到智能体会话",

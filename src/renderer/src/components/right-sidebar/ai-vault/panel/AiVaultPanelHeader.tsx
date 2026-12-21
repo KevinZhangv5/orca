@@ -163,8 +163,8 @@ export function AiVaultPanelHeader({
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder={t(
-            'auto.components.right.sidebar.AiVaultPanel.searchSessions',
-            'Search sessions'
+            'auto.components.right.sidebar.AiVaultPanel.searchPhraseHint',
+            'Search sessions or "exact phrase"'
           )}
           className="min-w-0 flex-1 bg-transparent py-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground"
           aria-label={t(

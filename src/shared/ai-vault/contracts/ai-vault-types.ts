@@ -140,6 +140,7 @@ export type AiVaultSession = {
   messageCount: number
   totalTokens: number
   previewMessages: AiVaultSessionPreviewMessage[]
+  firstPromptPreview?: string
   /** The opening ask fell outside the newest-N window; first-prompt readers must not search the surviving preview. */
   previewMessagesTruncated?: boolean
   /** Bounded opening-prompt identity for Antigravity history joins; never a rolling preview. */

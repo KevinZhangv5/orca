@@ -13,6 +13,7 @@ export type AiVaultSearchQuerySplit = {
 
 /** Share repo/path parsing between panel filtering and indexed search so operators retain one meaning. */
 export function splitAiVaultSearchQuery(query: string): AiVaultSearchQuerySplit {
+  query = query.replace(/“([^”]+)”/gu, '"$1"')
   const spans: string[] = []
   const terms: string[] = []
   const repoTerms: string[] = []

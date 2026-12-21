@@ -60,13 +60,18 @@ export function addDecodedSessionMessage(
   display: DecodedSessionMessage = message
 ): boolean {
   const textParts = display.blocks.flatMap((block) => (block.kind === 'text' ? [block.text] : []))
-  if (
-    message.role === 'user' &&
-    options?.seedFirstUserPrompt !== false &&
-    !accumulator.firstUserPrompt &&
-    shouldCaptureFullFirstUserPrompt()
-  ) {
-    accumulator.firstUserPrompt = extractFullFirstUserPromptText(textParts)
+  if (message.role === 'user' && options?.seedFirstUserPrompt !== false) {
+    const captureFull = !accumulator.firstUserPrompt && shouldCaptureFullFirstUserPrompt()
+    const capturePreview = !accumulator.previewMessagesTruncated && !accumulator.firstPromptPreview
+    if (captureFull || capturePreview) {
+      const prompt = extractFullFirstUserPromptText(textParts)
+      if (captureFull) {
+        accumulator.firstUserPrompt = prompt
+      }
+      if (capturePreview && prompt) {
+        accumulator.firstPromptPreview = normalizePreviewText(prompt, 'user') ?? undefined
+      }
+    }
   }
   if (accumulator.messages.active) {
     for (const transcript of transcriptMessagesFromDecodedMessage(message)) {

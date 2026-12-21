@@ -60,6 +60,7 @@ export function withAiVaultHistoryPreviews(
     const hydrated = sameFile
       ? {
           ...withAiVaultSessionCwdAliases(hitSession, row),
+          ...(row.titleKind === 'named' ? { title: row.title } : {}),
           ...(row.antigravityArtifactPath
             ? { antigravityArtifactPath: row.antigravityArtifactPath }
             : {})
@@ -69,6 +70,7 @@ export function withAiVaultHistoryPreviews(
       ? {
           ...hydrated,
           previewMessages: row.previewMessages,
+          firstPromptPreview: row.firstPromptPreview,
           ...(row.previewMessagesTruncated ? { previewMessagesTruncated: true } : {}),
           ...(row.lastUserPrompt !== undefined ? { lastUserPrompt: row.lastUserPrompt } : {}),
           ...(row.firstUserPrompt !== undefined ? { firstUserPrompt: row.firstUserPrompt } : {})
@@ -119,8 +121,8 @@ export function useAiVaultPanelSearchSessions(
     (search.hits.length === 0 && (waitingForHits || search.replyEmpty)) ||
     (search.replyHasNoText && waitingForHits)
   const showHits = search.searching && !searchTitles
-  // Hits found by title alone lead, and the local title-or-details matches still follow them.
-  const titlesToo = showHits && search.replyHasNoText
+  // The scan can have newer titles and first prompts than the full-text index.
+  const titlesToo = showHits && !waitingForHits && search.hits.length > 0
   const hitsAndHistory = useMemo(
     () => (titlesToo ? [...searchSessions, ...history] : null),
     [titlesToo, searchSessions, history]

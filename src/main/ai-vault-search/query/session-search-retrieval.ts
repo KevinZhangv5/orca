@@ -1,3 +1,4 @@
+import { includeRelatedMessages } from './fork-phrase-ranking'
 import type SyncDatabase from '../../sqlite/sync-database'
 import type { SessionSearchRoute, SessionSearchScope } from './session-search-engine-types'
 import type { SessionSearchFrozenHit } from './session-search-ranked-cursor'
@@ -81,7 +82,7 @@ export class SessionSearchRetrieval {
   }
 
   /** Preserve original OR hits before spending the remaining allowance on optional repair. */
-  run(plan: SessionSearchQueryPlan, scope: RetrievalScope): Retrieved {
+  run(plan: SessionSearchQueryPlan, scope: RetrievalScope, phraseOnly = false): Retrieved {
     let incomplete = false
     const sessionCache = new Map<number, SessionRow | null>()
     const postings = new SessionSearchPostings(this.db, scope.scope, (id) => {
@@ -99,6 +100,16 @@ export class SessionSearchRetrieval {
       [...new Set(rows.map((row) => row.session_row_id))].flatMap(
         (id) => sessionCache.get(id) ?? []
       )
+    if (phraseOnly) {
+      const rows = match(phraseExpression(plan.phrase))
+      return {
+        rows,
+        route: 'phrase',
+        plan,
+        sessions: sessionsFor(rows),
+        incomplete: incomplete || postings.exhausted
+      }
+    }
     const exact = this.phraseThenAnd(plan, match)
     if (exact) {
       return {
@@ -253,6 +264,9 @@ export class SessionSearchRetrieval {
     }
     const phrase = match(phraseExpression(tokens))
     if (phrase.length > 0) {
+      if (tokens.length > 1 && !plan.literal && phrase.length < SESSION_SEARCH_MESSAGE_CANDIDATES) {
+        return includeRelatedMessages(phrase, match(andExpression(tokens)))
+      }
       return { rows: phrase, route: 'phrase' }
     }
     if (tokens.length < 2) {

@@ -1,3 +1,4 @@
+import { restoreHanSnippet } from '../fork-han-tokenization'
 import type SyncDatabase from '../../sqlite/sync-database'
 import {
   SESSION_SEARCH_SNIPPET_MARK_CLOSE,
@@ -129,10 +130,10 @@ function renderSnippet(pieces: SnippetPiece[]): SessionSearchSnippet {
       text += open ? SESSION_SEARCH_SNIPPET_MARK_OPEN : SESSION_SEARCH_SNIPPET_MARK_CLOSE
       continue
     }
-    const points = [...piece.value]
+    const points = [...restoreHanSnippet(piece.value)]
     if (shown + points.length <= SNIPPET_MAX_CHARS) {
       shown += points.length
-      text += piece.value
+      text += points.join('')
       continue
     }
     text += points.slice(0, SNIPPET_MAX_CHARS - shown).join('')

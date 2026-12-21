@@ -1,3 +1,4 @@
+import { bestSearchMessages } from './fork-phrase-ranking'
 import type SyncDatabase from '../../sqlite/sync-database'
 import type { TranscriptMessageRole } from '../../ai-vault/transcripts/session-transcript-consumers'
 import '../../ai-vault/parsing/session-scanner-text-normalization'
@@ -23,12 +24,7 @@ import {
   readIndexGeneration,
   readIndexIncarnation
 } from '../storage/session-search-index-generation'
-import {
-  rankSessionHits,
-  type MessageRow,
-  type RankedSession,
-  type SessionRow
-} from './session-search-hit-ranking'
+import { rankSessionHits, type RankedSession, type SessionRow } from './session-search-hit-ranking'
 import {
   decodeSessionSearchCursor,
   encodeSessionSearchCursor,
@@ -146,7 +142,7 @@ export class SessionSearchEngine {
     const { ranked, retrieved, incomplete } =
       plan.terms.length === 0
         ? this.operatorOnly(split, retrievalScope)
-        : this.text(plan, retrievalScope, sort, request)
+        : this.text(plan, retrievalScope, sort, request, /^"[^"]+"$/u.test(split.text))
 
     const limit = resolveSessionSearchLimit(request.limit)
     const snapshot: SessionSearchRankedCursor = {
@@ -233,21 +229,12 @@ export class SessionSearchEngine {
     plan: ReturnType<typeof planSessionSearchQuery>,
     scope: RetrievalScope,
     sort: 'relevance' | 'newest',
-    request: SessionSearchRequest
+    request: SessionSearchRequest,
+    phraseOnly: boolean
   ): RankedPage {
-    const retrieved = this.retrieval.run(plan, scope)
+    const retrieved = this.retrieval.run(plan, scope, phraseOnly)
     const titled = sessionsMatchedByTitle(this.db, request, scope, retrieved.sessions)
-    const best = new Map<number, MessageRow>()
-    for (const row of retrieved.rows) {
-      const previous = best.get(row.session_row_id)
-      if (
-        !previous ||
-        row.score > previous.score ||
-        (row.score === previous.score && row.rowid < previous.rowid)
-      ) {
-        best.set(row.session_row_id, row)
-      }
-    }
+    const best = bestSearchMessages(retrieved.rows)
     const ranked = rankSessionHits(retrieved.sessions, best, sort, titled)
     return {
       ranked: ranked.slice(0, this.candidateLimit),

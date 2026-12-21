@@ -1,3 +1,4 @@
+import { useForkAgentTabs } from './fork-agent-tabs'
 import type { BranchContext } from './worktree-agent-branch-context'
 import React, { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { useAppStore } from '@/store/index'
@@ -137,9 +138,11 @@ function WorktreeCardAgentsBody({
   const { toggleLineageParent: toggleLineage, toggleIdleChildGroup: toggleIdle } = expansion
   const compact = display.agentActivityDisplayMode === 'compact'
   const now = useNow(30_000)
+  const { roots: orderedRoots, tabIds } = useForkAgentTabs(worktreeId, roots)
   const context = useMemo(
     () => ({
       worktreeId,
+      tabIds,
       agentActivityDisplayMode: display.agentActivityDisplayMode,
       showAgentModels: display.showAgentModels,
       expansion,
@@ -154,6 +157,7 @@ function WorktreeCardAgentsBody({
     }),
     [
       worktreeId,
+      tabIds,
       display.agentActivityDisplayMode,
       display.showAgentModels,
       expansion,
@@ -196,7 +200,7 @@ function WorktreeCardAgentsBody({
           />
           <CompactAgentExpansion expanded={expansion.compactRootListExpanded}>
             <AgentBranches
-              keysToRender={roots}
+              keysToRender={orderedRoots}
               context={context}
               timerActive={expansion.compactRootListExpanded}
               root
@@ -204,7 +208,7 @@ function WorktreeCardAgentsBody({
           </CompactAgentExpansion>
         </div>
       ) : (
-        <AgentBranches keysToRender={roots} context={context} timerActive root />
+        <AgentBranches keysToRender={orderedRoots} context={context} timerActive root />
       )}
     </div>
   )
@@ -317,6 +321,7 @@ const AgentBranch = React.memo(function AgentBranch({
     <div className={compact ? cn('min-w-0', root && 'ms-2') : undefined}>
       {compact ? (
         <CompactAgentRow
+          closeTabId={root && !target ? context.tabIds.get(row.tab.id) : undefined}
           {...common}
           parentConversationDescription={
             opensClaudeParentConversation(row)

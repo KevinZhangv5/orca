@@ -1,15 +1,15 @@
 // Store split identifier terms separately so queries can match part of a symbol or path.
 
-const RAW_TOKEN = /[A-Za-z0-9_./-]+/g
+const RAW_TOKEN = /[A-Za-z0-9_./+-]+/g
 const CAMEL_PIECE = /[A-Z]+(?![a-z])|[A-Z][a-z0-9]*|[a-z0-9]+/g
-const INTERESTING = /[_./-]|[a-z0-9][A-Z]|^[A-Z]{2,}[0-9_]*$/
+const INTERESTING = /[_./-]|\+[A-Za-z0-9]|[a-z0-9][A-Z]|^[A-Z]{2,}[0-9_]*$/
 const MIN_TOKEN = 3
 const MAX_TOKEN = 120
 const MIN_PIECE = 2
 
 function isSeparatorCode(code: number): boolean {
-  // '_', '.', '/', '-'
-  return code === 95 || code === 46 || code === 47 || code === 45
+  // '_', '.', '/', '-', '+'
+  return code === 95 || code === 46 || code === 47 || code === 45 || code === 43
 }
 
 function hasMixedCase(piece: string): boolean {

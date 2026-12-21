@@ -46,7 +46,13 @@ export function highlightedSearchSnippet(snippet: string): React.ReactNode[] {
   return parts
 }
 
-export function AiVaultSearchEvidence({ hit }: { hit: AiVaultSearchHit }): React.JSX.Element {
+export function AiVaultSearchEvidence({
+  hit,
+  compact
+}: {
+  hit: AiVaultSearchHit
+  compact?: boolean
+}): React.JSX.Element {
   const t = useTranslate()
   const evidence = hit.evidence
   let availability: string | null = null
@@ -65,7 +71,13 @@ export function AiVaultSearchEvidence({ hit }: { hit: AiVaultSearchHit }): React
   return (
     <div className="mt-0.5 min-w-0 text-[12px] leading-4 text-muted-foreground">
       {evidence ? (
-        <div className="line-clamp-2 [overflow-wrap:anywhere]">
+        <div
+          className={
+            compact
+              ? 'line-clamp-1 [overflow-wrap:anywhere]'
+              : 'line-clamp-2 [overflow-wrap:anywhere]'
+          }
+        >
           <span className="font-medium text-foreground/80">
             {conversationRoleLabel(evidence.role, t)}
           </span>

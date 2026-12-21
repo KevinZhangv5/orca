@@ -56,6 +56,12 @@ export function sessionPromptPreview(session: AiVaultSession): AiVaultSessionPro
     return { text: stored, source: 'first-user-prompt' }
   }
 
+  if (session.firstPromptPreview) {
+    return { text: session.firstPromptPreview, source: 'preview-window' }
+  }
+  if (session.previewMessagesTruncated) {
+    return null
+  }
   for (const message of session.previewMessages) {
     if (message.role !== 'user') {
       continue

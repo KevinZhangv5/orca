@@ -18025,6 +18025,7 @@
             "agents": "Agents",
             "resumePastSessions": "Resume past sessions",
             "refreshSessionHistory": "Refresh Session History",
+            "searchPhraseHint": "Search sessions or \"exact phrase\"",
             "searchSessions": "Search sessions",
             "clearSearch": "Clear search",
             "noAgentSessionsFound": "No agent sessions found",

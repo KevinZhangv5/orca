@@ -40,6 +40,7 @@ export type AiVaultSessionProject = {
 
 export type AiVaultSessionFilterState = {
   query: string
+  conversationOnly?: boolean
   agents: readonly AiVaultAgent[]
   scope: AiVaultScope
   sort: AiVaultSort
@@ -205,10 +206,13 @@ export function matchesAiVaultQueryOperators(
 function matchesQuery(
   session: AiVaultSession,
   parsed: ParsedQuery,
-  filters: Pick<AiVaultSessionFilterState, 'sessionProjectById' | 'projectLabelByKey'>
+  filters: Pick<
+    AiVaultSessionFilterState,
+    'sessionProjectById' | 'projectLabelByKey' | 'conversationOnly'
+  >
 ): boolean {
   if (parsed.terms.length > 0) {
-    const searchable = sessionSearchableText(session)
+    const searchable = sessionSearchableText(session, filters.conversationOnly)
     if (parsed.terms.some((term) => !searchable.includes(term))) {
       return false
     }
@@ -231,23 +235,31 @@ function matchesQuery(
 // Building it costs a few KB per session; rebuilding it per keystroke over thousands of sessions janks typing.
 const searchableTextBySession = new WeakMap<AiVaultSession, string>()
 
-function sessionSearchableText(session: AiVaultSession): string {
-  let searchable = searchableTextBySession.get(session)
+const conversationTextBySession = new WeakMap<AiVaultSession, string>()
+
+function sessionSearchableText(session: AiVaultSession, conversationOnly = false): string {
+  const cache = conversationOnly ? conversationTextBySession : searchableTextBySession
+  let searchable = cache.get(session)
   if (searchable === undefined) {
     searchable = [
       session.title,
-      session.sessionId,
-      session.agent,
-      session.branch,
-      session.model,
-      session.cwd,
-      session.filePath,
+      session.firstPromptPreview,
+      ...(conversationOnly
+        ? []
+        : [
+            session.sessionId,
+            session.agent,
+            session.branch,
+            session.model,
+            session.cwd,
+            session.filePath
+          ]),
       sessionPreviewSearchText(session)
     ]
       .filter(Boolean)
-      .join(' ')
+      .join(conversationOnly ? '\n' : ' ')
       .toLowerCase()
-    searchableTextBySession.set(session, searchable)
+    cache.set(session, searchable)
   }
   return searchable
 }

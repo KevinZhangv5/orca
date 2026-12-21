@@ -21,18 +21,14 @@ import type {
 import type { AiVaultResumeStartup } from '../../../../../../shared/ai-vault/resume/ai-vault-resume-startup'
 import { useTranslate } from '@/i18n/use-translate'
 import { SessionInlineDetails } from './AiVaultSessionDetails'
-import { latestSessionConversationTurn } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-display'
+import { ForkFirstPromptPreview } from './fork-first-prompt-preview'
 import { SessionActionMenuItems } from './AiVaultSessionActionMenuItems'
 import { SessionRowTrailingActions } from './SessionRowTrailingActions'
 import { aiVaultSessionDeleteBlockedReason } from '../session-actions/ai-vault-session-deletability'
 import { useAiVaultSessionDeleteHost } from '../session-actions/ai-vault-session-delete-action'
 import type { AiVaultSessionResumeActions } from '../session-actions/ai-vault-session-resume'
 import type { AiVaultSessionWorktreeInfo } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-worktree'
-import {
-  conversationRoleLabel,
-  getSessionDetailsId,
-  SessionMetadata
-} from './ai-vault-session-row-display'
+import { getSessionDetailsId, SessionMetadata } from './ai-vault-session-row-display'
 import type { AgentDotState } from '@/components/agent/status/AgentStateDot'
 import type { AiVaultSearchHit } from '../../../../../../shared/ai-vault/search/ai-vault-search-types'
 import { AiVaultSearchEvidence } from '../search/AiVaultSearchEvidence'
@@ -120,7 +116,6 @@ export function VaultSessionRow({
   const updatedAt = session.updatedAt ?? session.modifiedAt
   const { title, forked } = useAiVaultSessionDisplayTitle(session, originalPaneTarget)
   const detailsId = getSessionDetailsId(session.id)
-  const latestTurn = latestSessionConversationTurn(session)
   const deleteHost = useAiVaultSessionDeleteHost(session)
   const chatDeleteHostReason = useOrcaChatDeleteHostReason(session.executionHostId)
   // An Orca chat is deleted by the host that owns it; the agent's own transcript stays.
@@ -244,24 +239,10 @@ export function VaultSessionRow({
           actionsHidden={Boolean(onPick)}
         />
       </div>
-      {searchHit ? <AiVaultSearchEvidence hit={searchHit} /> : null}
-      {!detailsExpanded && !searchHit ? (
-        <div className="mt-0.5 min-w-0 line-clamp-2 text-[12px] leading-4 text-muted-foreground">
-          {latestTurn ? (
-            <>
-              <span className="font-medium text-foreground/80">
-                {conversationRoleLabel(latestTurn.role, t)}
-              </span>
-              <span>: {latestTurn.text}</span>
-            </>
-          ) : (
-            t(
-              'auto.components.right.sidebar.AiVaultSessionRow.noPreviewAvailable',
-              'No conversation preview available'
-            )
-          )}
-        </div>
-      ) : null}
+      {!detailsExpanded && (
+        <ForkFirstPromptPreview key={session.id} session={session} compact={Boolean(searchHit)} />
+      )}
+      {searchHit ? <AiVaultSearchEvidence hit={searchHit} compact={!detailsExpanded} /> : null}
       <SessionMetadata
         session={session}
         liveState={liveState}

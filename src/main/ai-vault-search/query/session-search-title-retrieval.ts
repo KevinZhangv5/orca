@@ -148,18 +148,18 @@ export function sessionsMatchedByTitle(
       : null
     titled = indexed?.ids ?? []
     if (!indexed || indexed.cut) {
-      // The index pass stopped early, or the words are in a script it cannot split: walk the
-      // newest sessions by recency, a bounded read, and let the index pass fill the rest.
+      // Unspaced scripts have no index pass to cover titles outside the recent window.
       const prefilters = terms.map(titlePrefilter)
       const edge = db
         .prepare('SELECT updated_at FROM sessions ORDER BY updated_at DESC LIMIT 1 OFFSET ?')
         .get(RECENT_WINDOW_ROWS)
       // Rows without a timestamp sort last: when the edge is one of them, the window is the dated rows.
-      const window = !edge
-        ? null
-        : typeof edge.updated_at === 'string'
-          ? { sql: 'updated_at >= ?', values: [edge.updated_at] }
-          : { sql: 'updated_at IS NOT NULL', values: [] }
+      const window =
+        !indexed || !edge
+          ? null
+          : typeof edge.updated_at === 'string'
+            ? { sql: 'updated_at >= ?', values: [edge.updated_at] }
+            : { sql: 'updated_at IS NOT NULL', values: [] }
       const newest = read(
         {
           from: 'sessions INDEXED BY sessions_updated_at',
@@ -180,9 +180,7 @@ export function sessionsMatchedByTitle(
         limit
       )
       titled = [...new Set([...newest.ids, ...titled])].slice(0, limit)
-      // Without the index pass this walk is the whole answer: report its stop, and that it
-      // never looked past the window.
-      incomplete = indexed ? indexed.cut : newest.cut || window !== null
+      incomplete = indexed ? indexed.cut : newest.cut
     }
   }
   const ids = [...new Set([...namedIds, ...titled])]

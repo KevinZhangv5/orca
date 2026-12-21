@@ -1,3 +1,4 @@
+import { distinctSearchThreads } from './fork-phrase-ranking'
 import type { AiVaultAgent } from '../../../shared/ai-vault/contracts/ai-vault-types'
 import { isCollapsibleContentHash } from '../storage/session-search-content-hash'
 import type { SessionSearchSort } from './session-search-engine-types'
@@ -21,6 +22,7 @@ export type SessionRow = {
 }
 
 export type MessageRow = {
+  exact?: boolean
   rowid: number
   score: number
   session_row_id: number
@@ -69,12 +71,13 @@ export function rankSessionHits(
       (right.session.updated_at ?? '').localeCompare(left.session.updated_at ?? '') ||
       left.session.id - right.session.id
   )
-  return scored
+  return distinctSearchThreads(scored)
 }
 
 function relevance(left: Candidate, right: Candidate): number {
   return (
     Number(right.titleMatch) - Number(left.titleMatch) ||
+    Number(Boolean(right.message?.exact)) - Number(Boolean(left.message?.exact)) ||
     Number(right.message !== null) - Number(left.message !== null) ||
     // Without a message the score is only the length prior, which would list short sessions first.
     (left.message ? right.score - left.score : 0)

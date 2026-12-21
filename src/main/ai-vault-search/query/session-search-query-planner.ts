@@ -1,3 +1,4 @@
+import { separateHanTokens } from '../fork-han-tokenization'
 import type { SessionSearchScope } from './session-search-engine-types'
 import { identifierShadowTerms } from '../storage/session-search-identifier-split'
 
@@ -82,7 +83,7 @@ export function planSessionSearchQuery(
 
 // Quote terms so punctuation is searched literally rather than parsed as FTS syntax.
 export function quoteFtsTerm(term: string): string {
-  return `"${term.replaceAll('"', '""')}"`
+  return `"${separateHanTokens(term).replaceAll('"', '""')}"`
 }
 
 export function phraseExpression(terms: readonly string[]): string {
