@@ -30,6 +30,7 @@ export type QuickModelChoice = {
   defaultEffort?: string
   slugByEffort?: Readonly<Record<string, string>>
   isCatalogDefault?: boolean
+  isConfiguredDefault?: boolean
 }
 
 export type QuickModelSelection = {
@@ -98,11 +99,11 @@ function pickDefaultEffort(
       return candidate
     }
   }
-  if (values.has('high')) {
-    return 'high'
-  }
   if (values.has('medium')) {
     return 'medium'
+  }
+  if (values.has('high')) {
+    return 'high'
   }
   return efforts[0]?.value
 }
@@ -160,8 +161,17 @@ function resolveRawModels(
 
 function aggregateAntigravityChoices(
   rawModels: readonly RawModelEntry[],
+  configuredDefaultModel?: string,
   configuredDefaultEffort?: string
 ): QuickModelChoice[] {
+  const parsedConfiguredModel = configuredDefaultModel
+    ? parseAntigravityLevelModelId(configuredDefaultModel)
+    : null
+  const configuredFamily =
+    parsedConfiguredModel?.separator === '-' ? parsedConfiguredModel.family : configuredDefaultModel
+  const configuredModelLevel =
+    parsedConfiguredModel?.separator === '-' ? parsedConfiguredModel.level : undefined
+
   type Group = {
     family: string
     label: string
@@ -211,8 +221,14 @@ function aggregateAntigravityChoices(
       continue
     }
 
+    const isConfiguredModel = Boolean(
+      configuredDefaultModel &&
+      (row.id === configuredDefaultModel ||
+        normalizeModelFrequencyKey('antigravity', row.id) === configuredFamily)
+    )
     const defaultEffort = pickDefaultEffort(row.efforts, [
       configuredDefaultEffort,
+      isConfiguredModel ? configuredModelLevel : undefined,
       row.defaultEffort
     ])
     ordered.push({
@@ -222,7 +238,8 @@ function aggregateAntigravityChoices(
       description: row.description,
       efforts: row.efforts,
       defaultEffort,
-      isCatalogDefault: row.isDefault
+      isCatalogDefault: row.isDefault,
+      isConfiguredDefault: isConfiguredModel
     })
   }
 
@@ -236,8 +253,10 @@ function aggregateAntigravityChoices(
         (ANTIGRAVITY_LEVEL_ORDER.get(a.value) ?? Number.MAX_SAFE_INTEGER) -
         (ANTIGRAVITY_LEVEL_ORDER.get(b.value) ?? Number.MAX_SAFE_INTEGER)
     )
+    const isConfiguredModel = Boolean(configuredFamily && group.family === configuredFamily)
     const defaultEffort = pickDefaultEffort(sortedEfforts, [
       configuredDefaultEffort,
+      isConfiguredModel ? configuredModelLevel : undefined,
       group.catalogDefaultEffort
     ])
     return {
@@ -246,7 +265,8 @@ function aggregateAntigravityChoices(
       efforts: sortedEfforts,
       defaultEffort,
       slugByEffort: group.slugByEffort,
-      isCatalogDefault: group.isCatalogDefault
+      isCatalogDefault: group.isCatalogDefault,
+      isConfiguredDefault: isConfiguredModel
     }
   })
 }
@@ -254,14 +274,18 @@ function aggregateAntigravityChoices(
 export function buildQuickModelChoices({
   agent,
   catalog,
+  configuredDefaultModel,
   configuredDefaultEffort,
   usageMap
 }: BuildQuickModelChoicesArgs): QuickModelChoice[] {
   const rawModels = resolveRawModels(agent, catalog)
   const merged: QuickModelChoice[] =
     agent === 'antigravity'
-      ? aggregateAntigravityChoices(rawModels, configuredDefaultEffort)
+      ? aggregateAntigravityChoices(rawModels, configuredDefaultModel, configuredDefaultEffort)
       : rawModels.map((row) => {
+          const isConfiguredModel = Boolean(
+            configuredDefaultModel && row.id === configuredDefaultModel
+          )
           const defaultEffort = pickDefaultEffort(row.efforts, [
             configuredDefaultEffort,
             row.defaultEffort
@@ -273,7 +297,8 @@ export function buildQuickModelChoices({
             description: row.description,
             efforts: row.efforts,
             defaultEffort,
-            isCatalogDefault: row.isDefault
+            isCatalogDefault: row.isDefault,
+            isConfiguredDefault: isConfiguredModel
           }
         })
   return sortModelsByUsageFrequency(agent, merged, usageMap)

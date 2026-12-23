@@ -1,4 +1,6 @@
 import { ForkQuickModelPickerDialog } from '@/components/agent/ForkQuickModelPickerDialog'
+import { useForkModelPickerCopy } from '@/components/agent/fork-model-picker-i18n'
+import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
 import { useAppStore } from '@/store'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -9,6 +11,7 @@ import {
 } from './fork-agent-shortcut-model-picker'
 
 export function ForkAgentShortcutModelPickerHost(): React.JSX.Element | null {
+  const copy = useForkModelPickerCopy()
   const pendingPick = usePendingAgentShortcutModelPick()
   if (!pendingPick) {
     return null
@@ -26,8 +29,8 @@ export function ForkAgentShortcutModelPickerHost(): React.JSX.Element | null {
       open
       agent={pendingPick.agent}
       target={target}
-      title={`New ${pendingPick.agent} tab`}
-      confirmLabel="Launch"
+      title={copy.newTabTitle(getAgentLabel(pendingPick.agent))}
+      confirmLabel={copy.launchAction}
       onConfirm={confirmAgentShortcutModelPick}
       onCancel={cancelAgentShortcutModelPick}
     />

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ForkQuickModelPickerDialog } from '@/components/agent/ForkQuickModelPickerDialog'
+import { useForkModelPickerCopy } from '@/components/agent/fork-model-picker-i18n'
 import type {
   QuickModelChoice,
   QuickModelSelection
@@ -40,6 +41,10 @@ export function ForkTerminalModelSwitchOverlay({
 }: {
   controller: TerminalPaneController
 }): React.JSX.Element | null {
+  const copy = useForkModelPickerCopy()
+  const copyRef = useRef(copy)
+  copyRef.current = copy
+
   const [open, setOpen] = useState(false)
   const [agent, setAgent] = useState<TerminalModelSwitchAgent | null>(null)
   const switchingRef = useRef(false)
@@ -65,15 +70,16 @@ export function ForkTerminalModelSwitchOverlay({
       event.preventDefault()
       event.stopPropagation()
 
+      const c = copyRef.current
       if (switchingRef.current) {
-        toast.info('正在切换模型，请稍候…')
+        toast.info(c.toastSwitching)
         return
       }
 
       const current = controllerRef.current
       const supportedAgent = asSupportedAgent(current.activeAgentId)
       if (!supportedAgent) {
-        toast.info('当前终端不是 Antigravity 或 Codex，暂不支持无重启切换模型')
+        toast.info(c.toastUnsupportedAgent)
         return
       }
 
@@ -85,7 +91,7 @@ export function ForkTerminalModelSwitchOverlay({
       const paneKey = makePaneKey(current.tabId, pane.leafId)
       const statusRow = useAppStore.getState().agentStatusByPaneKey.get(paneKey)
       if (statusRow?.state === 'working') {
-        toast.info('Agent 正在生成回复，请等待完成后再切换模型')
+        toast.info(c.toastAgentBusy)
         return
       }
 
@@ -108,12 +114,13 @@ export function ForkTerminalModelSwitchOverlay({
     setOpen(false)
     restoreFocus()
 
+    const c = copyRef.current
     const current = controllerRef.current
     const activeAgent = agent ?? asSupportedAgent(current.activeAgentId)
     const pane = current.managerRef.current?.getActivePane() ?? current.activePane
     const transport = pane ? current.paneTransportsRef.current.get(pane.id) : undefined
     if (!activeAgent || !pane || !transport) {
-      toast.error('当前终端连接不可用，无法切换模型')
+      toast.error(c.toastTransportUnavailable)
       return
     }
 
@@ -127,12 +134,14 @@ export function ForkTerminalModelSwitchOverlay({
     })
       .then((result) => {
         if (result.ok) {
-          const effortSuffix = selection.effort ? ` · ${selection.effort}` : ''
-          toast.success(`已切换模型为 ${selection.modelLabel}${effortSuffix}`)
+          const effortLabel = selection.effort
+            ? (c.effortLabels[selection.effort.toLowerCase()] ?? selection.effort)
+            : undefined
+          toast.success(c.toastSwitched(selection.modelLabel, effortLabel))
           return
         }
-        toast.error(`切换模型失败：${result.reason}`, {
-          description: result.draftRestored ? '输入草稿已恢复' : undefined
+        toast.error(c.toastSwitchFailed(result.reason), {
+          description: result.draftRestored ? c.toastDraftRestored : undefined
         })
       })
       .finally(() => {
@@ -149,9 +158,9 @@ export function ForkTerminalModelSwitchOverlay({
       open={open}
       agent={agent}
       target={resolvePickerTarget(controller.worktreeId)}
-      title="快速切换模型"
-      subtitle={agent === 'codex' ? '仅对当前 Codex 会话生效' : '切换当前终端会话模型'}
-      confirmLabel="切换"
+      title={copy.switchModelTitle}
+      subtitle={agent === 'codex' ? copy.switchModelSubtitleCodex : copy.switchModelSubtitleDefault}
+      confirmLabel={copy.switchAction}
       onConfirm={handleConfirm}
       onCancel={handleCancel}
     />

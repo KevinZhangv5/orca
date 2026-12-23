@@ -125,4 +125,30 @@ describe('fork-model-picker-catalog', () => {
       effort: 'low'
     })
   })
+
+  it('prefers Orca configured antigravity leveled model effort over catalog default', () => {
+    const catalog: AgentSessionModelCatalogResult = {
+      origin: 'probe',
+      fetchedAt: 1,
+      models: [
+        { id: 'gemini-4-neon-low', label: 'Gemini Neon (Low)', isDefault: false, efforts: [] },
+        { id: 'gemini-4-neon-medium', label: 'Gemini Neon (Medium)', isDefault: true, efforts: [] },
+        { id: 'gemini-4-neon-high', label: 'Gemini Neon (High)', isDefault: false, efforts: [] }
+      ]
+    }
+
+    const choices = buildQuickModelChoices({
+      agent: 'antigravity',
+      catalog,
+      configuredDefaultModel: 'gemini-4-neon-low',
+      usageMap: {}
+    })
+
+    expect(choices[0]).toMatchObject({
+      frequencyKey: 'gemini-4-neon',
+      defaultEffort: 'low',
+      id: 'gemini-4-neon-low',
+      isConfiguredDefault: true
+    })
+  })
 })
