@@ -1,4 +1,5 @@
 import { releaseXtermKeyDownOwnership } from '../xterm-ime-keydown-ownership'
+import { isTerminalQuickModelSwitchChord } from '../fork-model-switch/ForkTerminalModelSwitchOverlay'
 import type { IDisposable } from '@xterm/xterm'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
@@ -206,6 +207,10 @@ export function installTerminalPaneInputHandling(context: PaneInputContext): voi
       return false
     }
     const kittyKeyboardFlags = getKittyKeyboardFlags()
+    if (isTerminalQuickModelSwitchChord(event, isMac)) {
+      releaseXtermKeyDownOwnership(pane.terminal)
+      return false
+    }
     const shouldBypass = shouldBypassXtermKeyboardEvent(event, {
       isMac,
       isIosWeb,

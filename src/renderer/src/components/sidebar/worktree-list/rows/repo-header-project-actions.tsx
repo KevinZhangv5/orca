@@ -15,6 +15,7 @@ import type {
 } from '../../../../../../shared/repository/repo-types'
 import { REPO_HEADER_ACTION_BUTTON_CLASS } from './repo-header-action-button-class'
 import { getRepoHeaderCreateState } from './repo-header-create-state'
+import { ForkRepoHeaderNewTabButton } from './fork-repo-header-new-tab-button'
 import {
   handleRepoHeaderActionPointerDown,
   stopRepoHeaderKeyboardToggle
@@ -56,6 +57,8 @@ export function RepoHeaderMenuScope({
   repo,
   hostRepos,
   label,
+  pinHost,
+  hostLocalized,
   projectGroups,
   actions,
   children
@@ -63,6 +66,8 @@ export function RepoHeaderMenuScope({
   repo: Repo | null
   hostRepos?: ReadonlyMap<string, Repo>
   label: string
+  pinHost?: boolean
+  hostLocalized?: boolean
   projectGroups: readonly ProjectGroup[]
   actions: RepoHeaderProjectActions
   children: React.ReactNode
@@ -145,6 +150,8 @@ export function RepoHeaderMenuScope({
                   repo={repo}
                   hostRepos={hostRepos}
                   label={label}
+                  pinHost={pinHost}
+                  hostLocalized={hostLocalized}
                   projectGroups={projectGroups}
                   actions={actions}
                   resolvedWindowEntries={resolvedWindowEntries}
@@ -165,6 +172,8 @@ export const RepoHeaderProjectActionsMenu = React.memo(function RepoHeaderProjec
   repo,
   hostRepos,
   label,
+  pinHost,
+  hostLocalized,
   projectGroups,
   actions
 }: {
@@ -172,6 +181,8 @@ export const RepoHeaderProjectActionsMenu = React.memo(function RepoHeaderProjec
   /** A header spanning hosts: every copy it shows, which Hide hides together. */
   hostRepos?: ReadonlyMap<string, Repo>
   label: string
+  pinHost?: boolean
+  hostLocalized?: boolean
   projectGroups: readonly ProjectGroup[]
   actions: RepoHeaderProjectActions
 }): React.JSX.Element {
@@ -234,6 +245,8 @@ export const RepoHeaderProjectActionsMenu = React.memo(function RepoHeaderProjec
             repo={repo}
             hostRepos={hostRepos}
             label={label}
+            pinHost={pinHost}
+            hostLocalized={hostLocalized}
             projectGroups={projectGroups}
             actions={actions}
             resolvedWindowEntries={resolvedWindowEntries}
@@ -248,6 +261,7 @@ export function RepoHeaderRepoButtons({
   repo,
   hostRepos,
   label,
+  singleWorktreeId,
   pinHost,
   hostLocalized,
   projectGroups,
@@ -256,6 +270,7 @@ export function RepoHeaderRepoButtons({
   repo: Repo
   hostRepos?: ReadonlyMap<string, Repo>
   label: string
+  singleWorktreeId?: string
   pinHost: boolean
   hostLocalized: boolean
   projectGroups: readonly ProjectGroup[]
@@ -267,16 +282,25 @@ export function RepoHeaderRepoButtons({
         repo={repo}
         hostRepos={hostRepos}
         label={label}
+        pinHost={pinHost}
+        hostLocalized={hostLocalized}
         projectGroups={projectGroups}
         actions={actions}
       />
-      <RepoHeaderCreateWorkspaceButton
+      <ForkRepoHeaderNewTabButton
         key={`${repo.executionHostId ?? 'local'}:${repo.connectionId ?? ''}`}
         repo={repo}
         label={label}
-        pinHost={pinHost}
-        hostLocalized={hostLocalized}
-        onCreateForRepo={actions.onCreateForRepo}
+        singleWorktreeId={singleWorktreeId}
+        fallback={
+          <RepoHeaderCreateWorkspaceButton
+            repo={repo}
+            label={label}
+            pinHost={pinHost}
+            hostLocalized={hostLocalized}
+            onCreateForRepo={actions.onCreateForRepo}
+          />
+        }
       />
     </>
   )

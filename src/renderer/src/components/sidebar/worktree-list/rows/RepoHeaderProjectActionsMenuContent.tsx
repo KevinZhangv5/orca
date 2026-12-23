@@ -35,6 +35,7 @@ import {
 } from '../../../../../../shared/worktree/visibility/external-worktree-visibility'
 import { setProjectHidden } from '../../hidden-projects/set-project-hidden'
 import { stopRepoHeaderMenuEvent } from './header-event-guards'
+import { ForkRepoHeaderNewWorktreeMenuItem } from './fork-repo-header-new-worktree-item'
 import type { RepoHeaderProjectActions } from './repo-header-project-actions'
 import {
   RepoHeaderWindowMenuItems,
@@ -66,6 +67,8 @@ export function RepoHeaderProjectActionsMenuContent({
   repo,
   hostRepos,
   label,
+  pinHost,
+  hostLocalized,
   projectGroups,
   actions,
   resolvedWindowEntries,
@@ -75,6 +78,8 @@ export function RepoHeaderProjectActionsMenuContent({
   repo: Repo
   hostRepos?: ReadonlyMap<string, Repo>
   label: string
+  pinHost?: boolean
+  hostLocalized?: boolean
   projectGroups: readonly ProjectGroup[]
   actions: RepoHeaderProjectActions
   resolvedWindowEntries: readonly ResolvedProjectWindowEntry[] | null
@@ -95,6 +100,14 @@ export function RepoHeaderProjectActionsMenuContent({
       onClick={stopRepoHeaderMenuEvent}
       onKeyDown={stopRepoHeaderMenuEvent}
     >
+      <ForkRepoHeaderNewWorktreeMenuItem
+        repo={repo}
+        label={label}
+        pinHost={pinHost}
+        hostLocalized={hostLocalized}
+        onCreateForRepo={actions.onCreateForRepo}
+      />
+      <DropdownMenuSeparator />
       <DropdownMenuItem onSelect={() => actions.onOpenRepoSettings(repo.id)}>
         <SlidersHorizontal className="size-3.5" />
         {t('auto.components.sidebar.WorktreeList.2cdffbc728', 'Project Settings')}

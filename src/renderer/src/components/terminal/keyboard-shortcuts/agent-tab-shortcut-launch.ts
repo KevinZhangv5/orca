@@ -12,12 +12,16 @@ import {
   type AgentTabLaunchContext
 } from '../../../lib/agent-session/launch/pane/agent-tab-launch-context'
 import type { TerminalAgentTabShortcut } from './terminal-agent-tab-shortcut'
+import { requestAgentShortcutModelPick } from './fork-agent-shortcut-model-picker'
 
 function launchAgentTab(
   worktreeId: string,
   agent: TuiAgent,
   { groupId, focusIntent }: AgentTabLaunchContext
 ): void {
+  if (requestAgentShortcutModelPick(worktreeId, agent, { groupId, focusIntent })) {
+    return
+  }
   launchAgentInNewTabWithOutcome({
     requestId: createNonSecureContextUuid(),
     focusIntent,

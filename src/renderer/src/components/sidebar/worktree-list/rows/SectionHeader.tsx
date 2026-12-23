@@ -200,6 +200,8 @@ export function renderWorktreeSectionHeaderRow(
           repo={row.repo && ctx.groupBy === 'repo' ? row.repo : null}
           hostRepos={row.hostRepos}
           label={label}
+          pinHost={isSingleHostProjectHeader(row)}
+          hostLocalized={row.hostId !== undefined}
           projectGroups={ctx.projectGroups}
           actions={ctx.projectActions}
         >
@@ -396,6 +398,7 @@ export function renderWorktreeSectionHeaderRow(
                     repo={row.repo}
                     hostRepos={row.hostRepos}
                     label={label}
+                    singleWorktreeId={single?.worktree.id}
                     pinHost={isSingleHostProjectHeader(row)}
                     hostLocalized={row.hostId !== undefined}
                     projectGroups={ctx.projectGroups}
