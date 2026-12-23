@@ -208,7 +208,14 @@ function ForkQuickModelPickerDialogBody({
         moveEffort(event.key === 'ArrowRight' ? 1 : -1)
         return
       }
-      if (event.key === 'Enter') {
+      const isCmdNConfirm =
+        !event.repeat &&
+        event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.code === 'KeyN'
+      if (event.key === 'Enter' || isCmdNConfirm) {
         event.preventDefault()
         event.stopPropagation()
         if (activeChoice) {
